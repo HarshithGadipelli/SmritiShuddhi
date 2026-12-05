@@ -2036,12 +2036,21 @@ async function executeDirectUnlearn(sampleId, newsId) {
   }
 }
 
-async function sendToWorkbench(newsId) {
+async function sendToWorkbench(newsId, requestId = null) {
   await selectTargetArticleById(newsId);
+  if (requestId) {
+    const remCard = document.getElementById(`removalCard_${requestId}`);
+    if (remCard) remCard.classList.add('selected');
+  }
   switchTab('admin');
-  const bench = document.getElementById('benchmarkTableBox');
-  if (bench) bench.scrollIntoView({ behavior: 'smooth' });
+  const wbCard = document.getElementById('unlearningWorkbenchCard') || document.getElementById('benchmarkTableBox');
+  if (wbCard) wbCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
   showToast(`Loaded article "${newsId}" into Machine Unlearning Workbench.`, 'info');
+  if (state.adminWorkbenchMode === 'research_demo') {
+    await prepareResearchDemoSandbox();
+  } else {
+    await analyzeSelectedArticleForUnlearning();
+  }
 }
 
 function executeRecommendedUnlearning() {
@@ -2239,6 +2248,7 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
     const probeTitle = target.title || target.sampleId;
     state.selectedTarget = null;
     await loadAdminQueue();
+    await loadRemovalRequests();
     await loadAdminAllArticlesCatalog();
     await loadUnlearningLedger();
     await loadPublishedNews();
@@ -4534,15 +4544,8 @@ async function loadRemovalRequests() {
           “${escapeHtml(req.details || 'Factual obsolescence / citizen request under Right to be Forgotten.')}”
         </div>
         <div class="queue-actions-row" style="flex-wrap: wrap; gap: 6px; align-items: center;">
-          <select id="unlearnAlgoSelect_${req.request_id}" class="form-select" style="font-size: 0.72rem; padding: 3px 6px; border-radius: 4px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle); max-width: 170px;">
-            <option value="algorithm_4_hybrid">🚀 Algorithm 4: Hybrid Full-Stack</option>
-            <option value="algorithm_1_sisa">🛡️ Algorithm 1: SISA Sharding</option>
-            <option value="algorithm_2_svm">⚡ Algorithm 2: Decremental SVM</option>
-            <option value="algorithm_3_lora">🧩 Algorithm 3: Modular LoRA</option>
-            <option value="baseline_retrain">🔄 Baseline: Full Retrain</option>
-          </select>
-          <button class="btn btn-crimson btn-xs" onclick="approveRemovalRequest('${req.request_id}')" title="Execute Exact Machine Unlearning across models & database">
-            ⚡ Approve & Unlearn
+          <button class="btn btn-amber btn-xs" onclick="event.stopPropagation(); sendToWorkbench('${req.news_id}', '${req.request_id}')" title="Load into Machine Unlearning Workbench to analyze XAI & execute best unlearning algorithm">
+            ⚡ Send to Workbench
           </button>
           <button class="btn btn-secondary btn-xs" onclick="rejectRemovalRequest('${req.request_id}')" title="Dismiss citizen request">
             ✕ Reject

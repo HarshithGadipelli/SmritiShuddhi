@@ -1735,8 +1735,8 @@ def submit_removal_request(news_id: str, payload: CitizenRemovalRequest, backgro
 
 @app.get("/api/v1/admin/removal-requests")
 def get_removal_requests():
-    """Returns all citizen removal requests for outdated, retracted, or contested news."""
-    reqs = list(requests_col.find({}).sort("created_at", -1).limit(50))
+    """Returns pending citizen removal requests for outdated, retracted, or contested news."""
+    reqs = list(requests_col.find({"status": "PENDING_REVIEW"}).sort("created_at", -1).limit(50))
     for r in reqs:
         if "_id" in r:
             r["_id"] = str(r["_id"])
