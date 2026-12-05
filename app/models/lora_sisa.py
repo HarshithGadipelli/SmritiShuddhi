@@ -494,9 +494,28 @@ class LoRADrivenSemanticSISAEngine:
             adapter.save_weights()
             return time.perf_counter() - start
 
-        titles = train_df["title"].fillna("").astype(str).tolist()
-        texts = train_df["text"].fillna("").astype(str).tolist()
-        labels = train_df["label"].astype(float).tolist()
+        self.backbone._try_load()
+        self.backbone._load_disk_cache()
+        if len(train_df) > 360:
+            all_titles = train_df["title"].fillna("").astype(str).tolist()
+            all_texts = train_df["text"].fillna("").astype(str).tolist()
+            miss_cnt = sum(
+                1 for t, b in zip(all_titles, all_texts)
+                if hashlib.md5(f"{t}. {b}".strip()[:1200].encode("utf-8")).hexdigest() not in self.backbone._emb_cache
+            )
+            if miss_cnt > 80:
+                # Keep newest records + balanced stride so 1-vCPU retraining stays <3s even on cold cache
+                step = max(1, len(train_df) // 300)
+                idx_sel = sorted(set(list(range(0, len(train_df), step))[:300] + list(range(max(0, len(train_df) - 60), len(train_df)))))
+                work_df = train_df.iloc[idx_sel].reset_index(drop=True)
+            else:
+                work_df = train_df
+        else:
+            work_df = train_df
+
+        titles = work_df["title"].fillna("").astype(str).tolist()
+        texts = work_df["text"].fillna("").astype(str).tolist()
+        labels = work_df["label"].astype(float).tolist()
 
         X_np = self.extract_batch_features(titles, texts)
         X_t = torch.from_numpy(X_np)

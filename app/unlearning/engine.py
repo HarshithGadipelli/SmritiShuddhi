@@ -58,6 +58,64 @@ class UnlearningEngine:
     def purged_ids_path(self) -> Path:
         return self.partitions_dir / "purged_ids.json"
 
+    @property
+    def purged_titles_path(self) -> Path:
+        return self.partitions_dir / "purged_title_hashes.json"
+
+    @staticmethod
+    def _norm_title_hash(title: str) -> str:
+        clean = " ".join(str(title or "").strip().lower().split())
+        if not clean:
+            return ""
+        return hashlib.sha256(clean.encode("utf-8")).hexdigest()
+
+    def get_purged_title_hashes(self) -> set:
+        hashes = set()
+        if self.purged_titles_path.exists():
+            try:
+                hashes.update(str(x) for x in json.loads(self.purged_titles_path.read_text(encoding="utf-8")))
+            except Exception:
+                pass
+        try:
+            from db import settings_col
+            row = settings_col.find_one({"setting_key": "purged_title_hashes"})
+            if row and row.get("setting_value"):
+                hashes.update(str(x) for x in json.loads(row["setting_value"]))
+        except Exception:
+            pass
+        return hashes
+
+    def record_purged_titles(self, titles: List[str]):
+        existing = self.get_purged_title_hashes()
+        for t in (titles or []):
+            h = self._norm_title_hash(t)
+            if h:
+                existing.add(h)
+        if not existing:
+            return
+        sorted_hashes = sorted(existing)
+        try:
+            self.purged_titles_path.write_text(json.dumps(sorted_hashes, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+        try:
+            from db import settings_col, now
+            payload_str = json.dumps(sorted_hashes)
+            if settings_col.find_one({"setting_key": "purged_title_hashes"}):
+                settings_col.update_one(
+                    {"setting_key": "purged_title_hashes"},
+                    {"$set": {"setting_value": payload_str, "updated_by": "UNLEARNING_ENGINE", "updated_at": now()}},
+                )
+            else:
+                settings_col.insert_one({
+                    "setting_key": "purged_title_hashes",
+                    "setting_value": payload_str,
+                    "updated_by": "UNLEARNING_ENGINE",
+                    "updated_at": now(),
+                })
+        except Exception:
+            pass
+
     def get_purged_ids(self) -> List[str]:
         purged = set()
         if self.purged_ids_path.exists():
@@ -257,25 +315,41 @@ class UnlearningEngine:
         # STEP 2: Database Data-Purge Action (Drops x* from isolated Partition D_X)
         # ---------------------------------------------------------------------
         t2_start = time.perf_counter()
-        shard_data_path = self._shard_csv_path(target_shard_id)
+        # Scrub ALL SISA partition CSVs by sample_id AND normalized title so zero duplicates survive across shards
+        cleaned_df = pd.DataFrame(columns=['sample_id', 'title', 'text', 'label'])
+        initial_count = 0
+        new_count = 0
         purged_row_text = sample_text or ""
+        norm_target_title = " ".join(str(sample_text or "").strip().lower().split())[:120]
+        drop_ids_all = {str(sample_id)}
 
-        if shard_data_path.exists():
-            shard_df = pd.read_csv(shard_data_path).fillna('')
-            shard_df['sample_id'] = shard_df['sample_id'].astype(str)
-            matching = shard_df[shard_df['sample_id'] == sample_id]
-            if len(matching) > 0 and not purged_row_text:
-                r = matching.iloc[0]
+        for sid_i in range(SISA_SHARDS):
+            p_csv = self._shard_csv_path(sid_i)
+            if not p_csv.exists():
+                continue
+            sdf = pd.read_csv(p_csv).fillna('')
+            sdf['sample_id'] = sdf['sample_id'].astype(str)
+            mask_drop = sdf['sample_id'].isin(drop_ids_all)
+            if norm_target_title and len(norm_target_title) >= 12 and 'title' in sdf.columns:
+                t_norm_col = sdf['title'].astype(str).str.strip().str.lower().str.replace(r'\s+', ' ', regex=True)
+                mask_drop = mask_drop | (t_norm_col == norm_target_title[:len(norm_target_title)]) | (
+                    sdf['title'].astype(str).str.strip().str.lower().map(lambda x: bool(x) and len(x) >= 12 and x in norm_target_title)
+                )
+            matched = sdf[mask_drop]
+            if len(matched) > 0 and not purged_row_text:
+                r = matched.iloc[0]
                 purged_row_text = f"{r.get('title', '')} {r.get('text', '')}".strip()
-
-            cleaned_df = shard_df[shard_df['sample_id'] != sample_id].reset_index(drop=True)
-            cleaned_df.to_csv(shard_data_path, index=False)
-            initial_count = len(shard_df)
-            new_count = len(cleaned_df)
-        else:
-            cleaned_df = pd.DataFrame(columns=['sample_id', 'title', 'text', 'label'])
-            initial_count = 0
-            new_count = 0
+            c_df = sdf[~mask_drop].reset_index(drop=True)
+            if len(c_df) != len(sdf):
+                c_df.to_csv(p_csv, index=False)
+                manifest["shards"].setdefault(str(sid_i), {})["sample_count"] = len(c_df)
+                old_ids = manifest["shards"][str(sid_i)].get("sample_ids", [])
+                dropped_here = set(matched['sample_id'].astype(str).tolist())
+                manifest["shards"][str(sid_i)]["sample_ids"] = [x for x in old_ids if x not in dropped_here and x not in drop_ids_all]
+            if sid_i == target_shard_id:
+                cleaned_df = c_df
+                initial_count = len(sdf)
+                new_count = len(c_df)
 
         # Capture pre-purge target shard risk for real delta verification
         probe_before = 0.5
@@ -288,7 +362,7 @@ class UnlearningEngine:
                 probe_before = 0.5
 
         manifest["shards"][str(target_shard_id)]["sample_count"] = new_count
-        if sample_id in manifest["shards"][str(target_shard_id)]["sample_ids"]:
+        if sample_id in manifest["shards"][str(target_shard_id)].get("sample_ids", []):
             manifest["shards"][str(target_shard_id)]["sample_ids"].remove(sample_id)
         self.save_manifest(manifest)
         self.record_purged_ids([sample_id])
@@ -372,13 +446,21 @@ class UnlearningEngine:
         eval_n = 0
         if test_path.exists():
             from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
-            test_df = pd.read_csv(test_path).head(120).fillna('')
-            eval_n = len(test_df)
-            if eval_n > 0:
-                y_true = pd.to_numeric(test_df['label'], errors='coerce').fillna(0).astype(int).tolist()
-                titles_eval = test_df['title'].astype(str).tolist()
-                texts_eval = test_df['text'].astype(str).tolist()
-                X_eval = lora_sisa_engine.extract_batch_features(titles_eval, texts_eval)
+            if not hasattr(self, "_cached_eval_X") or not hasattr(self, "_cached_eval_y"):
+                test_df = pd.read_csv(test_path).head(80).fillna('')
+                if len(test_df) > 0:
+                    self._cached_eval_y = pd.to_numeric(test_df['label'], errors='coerce').fillna(0).astype(int).tolist()
+                    self._cached_eval_X = lora_sisa_engine.extract_batch_features(
+                        test_df['title'].astype(str).tolist(),
+                        test_df['text'].astype(str).tolist(),
+                    )
+                else:
+                    self._cached_eval_y = []
+                    self._cached_eval_X = None
+            eval_n = len(self._cached_eval_y)
+            if eval_n > 0 and self._cached_eval_X is not None:
+                y_true = self._cached_eval_y
+                X_eval = self._cached_eval_X
                 shard_probs = np.mean([ad.forward(X_eval).reshape(-1) for ad in lora_sisa_engine.adapters], axis=0)
                 y_pred = [1 if float(p) >= 0.50 else 0 for p in shard_probs]
                 test_accuracy = round(float(accuracy_score(y_true, y_pred)), 4)

@@ -313,6 +313,9 @@ class EnsembleFusionLayer:
             raw_fake_prob = min(raw_fake_prob, 0.42)
         elif brk_res.get("is_breaking") and brk_res.get("breaking_protocol_verdict") == "CRITICAL_BREAKING_UNSUBSTANTIATED":
             raw_fake_prob = max(raw_fake_prob, 0.86)
+        elif s_content >= 0.82 and s_source >= 0.75 and s_propagation >= 0.55 and not has_live_corroboration:
+            raw_fake_prob = max(raw_fake_prob, 0.86)
+            xai_factors.append("High-Risk Escalation: Extreme sensationalist framing combined with coercive propagation & unverified channel.")
         elif contradictions:
             raw_fake_prob = max(raw_fake_prob, 0.85)
         elif brk_res.get("is_breaking") and brk_res.get("breaking_protocol_verdict") == "BREAKING_MULTI_SOURCE_CORROBORATED" and s_content < 0.35:

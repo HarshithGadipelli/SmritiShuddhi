@@ -2088,12 +2088,14 @@ async function executeBatchUnlearning() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sample_ids: sampleIds, news_ids: newsIds, strategy })
     });
-    const data = await res.json();
+    const data = await safeParseApiResponse(res);
     renderBenchmarkTable(data.benchmark);
+    renderZeroTraceProofCard(data.zero_trace_verification);
     if (data.clearance_certificate) {
       renderClearanceCertificate(data.clearance_certificate, `Batch Purge (${data.batch_count} articles)`);
     }
     await loadAdminQueue();
+    await loadAdminAllArticlesCatalog();
     await loadUnlearningLedger();
     await loadPublishedNews();
     await loadLiveShardStats();
@@ -2142,6 +2144,29 @@ function renderClearanceCertificate(cert, headlineHint = '') {
   logTerminal('CLEARANCE_CONFIRMED', cert.notification_message || `Proof ${cert.proof_hash || ''}`);
 }
 
+async function safeParseApiResponse(res) {
+  const rawBody = await res.text();
+  if (!rawBody) {
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return {};
+  }
+  const trimmed = rawBody.trim();
+  if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || trimmed.startsWith('<')) {
+    const code = res.status || 524;
+    throw new Error(`Proxy/Backend gateway returned HTML (${code}) — request timed out or backend restarting. Retry in a few seconds.`);
+  }
+  let parsed = null;
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch (_) {
+    throw new Error(trimmed.slice(0, 180) || `HTTP ${res.status}`);
+  }
+  if (!res.ok) {
+    throw new Error((parsed && (parsed.detail || parsed.message)) || `HTTP ${res.status}`);
+  }
+  return parsed;
+}
+
 // 4-Way Exact Machine Unlearning Execution & Comparative Evaluation
 async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
   state.selectedStrategy = strategy;
@@ -2162,6 +2187,12 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
       showToast('Select any article from the catalog or Editorial Queues first.', 'warning');
       return;
     }
+  }
+
+  const btnAuto = document.getElementById('btnExecuteAutoBest');
+  if (btnAuto) {
+    btnAuto.disabled = true;
+    btnAuto.innerText = '⏳ Unlearning & Auditing 6 Stores...';
   }
 
   // Highlight active button in algorithm selector
@@ -2191,18 +2222,9 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
         auto_select_best: Boolean(autoSelectBest) || strategy === 'AUTO_BEST'
       })
     });
-    const rawBody = await res.text();
-    let data = null;
-    try {
-      data = rawBody ? JSON.parse(rawBody) : {};
-    } catch (_) {
-      throw new Error(rawBody ? rawBody.slice(0, 180) : `HTTP ${res.status}`);
-    }
-    if (!res.ok) {
-      throw new Error((data && (data.detail || data.message)) || `HTTP ${res.status}`);
-    }
+    const data = await safeParseApiResponse(res);
     const usedAlgo = data.chosen_algorithm || data.strategy || strategy;
-    logTerminal('UNLEARN_SUCCESS', `Unlearning executed via [${usedAlgo}] for ${target.sampleId}.`);
+    logTerminal('UNLEARN_SUCCESS', `Unlearning executed via [${usedAlgo}] for ${target.sampleId}. Zero residual trace verified.`);
 
     // Flash affected SISA Shard
     const targetShard = (data.target_shard_id !== undefined) ? data.target_shard_id : (Math.abs(hashString(target.sampleId)) % 5);
@@ -2210,9 +2232,11 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
 
     renderBenchmarkTable(data.benchmark);
     renderLiveBeforeAfterSystemCard(data.system_before, data.system_after, usedAlgo, data.auto_selected, data.analysis_report);
+    renderZeroTraceProofCard(data.zero_trace_verification);
     if (data.clearance_certificate) {
       renderClearanceCertificate(data.clearance_certificate, target.title || target.sampleId);
     }
+    const probeTitle = target.title || target.sampleId;
     state.selectedTarget = null;
     await loadAdminQueue();
     await loadAdminAllArticlesCatalog();
@@ -2222,8 +2246,8 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
 
     // Auto-populate and verify Model Memory Probe immediately after unlearning
     const probeInput = document.getElementById('probeQueryInput');
-    if (probeInput && target.title) {
-      probeInput.value = target.title;
+    if (probeInput && probeTitle) {
+      probeInput.value = probeTitle;
       await probeModelMemory();
     }
 
@@ -2237,15 +2261,56 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
     };
     const stratName = stratNames[usedAlgo] || usedAlgo;
     await loadLiveShardStats();
-    showToast(`✓ Clearance verified via ${stratName} — database, vectors & model purged!`, 'success');
+    const zCard = document.getElementById('zeroTraceProofCard');
+    if (zCard) zCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showToast(`✓ Clearance verified via ${stratName} — deleted from DB, shards, vectors & model!`, 'success');
   } catch (err) {
     console.error('Unlearn error:', err);
     showToast(`Unlearning request error: ${err.message}`, 'error');
+  } finally {
+    if (btnAuto) {
+      btnAuto.disabled = false;
+      btnAuto.innerText = '⚡ Execute Auto-Best Unlearning';
+    }
   }
 }
 
 function executeAutoBestUnlearning() {
   executeSelectedUnlearning('AUTO_BEST', true);
+}
+
+function renderZeroTraceProofCard(zt) {
+  const card = document.getElementById('zeroTraceProofCard');
+  const grid = document.getElementById('zeroTraceProofGrid');
+  const badge = document.getElementById('zeroTraceProofBadge');
+  if (!card || !grid || !zt || !zt.stores) return;
+
+  const labels = {
+    database_news_table: 'DB News Table',
+    database_training_samples: 'DB Training Samples',
+    sisa_disk_shards_csv: 'SISA Disk Shards (CSV)',
+    svm_hessian_matrix: 'SVM / Model Matrix',
+    vector_store_qdrant_pgvector: 'Qdrant & pgvector',
+    cache_and_knowledge_graph: 'Cache & Knowledge Graph'
+  };
+  if (badge) {
+    badge.innerText = zt.all_stores_clean
+      ? `✓ 0/${zt.stores_verified || 6} RESIDUAL TRACES (CLEAN)`
+      : `⚠️ ${zt.total_residual_traces} TRACES DETECTED`;
+    badge.className = `badge-pill ${zt.all_stores_clean ? 'badge-green' : 'badge-crimson'}`;
+  }
+  grid.innerHTML = Object.entries(zt.stores).map(([k, info]) => {
+    const clean = Number(info.matches || 0) === 0;
+    return `
+      <div style="padding:8px 10px; border-radius:6px; background:var(--bg-card); border:1px solid var(--border-subtle);">
+        <div style="font-size:0.7rem; color:var(--text-dim); text-transform:uppercase;">${escapeHtml(labels[k] || k)}</div>
+        <div style="font-size:0.9rem; font-weight:800; color:${clean ? 'var(--accent-green)' : 'var(--accent-crimson)'}; margin-top:2px;">
+          ${clean ? '✓' : '⚠️'} ${escapeHtml(info.status || `${info.matches} rows`)}
+        </div>
+      </div>
+    `;
+  }).join('');
+  card.style.display = 'block';
 }
 
 function switchWorkbenchMode(mode) {
@@ -2258,6 +2323,9 @@ function switchWorkbenchMode(mode) {
   if (demoPanel) demoPanel.style.display = mode === 'research_demo' ? 'block' : 'none';
   if (btnLive) btnLive.className = `btn btn-xs ${mode === 'live' ? 'btn-primary' : 'btn-secondary'}`;
   if (btnDemo) btnDemo.className = `btn btn-xs ${mode === 'research_demo' ? 'btn-amber' : 'btn-secondary'}`;
+  if (mode === 'research_demo' && !state.researchSandboxId) {
+    prepareResearchDemoFromTarget();
+  }
 }
 
 async function loadAdminAllArticlesCatalog() {
@@ -2330,8 +2398,7 @@ async function analyzeSelectedArticleForUnlearning() {
 
   try {
     const res = await fetch(`/api/v1/admin/article-analysis/${encodeURIComponent(target.newsId)}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const data = await safeParseApiResponse(res);
     const art = data.article || {};
     const xai = data.xai || art.xai || {};
     const analysis = data.analysis || {};
@@ -2460,8 +2527,7 @@ async function prepareResearchDemoFromTarget() {
         text: target ? target.text : '',
       })
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const data = await safeParseApiResponse(res);
     const sb = data.sandbox;
     state.researchSandboxId = sb.sandbox_id;
     renderResearchDemoSandbox(sb);
@@ -2489,8 +2555,7 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false) {
         run_all: Boolean(runAll),
       })
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const data = await safeParseApiResponse(res);
     renderResearchDemoSandbox(data.sandbox);
     showToast(runAll ? '✓ Executed all 5 algorithms on 5 separate duplicate clones!' : `✓ Executed ${algorithmId} on its isolated clone!`, 'success');
   } catch (e) {

@@ -210,23 +210,41 @@ class QuantitativeAnomalyEngine:
                 pass
 
         # 3. Gold Price Drastic Deviations
-        gold_match = re.search(r'gold[\s\w]*(?:drop|crash|fall|fell|reach|trade|rate|price)[\s\w]*?(?:rs\.?|inr|₹)?\s*([0-9,]+)', combined)
+        gold_match = re.search(
+            r'gold[\s\w:,()-]*?(?:drop|drops|dropped|crash|crashes|crashed|fall|falls|fell|plummet|plummets|plummeted|plunge|plunges|plunged|slump|slumps|slumped|reach|reaches|reached|trade|trades|traded|hit|hits|rate|rates|price|prices|priced|soar|soars|soared|surge|surges|surged)[\s\w:,-]*?(?:(?:to|at|rs\.?|inr|₹)\s*([0-9,]+)|([0-9,]+)\s*(?:rs\.?|inr|rupees|₹))',
+            combined,
+        )
         if gold_match:
             try:
-                price_str = gold_match.group(1).replace(",", "")
+                price_str = (gold_match.group(1) or gold_match.group(2) or "").replace(",", "")
                 price = float(price_str)
-                # If price is framed as per 10 grams and under ₹40,000 or over ₹1,50,000
-                if 5000 <= price < 50000:
-                    deviation = ((price - 78500) / 78500) * 100
-                    anomalies.append({
-                        "dimension": "COMMODITY_PRICE_ANOMALY",
-                        "severity": "CRITICAL",
-                        "claimed": f"Gold price at ₹{price:,.0f} per 10g",
-                        "baseline": "Current commodity baseline: ₹75,000 - ₹85,000 per 10g (MCX).",
-                        "discrepancy": f"Extreme price deviation ({deviation:.1f}% from benchmark). Mathematically inconsistent with sovereign gold trade.",
-                        "penalty": 0.85
-                    })
-                    anomaly_score = max(anomaly_score, 0.88)
+                is_delta_claim = bool(re.search(rf'\b(?:by|up|down)\s+(?:rs\.?|inr|₹)?\s*{re.escape(gold_match.group(1) or gold_match.group(2) or "")}\b', combined))
+                is_per_single_gram = bool(re.search(r'\b(?:per\s+1\s*g(?:ram)?|per\s+gram|/\s*1?\s*g\b)\b', combined))
+                is_per_10g = bool(re.search(r'\b(?:10\s*g(?:ram|rams)?|tola)\b', combined))
+                if not is_delta_claim:
+                    if is_per_single_gram and not is_per_10g:
+                        anomalous_gold = (50 <= price < 4500) or (price >= 14000)
+                        unit_label = "1g"
+                        baseline_str = "Current commodity baseline: ₹7,500 - ₹8,500 per gram (MCX)."
+                        ref_price = 7850.0
+                    else:
+                        min_floor = 100 if is_per_10g else 500
+                        anomalous_gold = (min_floor <= price < 50000) or (price >= 140000)
+                        unit_label = "10g"
+                        baseline_str = "Current commodity baseline: ₹75,000 - ₹85,000 per 10g (MCX)."
+                        ref_price = 78500.0
+
+                    if anomalous_gold:
+                        deviation = ((price - ref_price) / ref_price) * 100
+                        anomalies.append({
+                            "dimension": "COMMODITY_PRICE_ANOMALY",
+                            "severity": "CRITICAL",
+                            "claimed": f"Gold price at ₹{price:,.0f} per {unit_label}",
+                            "baseline": baseline_str,
+                            "discrepancy": f"Extreme price deviation ({deviation:.1f}% from benchmark). Mathematically inconsistent with sovereign gold trade.",
+                            "penalty": 0.85
+                        })
+                        anomaly_score = max(anomaly_score, 0.88)
             except ValueError:
                 pass
 
@@ -533,7 +551,8 @@ class AdvancedJustificationMetricsEngine:
     CRITICAL_SEVERITY_KEYWORDS = [
         "war", "nuclear", "assassination", "killed", "dead", "casualty", "attack",
         "terror", "lockdown", "curfew", "emergency", "demonetization", "ban",
-        "bank run", "collapse", "pandemic", "poison", "leak", "riot", "shootout"
+        "bank run", "banking freeze", "freeze", "freezing", "atm", "atms", "shutdown",
+        "nationwide", "confiscated", "invalidated", "collapse", "pandemic", "poison", "leak", "riot", "shootout"
     ]
 
     PANIC_EMOTIONAL_PATTERNS = [
@@ -582,7 +601,7 @@ class AdvancedJustificationMetricsEngine:
 
         # 5. Claim Criticality Index (CCI)
         crit_hits = sum(1 for kw in self.CRITICAL_SEVERITY_KEYWORDS if re.search(r'\b' + re.escape(kw) + r'\b', combined))
-        cci = min(1.0, round(crit_hits * 0.25, 3))
+        cci = min(1.0, round(crit_hits * 0.35, 3))
 
         # 6. Headline-Body Stance Discrepancy Index (HSDI)
         headline_exaggeration = any(re.search(pat, title_lower) for pat in self.CLICKBAIT_STANCE_EXAGGERATIONS)

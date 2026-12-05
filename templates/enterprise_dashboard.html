@@ -964,7 +964,7 @@
             <div style="padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); background: rgba(148, 163, 184, 0.05);">
               <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
                 <strong style="font-size:0.84rem; color:var(--text-main);">📰 Choose Any Article (Real-Time Wire, User Submissions, or Seeded Archive)</strong>
-                <button type="button" class="btn btn-secondary btn-xs" onclick="loadAdminAllArticlesCatalog()">🔄 Refresh Catalog</button>
+                <span style="font-size:0.74rem; color:var(--text-dim);">Works identically for both Live Unlearning &amp; Research Demo Clones</span>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 <select id="adminArticleOriginFilter" onchange="loadAdminAllArticlesCatalog()"
@@ -983,9 +983,6 @@
                 </select>
                 <button type="button" class="btn btn-amber btn-xs" onclick="analyzeSelectedArticleForUnlearning()">
                   🔍 Analyze XAI &amp; Best Algo
-                </button>
-                <button type="button" class="btn btn-secondary btn-xs" onclick="prepareResearchDemoFromTarget()">
-                  🧪 Open in Research Demo
                 </button>
               </div>
             </div>
@@ -1020,7 +1017,7 @@
                     <div id="analyzerMetaSub" style="font-size:0.75rem; color:var(--text-dim);"></div>
                   </div>
                   <button type="button" class="btn btn-primary btn-sm" id="btnExecuteAutoBest" onclick="executeAutoBestUnlearning()">
-                    ⚡ Execute Recommended Best Algorithm
+                    ⚡ Execute Auto-Best Unlearning
                   </button>
                 </div>
                 <div id="analyzerXaiMetricsRow" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-bottom:10px;"></div>
@@ -1045,26 +1042,22 @@
                 </div>
               </div>
 
-              <!-- ALGORITHM SELECTOR: 5 EXACT STRATEGIES + AUTO-BEST + SINGLE/BATCH CONTROLS -->
+              <!-- MANUAL STRATEGY SELECTOR & BATCH CONTROLS -->
               <div class="unlearning-selector-box">
                 <div class="selector-header" style="flex-wrap: wrap; gap: 8px;">
-                  <span class="selector-title">Select Unlearning Strategy (Auto-Best, Single, or Batch):</span>
+                  <span class="selector-title">Or Manually Execute a Specific Algorithm / Batch Purge:</span>
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <select id="adminActiveStrategySelect"
                       style="padding: 5px 10px; border-radius: 6px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle); font-size: 0.8rem;">
-                      <option value="algorithm_4_hybrid">Algorithm 4: Unified Hybrid (Active)</option>
+                      <option value="algorithm_4_hybrid">Algorithm 4: Unified Hybrid</option>
                       <option value="algorithm_2_svm">Algorithm 2: Decremental SVM</option>
                       <option value="algorithm_1_sisa">Algorithm 1: SISA Sharding</option>
                       <option value="algorithm_3_lora">Algorithm 3: Modular LoRA</option>
                       <option value="baseline_retrain">Baseline: Full Retrain</option>
                     </select>
-                    <button class="btn btn-secondary btn-xs" onclick="saveActiveUnlearningStrategy()">💾 Set
-                      Active</button>
-                    <button class="btn btn-primary btn-xs" onclick="executeAutoBestUnlearning()">🤖 Auto-Best Unlearn</button>
-                    <button class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top
-                      3</button>
-                    <button class="btn btn-amber btn-sm" onclick="executeSelectedUnlearning('all_benchmark')">
-                      <span>📊</span> Benchmark All 5 Models
+                    <button class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top 3</button>
+                    <button class="btn btn-amber btn-xs" onclick="executeSelectedUnlearning('all_benchmark')">
+                      <span>📊</span> Compare All 5 Models
                     </button>
                   </div>
                 </div>
@@ -1126,6 +1119,15 @@
                 <div id="liveBeforeAfterMetrics" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;"></div>
               </div>
 
+              <!-- 6-LAYER ZERO-TRACE COMPLETE DELETION PROOF MATRIX -->
+              <div id="zeroTraceProofCard" style="display:none; margin: 12px 16px; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.50); background: rgba(16, 185, 129, 0.08);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                  <strong style="font-size:0.9rem; color:var(--accent-green);">🛡️ 6-Store Zero-Trace Deletion Audit (DB • Shards • SVM • Vectors • Graph • Cache)</strong>
+                  <span class="badge-pill badge-green" id="zeroTraceProofBadge">0/6 RESIDUAL TRACES FOUND</span>
+                </div>
+                <div id="zeroTraceProofGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px;"></div>
+              </div>
+
               <!-- SYSTEM BEHAVIOUR & EVALUATION METRICS TABLE -->
               <div class="benchmark-results-box" id="benchmarkTableBox">
                 <div class="results-header">
@@ -1133,9 +1135,8 @@
                   <span class="badge-pill badge-green" id="benchmarkBatchBadge">Active Strategy: Hybrid</span>
                 </div>
 
-                <!-- RECOMMENDED BEST MODEL BANNER -->
                 <div class="recommended-model-banner" id="recommendedModelBanner">
-                  <div class="rec-banner-badge">⭐ ACTIVE PRODUCTION ENGINE</div>
+                  <div class="rec-banner-badge">⭐ ACTIVE PRODUCTION PROTOCOL</div>
                   <div class="rec-banner-content">
                     <div class="rec-banner-title" id="recModelTitle">Algorithm 4: Unified Hybrid Engine (SISA LoRA + H⁻¹ +
                       pgvector Purge)</div>
@@ -1143,10 +1144,6 @@
                       Sherman-Morrison algebraic Hessian downdate, and vector/cache purge with chained SHA-256 ledger
                       proofs.</div>
                   </div>
-                  <button class="btn btn-primary btn-rec-action" id="btnExecuteRecommended"
-                    onclick="executeRecommendedUnlearning()">
-                    <span>⚡</span> Execute Active Strategy
-                  </button>
                 </div>
 
                 <div class="table-responsive">

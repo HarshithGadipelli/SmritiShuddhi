@@ -38,9 +38,21 @@ def ensure_initial_sisa_shards():
         print("[preload] train.csv absent; skipping initial SISA build.")
         return
     if shard0_pt.exists():
-        print("[preload] Pre-trained SISA LoRA weights present; materializing partition CSVs from train.csv...")
+        print("[preload] Pre-trained SISA LoRA weights present; materializing partition CSVs & test eval cache...")
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        os.environ["TRANSFORMERS_OFFLINE"] = "1"
         from app.unlearning.engine import unlearning_engine
+        from app.models.lora_sisa import lora_sisa_engine
+        import pandas as pd
+
         ok = unlearning_engine._materialize_partition_csvs(respect_purged=True)
+        cache_file = ROOT_DIR / "sisa_adapters" / "partitions" / "emb_cache.npz"
+        test_csv = ROOT_DIR / "data" / "processed" / "test.csv"
+        if not cache_file.exists() and test_csv.exists():
+            tdf = pd.read_csv(test_csv).head(120).fillna("")
+            if len(tdf) > 0:
+                lora_sisa_engine.extract_batch_features(tdf["title"].astype(str).tolist(), tdf["text"].astype(str).tolist())
+                lora_sisa_engine.backbone.save_disk_cache()
         print(f"[preload] Partition CSVs materialized: {ok}")
         return
     print("[preload] Pre-building initial 5 SISA shards & embedding cache...")

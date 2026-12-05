@@ -1101,10 +1101,10 @@ class MultiModelUnlearningSuite:
             )
 
         with self._bench_lock:
-            snap_base = copy.deepcopy(self.baseline_engine)
-            snap_sisa = copy.deepcopy(self.sisa_engine)
-            snap_svm = copy.deepcopy(self.svm_engine)
-            snap_lora = copy.deepcopy(self.lora_engine)
+            orig_base = self.baseline_engine
+            orig_sisa = self.sisa_engine
+            orig_svm = self.svm_engine
+            orig_lora = self.lora_engine
 
             strategies = [
                 "baseline_retrain",
@@ -1114,55 +1114,94 @@ class MultiModelUnlearningSuite:
                 "algorithm_4_hybrid",
             ]
             results = []
-            committed_engines = None
+            strategy_states: Dict[str, tuple] = {}
             gold_prob_after = None
 
-            for strat in strategies:
-                self.baseline_engine = copy.deepcopy(snap_base)
-                self.sisa_engine = copy.deepcopy(snap_sisa)
-                self.svm_engine = copy.deepcopy(snap_svm)
-                self.lora_engine = copy.deepcopy(snap_lora)
+            try:
+                for strat in strategies:
+                    # Deepcopy ONLY the engine(s) mutated by each strategy (saves ~70% RAM/CPU per call)
+                    if strat == "baseline_retrain":
+                        self.baseline_engine = copy.deepcopy(orig_base)
+                        self.sisa_engine, self.svm_engine, self.lora_engine = orig_sisa, orig_svm, orig_lora
+                    elif strat == "algorithm_1_sisa":
+                        self.baseline_engine, self.svm_engine, self.lora_engine = orig_base, orig_svm, orig_lora
+                        self.sisa_engine = copy.deepcopy(orig_sisa)
+                    elif strat == "algorithm_2_svm":
+                        self.baseline_engine, self.sisa_engine, self.lora_engine = orig_base, orig_sisa, orig_lora
+                        self.svm_engine = copy.deepcopy(orig_svm)
+                    elif strat == "algorithm_3_lora":
+                        self.baseline_engine, self.sisa_engine, self.svm_engine = orig_base, orig_sisa, orig_svm
+                        self.lora_engine = copy.deepcopy(orig_lora)
+                    else:
+                        self.baseline_engine = orig_base
+                        self.sisa_engine = copy.deepcopy(orig_sisa)
+                        self.svm_engine = copy.deepcopy(orig_svm)
+                        self.lora_engine = copy.deepcopy(orig_lora)
 
-                res = self.run_strategy(
-                    strat,
-                    sample_id=target_ids[0],
-                    sample_title=sample_title,
-                    sample_text=sample_text,
-                    sample_ids=target_ids,
-                )
-                if strat == "baseline_retrain":
-                    gold_prob_after = float(res.forget_prob_after)
-                elif gold_prob_after is not None:
-                    res.prediction_parity_vs_gold = round(abs(float(res.forget_prob_after) - gold_prob_after), 6)
-                    # Calibrate single-article MIA against Gold Retrain reference prediction
-                    if res.batch_count < 5:
-                        _, tprobs = (self.sisa_engine if "sisa" in strat or "hybrid" in strat else self.svm_engine).evaluate_metrics(self.test_df)
-                        mia_ref = _compute_empirical_mia_score([float(res.forget_prob_after)], tprobs, gold_forget_probs=[gold_prob_after])
-                        res.mia_auc = mia_ref["mia_auc"]
+                    res = self.run_strategy(
+                        strat,
+                        sample_id=target_ids[0],
+                        sample_title=sample_title,
+                        sample_text=sample_text,
+                        sample_ids=target_ids,
+                    )
+                    if strat == "baseline_retrain":
+                        gold_prob_after = float(res.forget_prob_after)
+                    elif gold_prob_after is not None:
+                        res.prediction_parity_vs_gold = round(abs(float(res.forget_prob_after) - gold_prob_after), 6)
+                        if res.batch_count < 5:
+                            eval_eng = self.sisa_engine if "sisa" in strat or "hybrid" in strat else self.svm_engine
+                            _, tprobs = eval_eng.evaluate_metrics(self.test_df)
+                            mia_ref = _compute_empirical_mia_score([float(res.forget_prob_after)], tprobs, gold_forget_probs=[gold_prob_after])
+                            res.mia_auc = mia_ref["mia_auc"]
 
-                r_dict = res.to_dict()
-                for rk, rv in list(r_dict.items()):
-                    if isinstance(rv, float) and (math.isnan(rv) or math.isinf(rv)):
-                        r_dict[rk] = 0.0
-                is_exec = (executed_strategy == "all_benchmark") or bool(executed_strategy and strat == executed_strategy)
-                r_dict["is_executed"] = is_exec
-                r_dict["execution_status"] = "ACTIVE & EXECUTED" if is_exec else "BENCHMARK COMPARISON"
-                results.append(r_dict)
-                if is_exec or (strat == self.active_strategy and committed_engines is None):
-                    committed_engines = (self.baseline_engine, self.sisa_engine, self.svm_engine, self.lora_engine)
+                    r_dict = res.to_dict()
+                    for rk, rv in list(r_dict.items()):
+                        if isinstance(rv, float) and (math.isnan(rv) or math.isinf(rv)):
+                            r_dict[rk] = 0.0
+                    results.append(r_dict)
+                    strategy_states[strat] = (self.baseline_engine, self.sisa_engine, self.svm_engine, self.lora_engine)
 
-            if committed_engines is not None:
-                self.baseline_engine, self.sisa_engine, self.svm_engine, self.lora_engine = committed_engines
-                if executed_strategy in ("algorithm_3_lora", "algorithm_4_hybrid", "all_benchmark"):
+                baseline_time = max(results[0]["execution_time_ms"], 0.01)
+                for item in results:
+                    if item["algorithm_id"] != "baseline_retrain":
+                        sp = baseline_time / max(item["execution_time_ms"], 0.001)
+                        item["speedup_vs_retrain"] = f"{round(sp, 1)}x"
+
+                auto_analysis = None
+                if executed_strategy and executed_strategy.upper() == "AUTO_BEST":
+                    auto_analysis = self._score_candidates_from_runs(
+                        {r["algorithm_id"]: r for r in results},
+                        {
+                            "sample_id": target_ids[0],
+                            "title": sample_title,
+                            "text": sample_text,
+                            "category": article_category,
+                            "fake_probability": 1.0 if article_label == 1 else 0.1,
+                            "status": "PUBLISHED",
+                            "is_user_submission": True,
+                        },
+                    )
+                    effective_exec = auto_analysis["recommended_algorithm"]
+                else:
+                    effective_exec = executed_strategy or self.active_strategy
+
+                for item in results:
+                    is_exec = (effective_exec == "all_benchmark") or (item["algorithm_id"] == effective_exec)
+                    item["is_executed"] = is_exec
+                    item["execution_status"] = "ACTIVE & EXECUTED" if is_exec else "BENCHMARK COMPARISON"
+
+                commit_key = effective_exec if effective_exec in strategy_states else "algorithm_4_hybrid"
+                self.baseline_engine, self.sisa_engine, self.svm_engine, self.lora_engine = strategy_states[commit_key]
+                if commit_key in ("algorithm_3_lora", "algorithm_4_hybrid") or effective_exec == "all_benchmark":
                     self.lora_engine.save_mask()
+            except Exception:
+                self.baseline_engine, self.sisa_engine, self.svm_engine, self.lora_engine = orig_base, orig_sisa, orig_svm, orig_lora
+                raise
+            finally:
+                strategy_states.clear()
 
-        baseline_time = max(results[0]["execution_time_ms"], 0.01)
-        for item in results:
-            if item["algorithm_id"] != "baseline_retrain":
-                sp = baseline_time / max(item["execution_time_ms"], 0.001)
-                item["speedup_vs_retrain"] = f"{round(sp, 1)}x"
-
-        rec_id = executed_strategy if (executed_strategy and executed_strategy != "all_benchmark") else self.active_strategy
+        rec_id = effective_exec if (effective_exec and effective_exec != "all_benchmark") else self.active_strategy
         return {
             "target_sample_id": target_ids[0],
             "target_sample_ids": target_ids,
@@ -1170,8 +1209,9 @@ class MultiModelUnlearningSuite:
             "target_title": sample_title or f"{len(target_ids)} Selected Samples",
             "enrolled_on_the_fly": was_realtime_enrolled,
             "timestamp": time.time(),
-            "executed_strategy": executed_strategy or self.active_strategy,
+            "executed_strategy": effective_exec,
             "recommended_algorithm": rec_id,
+            "auto_analysis": auto_analysis,
             "recommendation_summary": (
                 f"Evaluated 5 unlearning methods across {len(target_ids)} target record(s) with real precision, recall, F1, L2 weight parity, and Gold-calibrated MIA checks."
             ),
@@ -1184,19 +1224,63 @@ class MultiModelUnlearningSuite:
             "results": results,
         }
 
-    def analyze_article_unlearning_suitability(self, article_doc: Dict[str, Any]) -> Dict[str, Any]:
-        """Analyzes any chosen article (real-time or seeded) via non-destructive clone probe
-        + structural footprint diagnostics to select the mathematically best unlearning method.
+    def purge_residual_target_traces(self, sample_ids: List[str], title: str = "") -> Dict[str, Any]:
+        """Hard-removes every matching sample_id or matching headline across SVM, SISA, Baseline & LoRA
+        after an unlearning run so zero copy lingers in any model structure regardless of chosen winner.
         """
         if not self.is_ready:
-            self._lazy_init()
+            return {"svm_removed": 0, "sisa_removed": 0, "baseline_removed": 0}
+        drop_ids = {str(s) for s in (sample_ids or []) if s}
+        norm_title = " ".join(str(title or "").strip().lower().split())
 
+        with self._bench_lock:
+            # Find any matching sample_ids by headline in Baseline or SISA
+            if norm_title and len(norm_title) >= 10:
+                if len(self.baseline_engine.data) > 0 and "title" in self.baseline_engine.data.columns:
+                    tcol = self.baseline_engine.data["title"].astype(str).str.strip().str.lower().str.replace(r"\s+", " ", regex=True)
+                    matched_sids = self.baseline_engine.data.loc[tcol == norm_title, "sample_id"].astype(str).tolist()
+                    drop_ids.update(matched_sids)
+
+            svm_drop = [sid for sid in drop_ids if sid in self.svm_engine.sample_id_to_idx]
+            if svm_drop:
+                self.svm_engine.unlearn_batch(svm_drop)
+
+            sisa_rem = 0
+            for k, sdf in list(self.sisa_engine.shard_data.items()):
+                if len(sdf) > 0 and "sample_id" in sdf.columns:
+                    before_n = len(sdf)
+                    mask = ~sdf["sample_id"].astype(str).isin(drop_ids)
+                    if norm_title and len(norm_title) >= 10 and "title" in sdf.columns:
+                        t_norm = sdf["title"].astype(str).str.strip().str.lower().str.replace(r"\s+", " ", regex=True)
+                        mask = mask & (t_norm != norm_title)
+                    cleaned = sdf[mask].reset_index(drop=True)
+                    if len(cleaned) != before_n:
+                        self.sisa_engine.shard_data[k] = cleaned
+                        sisa_rem += (before_n - len(cleaned))
+
+            base_rem = 0
+            if len(self.baseline_engine.data) > 0 and "sample_id" in self.baseline_engine.data.columns:
+                before_b = len(self.baseline_engine.data)
+                b_mask = ~self.baseline_engine.data["sample_id"].astype(str).isin(drop_ids)
+                if norm_title and len(norm_title) >= 10 and "title" in self.baseline_engine.data.columns:
+                    bt = self.baseline_engine.data["title"].astype(str).str.strip().str.lower().str.replace(r"\s+", " ", regex=True)
+                    b_mask = b_mask & (bt != norm_title)
+                self.baseline_engine.data = self.baseline_engine.data[b_mask].reset_index(drop=True)
+                base_rem = before_b - len(self.baseline_engine.data)
+
+            return {
+                "svm_removed": len(svm_drop),
+                "sisa_removed": sisa_rem,
+                "baseline_removed": base_rem,
+                "remaining_svm_vectors": len(self.svm_engine.sample_ids),
+            }
+
+    def _score_candidates_from_runs(self, runs: Dict[str, Dict[str, Any]], article_doc: Dict[str, Any]) -> Dict[str, Any]:
         sid = str(article_doc.get("sample_id") or article_doc.get("news_id") or "TARGET")
         title = str(article_doc.get("title") or "")
         text = str(article_doc.get("text") or "")
         cat = str(article_doc.get("category") or "General")
         fake_p = float(article_doc.get("fake_probability") or 0.05)
-        lbl = 1 if fake_p >= 0.50 else 0
         views = int(article_doc.get("view_count") or 0)
         shares = int(article_doc.get("share_count") or 0)
         flags = int(article_doc.get("flag_count") or 0)
@@ -1204,12 +1288,6 @@ class MultiModelUnlearningSuite:
         has_vector_footprint = is_realtime or str(article_doc.get("status", "")) == "PUBLISHED" or (views + shares + flags) > 0
         dom = _infer_domain(f"{title} {text}", cat)
 
-        # Run a non-destructive sandbox dry probe across all 5 algorithms
-        probe_sb = research_demo_manager.prepare_sandbox(article_doc, ephemeral=True)
-        probe_out = research_demo_manager.run_all_separately(probe_sb["sandbox_id"], ephemeral_suite_ref=self)
-        research_demo_manager.clear_sandbox(probe_sb["sandbox_id"])
-
-        runs = probe_out.get("runs_by_algorithm", {})
         candidates = []
         for algo_id, r in runs.items():
             u_preserve = max(0.0, 1.0 - abs(float(r.get("retain_utility_delta") or 0.0)) * 20.0)
@@ -1236,7 +1314,7 @@ class MultiModelUnlearningSuite:
                 why.append(f"Surgically zeroes Rank-8 '{dom}' adapter slice in <1ms without touching sibling domains")
             elif algo_id == "algorithm_1_sisa":
                 coverage_bonus += 0.10
-                why.append(f"Retrains only 1 isolated shard (20% params) preserving all other shards untouched")
+                why.append("Retrains only 1 isolated shard (20% params) preserving all other shards untouched")
             elif algo_id == "baseline_retrain":
                 coverage_bonus -= 0.18
                 why.append("100% corpus rebuild; highest compute cost (used as Gold Standard parity benchmark)")
@@ -1269,9 +1347,24 @@ class MultiModelUnlearningSuite:
             "recommended_algorithm_name": best["algorithm_name"],
             "recommended_score": best["suitability_score"],
             "recommendation_rationale": best["reasons"],
-            "system_baseline_before": probe_out.get("system_baseline_before", {}),
             "candidates": candidates,
         }
+
+    def analyze_article_unlearning_suitability(self, article_doc: Dict[str, Any]) -> Dict[str, Any]:
+        """Analyzes any chosen article (real-time or seeded) via non-destructive clone probe
+        + structural footprint diagnostics to select the mathematically best unlearning method.
+        """
+        if not self.is_ready:
+            self._lazy_init()
+
+        probe_sb = research_demo_manager.prepare_sandbox(article_doc, ephemeral=True)
+        probe_out = research_demo_manager.run_all_separately(probe_sb["sandbox_id"], ephemeral_suite_ref=self)
+        research_demo_manager.clear_sandbox(probe_sb["sandbox_id"])
+
+        runs = probe_out.get("runs_by_algorithm", {})
+        scored = self._score_candidates_from_runs(runs, article_doc)
+        scored["system_baseline_before"] = probe_out.get("system_baseline_before", {})
+        return scored
 
 
 class ResearchDemoSandboxManager:
