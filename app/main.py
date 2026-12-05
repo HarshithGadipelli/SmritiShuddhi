@@ -2454,19 +2454,28 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
 
     system_before = multi_model_suite.get_system_snapshot_metrics()
 
-    # Single-pass execution: when auto_mode=True, run_all_benchmark scores all 5 actual runs once and picks the best!
     bench_exec_arg = "AUTO_BEST" if auto_mode else requested_strategy
     logger.info("[UNLEARN] Executing unlearning strategy '%s' (auto=%s) for sample: %s", bench_exec_arg, auto_mode, sample_id)
 
-    benchmark_report = multi_model_suite.run_all_benchmark(
-        sample_id,
-        title,
-        text,
-        executed_strategy=bench_exec_arg,
-        auto_enroll_if_missing=True,
-        article_label=art_label,
-        article_category=category,
-    )
+    if str(requested_strategy).lower() == "all_benchmark":
+        benchmark_report = multi_model_suite.run_all_benchmark(
+            sample_id,
+            title,
+            text,
+            executed_strategy="all_benchmark",
+            auto_enroll_if_missing=True,
+            article_label=art_label,
+            article_category=category,
+        )
+    else:
+        benchmark_report = multi_model_suite.execute_fast_live(
+            sample_id=sample_id,
+            sample_title=title,
+            sample_text=text,
+            target_doc=target_doc,
+            requested_strategy=bench_exec_arg,
+            auto_mode=auto_mode,
+        )
     analysis_report = benchmark_report.get("auto_analysis")
     strategy = str(benchmark_report.get("executed_strategy") or (analysis_report.get("recommended_algorithm") if analysis_report else "algorithm_4_hybrid"))
     if analysis_report is not None:

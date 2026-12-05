@@ -31,8 +31,17 @@ def ensure_models_cached():
 def ensure_initial_sisa_shards():
     shard0_csv = ROOT_DIR / "sisa_adapters" / "partitions" / "shard_0.csv"
     shard0_pt = ROOT_DIR / "sisa_adapters" / "shard_0" / "adapter_model.pt"
+    train_npz = ROOT_DIR / "sisa_adapters" / "partitions" / "emb_cache_524d_train.npz"
+    test_npz = ROOT_DIR / "sisa_adapters" / "partitions" / "emb_cache_524d_test.npz"
     if shard0_csv.exists() and shard0_pt.exists():
         print("[preload] Initial SISA shard partitions and PyTorch adapters already present.")
+        if not train_npz.exists() or not test_npz.exists():
+            try:
+                from app.unlearning.algorithms import multi_model_suite
+                multi_model_suite._lazy_init()
+                print("[preload] Pre-built FP16 524d NPZ caches for zero-lag Cloud Run cold start.")
+            except Exception as exc:
+                print(f"[preload] 524d NPZ prebuild notice: {exc}")
         return
     if not (ROOT_DIR / "data" / "processed" / "train.csv").exists():
         print("[preload] train.csv absent; skipping initial SISA build.")

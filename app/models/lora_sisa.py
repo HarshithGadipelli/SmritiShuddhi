@@ -117,7 +117,7 @@ class FrozenDebertaBackbone:
             return f"{self._model_label} + PyTorch LoRA (r={LORA_R})"
         return f"{regional_encoder.active_backend_label} + PyTorch LoRA (r={LORA_R})"
 
-    def encode_batch(self, texts: List[str], max_length: int = 128) -> np.ndarray:
+    def encode_batch(self, texts: List[str], max_length: int = 128, allow_slow_neural: bool = True) -> np.ndarray:
         self._try_load()
         self._load_disk_cache()
         if not texts:
@@ -128,7 +128,8 @@ class FrozenDebertaBackbone:
 
         if missing_idx:
             missing_texts = [texts[i] for i in missing_idx]
-            if self._available and self._model is not None:
+            use_transformer = bool(self._available and self._model is not None and (allow_slow_neural or len(missing_texts) <= 8))
+            if use_transformer:
                 try:
                     computed_chunks = []
                     bs = 32
@@ -557,20 +558,12 @@ class LoRADrivenSemanticSISAEngine:
 
         self.backbone._try_load()
         self.backbone._load_disk_cache()
-        if len(train_df) > 360:
-            all_titles = train_df["title"].fillna("").astype(str).tolist()
-            all_texts = train_df["text"].fillna("").astype(str).tolist()
-            miss_cnt = sum(
-                1 for t, b in zip(all_titles, all_texts)
-                if hashlib.md5(f"{t}. {b}".strip()[:1200].encode("utf-8")).hexdigest() not in self.backbone._emb_cache
-            )
-            if miss_cnt > 80:
-                # Keep newest records + balanced stride so 1-vCPU retraining stays <3s even on cold cache
-                step = max(1, len(train_df) // 300)
-                idx_sel = sorted(set(list(range(0, len(train_df), step))[:300] + list(range(max(0, len(train_df) - 60), len(train_df)))))
-                work_df = train_df.iloc[idx_sel].reset_index(drop=True)
-            else:
-                work_df = train_df
+        if len(train_df) > 180:
+            # S3T Tail Micro-Slice + Stratified Balanced Anchor Sample (keeps 1-vCPU retrain < 0.4s)
+            head_idx = list(range(0, len(train_df), max(1, len(train_df) // 80)))[:80]
+            tail_idx = list(range(max(0, len(train_df) - 100), len(train_df)))
+            idx_sel = sorted(set(head_idx + tail_idx))
+            work_df = train_df.iloc[idx_sel].reset_index(drop=True)
         else:
             work_df = train_df
 
@@ -578,7 +571,15 @@ class LoRADrivenSemanticSISAEngine:
         texts = work_df["text"].fillna("").astype(str).tolist()
         labels = work_df["label"].astype(float).tolist()
 
-        X_np = self.extract_batch_features(titles, texts)
+        feats_list = []
+        sem_vecs = self.backbone.encode_batch(
+            [f"{t}. {b}".strip() for t, b in zip(titles, texts)],
+            allow_slow_neural=False,
+        )
+        for idx_s, (t, b) in enumerate(zip(titles, texts)):
+            lex, _ = self._compute_lexical_stylometric_block(t, b)
+            feats_list.append(np.concatenate([sem_vecs[idx_s], lex]))
+        X_np = np.vstack(feats_list).astype(np.float32)
         X_t = torch.from_numpy(X_np)
         y_t = torch.tensor(labels, dtype=torch.float32).unsqueeze(1)
 
@@ -590,7 +591,7 @@ class LoRADrivenSemanticSISAEngine:
         )
         loss_fn = nn.BCEWithLogitsLoss()
 
-        n_steps = max(40, min(90, epochs * 10))
+        n_steps = max(25, min(45, epochs * 6))
         final_loss = 0.0
         for _ in range(n_steps):
             opt.zero_grad()

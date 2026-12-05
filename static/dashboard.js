@@ -2290,20 +2290,27 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
 
   try {
     const postUnlearn = async (forceOverride = false) => {
-      const res = await fetch('/api/v1/admin/unlearn', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sample_id: target.sampleId,
-          news_id: target.newsId,
-          title: target.title,
-          text: target.text,
-          strategy: strategy,
-          auto_select_best: Boolean(autoSelectBest) || strategy === 'AUTO_BEST',
-          force_override: forceOverride
-        })
-      });
-      return safeParseApiResponse(res);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 60000);
+      try {
+        const res = await fetch('/api/v1/admin/unlearn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            sample_id: target.sampleId,
+            news_id: target.newsId,
+            title: target.title,
+            text: target.text,
+            strategy: strategy,
+            auto_select_best: Boolean(autoSelectBest) || strategy === 'AUTO_BEST',
+            force_override: forceOverride
+          })
+        });
+        return safeParseApiResponse(res);
+      } finally {
+        clearTimeout(timer);
+      }
     };
 
     let data = await postUnlearn(false);
@@ -2353,11 +2360,13 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
 
     const stratNames = {
       'baseline_retrain': 'Baseline Full Retraining',
-      'algorithm_1_sisa': 'Algorithm 1: SISA Sharding',
-      'algorithm_2_svm': 'Algorithm 2: Decremental Closed-Form SVM',
-      'algorithm_3_lora': 'Algorithm 3: Modular LoRA Slice Deactivation',
+      'algorithm_1_sisa': 'Algorithm 1: S3T Micro-Slice SISA',
+      'algorithm_2_svm': 'Algorithm 2: Cholesky-524d / Block-Woodbury',
+      'algorithm_3_lora': 'Algorithm 3: SIFT-Mask LoRA',
       'algorithm_4_hybrid': 'Algorithm 4: Unified Hybrid Engine',
-      'all_benchmark': 'All 5 Unlearning Strategies Concurrent Benchmark'
+      'algorithm_5_dare_forest': 'Algorithm 5: DaRE-RF Exact Forensic Forest',
+      'algorithm_6_proposed_hybrid': 'Algorithm 6: Proposed Unified v2 Master Protocol',
+      'all_benchmark': 'All 7 Unlearning Strategies Concurrent Benchmark'
     };
     const stratName = stratNames[usedAlgo] || usedAlgo;
     await loadLiveShardStats();
