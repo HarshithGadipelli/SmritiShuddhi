@@ -1856,7 +1856,7 @@ async function loadAdminQueue() {
       if (blocked.length === 0) {
         blockedContainer.innerHTML = `<div style="text-align: center; padding: 24px; color: var(--text-dim);">No quarantined fake news items. All models clean.</div>`;
       } else {
-        state.adminBlockedMap = {};
+        state.adminBlockedMap = state.adminBlockedMap || {};
         blocked.forEach(item => { state.adminBlockedMap[item.news_id] = item; });
         blockedContainer.innerHTML = blocked.map(item => `
           <div class="queue-item-card ${state.selectedTarget && state.selectedTarget.newsId === item.news_id ? 'selected' : ''}" id="queueCard_${item.news_id}" onclick="selectTargetArticleById('${item.news_id}')">
@@ -1875,11 +1875,6 @@ async function loadAdminQueue() {
             </div>
           </div>
         `).join('');
-
-        // Auto-select first item if none selected
-        if (!state.selectedTarget || !state.selectedTarget.newsId || !state.adminBlockedMap[state.selectedTarget.newsId]) {
-          selectTargetArticleById(blocked[0].news_id);
-        }
       }
     }
 
@@ -1891,9 +1886,6 @@ async function loadAdminQueue() {
       } else {
         if (!state.adminBlockedMap) state.adminBlockedMap = {};
         pending.forEach(item => { state.adminBlockedMap[item.news_id] = item; });
-        if ((!state.selectedTarget || !state.selectedTarget.newsId) && blocked.length === 0) {
-          selectTargetArticleById(pending[0].news_id);
-        }
         pendingContainer.innerHTML = pending.map(item => `
           <div class="queue-item-card ${state.selectedTarget && state.selectedTarget.newsId === item.news_id ? 'selected' : ''}" id="queueCard_${item.news_id}" onclick="selectTargetArticleById('${item.news_id}')">
             <div class="queue-item-meta">
@@ -1949,6 +1941,14 @@ async function loadAdminQueue() {
       }
     }
 
+    // Only auto-select a fallback target if the workbench does not already have one selected
+    if (!state.selectedTarget || !state.selectedTarget.newsId) {
+      const fallback = blocked[0] || pending[0] || verified[0];
+      if (fallback && fallback.news_id) {
+        selectTargetArticleById(fallback.news_id);
+      }
+    }
+
     // Refresh removal requests & telemetry alongside admin queue
     await loadRemovalRequests();
     await refreshDbExplorerTelemetry();
@@ -1958,21 +1958,29 @@ async function loadAdminQueue() {
 }
 
 async function selectTargetArticleById(newsId) {
+  if (!newsId) return;
   let item = (state.adminBlockedMap && state.adminBlockedMap[newsId]) ? state.adminBlockedMap[newsId] : null;
+  if (!item && Array.isArray(state.adminAllArticles)) {
+    item = state.adminAllArticles.find(a => a.news_id === newsId) || null;
+  }
+  if (!item && Array.isArray(state.allNews)) {
+    item = state.allNews.find(a => a.news_id === newsId) || null;
+  }
   if (!item) {
     try {
-      const res = await fetch(`/api/v1/news/${newsId}`);
+      const res = await fetch(`/api/v1/news/${encodeURIComponent(newsId)}`);
       if (res.ok) {
         const d = await res.json();
         item = d.article;
-        if (!state.adminBlockedMap) state.adminBlockedMap = {};
-        state.adminBlockedMap[newsId] = item;
       }
     } catch (e) {
       console.warn('Failed to fetch article detail for workbench:', e);
     }
   }
   if (!item) return;
+
+  if (!state.adminBlockedMap) state.adminBlockedMap = {};
+  state.adminBlockedMap[newsId] = item;
 
   state.selectedTarget = {
     sampleId: item.sample_id || item.news_id,
@@ -1993,8 +2001,17 @@ async function selectTargetArticleById(newsId) {
   if (bodyEl) bodyEl.innerText = state.selectedTarget.text;
   if (tagEl) tagEl.innerText = state.selectedTarget.riskBand;
   if (probeInput && state.selectedTarget.title) probeInput.value = state.selectedTarget.title;
+
   const catSel = document.getElementById('adminAnyArticleSelect');
-  if (catSel && (state.adminAllArticles || []).some(a => a.news_id === newsId)) {
+  if (catSel) {
+    const hasOpt = Array.from(catSel.options || []).some(opt => opt.value === newsId);
+    if (!hasOpt) {
+      const opt = document.createElement('option');
+      opt.value = newsId;
+      const fakePct = Math.round(Number(item.fake_probability || 0) * 100);
+      opt.text = `[SELECTED | ${item.status || 'ACTIVE'} | ${fakePct}% Risk] ${String(item.title || 'Untitled').slice(0, 68)}`;
+      catSel.appendChild(opt);
+    }
     catSel.value = newsId;
   }
 
@@ -2037,18 +2054,26 @@ async function executeDirectUnlearn(sampleId, newsId) {
 }
 
 async function sendToWorkbench(newsId, requestId = null) {
+  switchTab('admin');
   await selectTargetArticleById(newsId);
+  if (!state.selectedTarget || state.selectedTarget.newsId !== newsId) {
+    showToast(`Unable to load article "${newsId}" into Machine Unlearning Workbench.`, 'error');
+    return;
+  }
   if (requestId) {
     const remCard = document.getElementById(`removalCard_${requestId}`);
     if (remCard) remCard.classList.add('selected');
   }
-  switchTab('admin');
-  const wbCard = document.getElementById('unlearningWorkbenchCard') || document.getElementById('benchmarkTableBox');
-  if (wbCard) wbCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  showToast(`Loaded article "${newsId}" into Machine Unlearning Workbench.`, 'info');
-  if (state.adminWorkbenchMode === 'research_demo') {
-    await prepareResearchDemoSandbox();
+  setTimeout(() => {
+    const wbCard = document.getElementById('unlearningWorkbenchCard') || document.getElementById('benchmarkTableBox');
+    if (wbCard) wbCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 140);
+
+  if (state.workbenchMode === 'research_demo') {
+    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." — duplicating & running all 5 models in Research Demo Mode.`, 'info');
+    await prepareResearchDemoFromTarget(true);
   } else {
+    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." into Live Production Unlearning Workbench.`, 'info');
     await analyzeSelectedArticleForUnlearning();
   }
 }
@@ -2323,7 +2348,7 @@ function renderZeroTraceProofCard(zt) {
   card.style.display = 'block';
 }
 
-function switchWorkbenchMode(mode) {
+function switchWorkbenchMode(mode, skipAutoRun = false) {
   state.workbenchMode = mode;
   const livePanel = document.getElementById('liveProductionUnlearningPanel');
   const demoPanel = document.getElementById('researchDemoWorkbenchPanel');
@@ -2333,8 +2358,10 @@ function switchWorkbenchMode(mode) {
   if (demoPanel) demoPanel.style.display = mode === 'research_demo' ? 'block' : 'none';
   if (btnLive) btnLive.className = `btn btn-xs ${mode === 'live' ? 'btn-primary' : 'btn-secondary'}`;
   if (btnDemo) btnDemo.className = `btn btn-xs ${mode === 'research_demo' ? 'btn-amber' : 'btn-secondary'}`;
-  if (mode === 'research_demo' && !state.researchSandboxId) {
-    prepareResearchDemoFromTarget();
+  if (mode === 'research_demo' && !skipAutoRun) {
+    prepareResearchDemoFromTarget(true);
+  } else if (mode === 'live' && !skipAutoRun && state.selectedTarget && state.selectedTarget.newsId) {
+    analyzeSelectedArticleForUnlearning();
   }
 }
 
@@ -2373,8 +2400,9 @@ function filterAdminArticlesDropdown() {
     const titleShort = String(a.title || 'Untitled').slice(0, 68);
     return `<option value="${escapeHtml(a.news_id)}">[${badge} | ${a.status} | ${fakePct}% Risk] ${escapeHtml(titleShort)}</option>`;
   }).join('');
-  if (prevVal && items.some(x => x.news_id === prevVal)) {
-    selectEl.value = prevVal;
+  const activeId = (state.selectedTarget && state.selectedTarget.newsId) || prevVal;
+  if (activeId && items.some(x => x.news_id === activeId)) {
+    selectEl.value = activeId;
   }
 }
 
@@ -2382,6 +2410,11 @@ async function onSelectAnyArticleFromCatalog() {
   const selectEl = document.getElementById('adminAnyArticleSelect');
   if (!selectEl || !selectEl.value) return;
   await selectTargetArticleById(selectEl.value);
+  if (state.workbenchMode === 'research_demo') {
+    await prepareResearchDemoFromTarget(true);
+  } else {
+    await analyzeSelectedArticleForUnlearning();
+  }
 }
 
 async function analyzeSelectedArticleForUnlearning() {
@@ -2510,7 +2543,7 @@ function renderLiveBeforeAfterSystemCard(sysBefore, sysAfter, usedAlgo, autoSele
   card.style.display = 'block';
 }
 
-async function prepareResearchDemoFromTarget() {
+async function prepareResearchDemoFromTarget(autoRunAll = true) {
   let target = state.selectedTarget;
   if (!target || !target.newsId) {
     const selectEl = document.getElementById('adminAnyArticleSelect');
@@ -2520,12 +2553,24 @@ async function prepareResearchDemoFromTarget() {
     } else if (state.adminAllArticles && state.adminAllArticles.length > 0) {
       await selectTargetArticleById(state.adminAllArticles[0].news_id);
       target = state.selectedTarget;
+    } else if (state.adminBlockedList && state.adminBlockedList.length > 0) {
+      await selectTargetArticleById(state.adminBlockedList[0].news_id);
+      target = state.selectedTarget;
+    } else if (state.adminPendingList && state.adminPendingList.length > 0) {
+      await selectTargetArticleById(state.adminPendingList[0].news_id);
+      target = state.selectedTarget;
     } else if (state.allNews && state.allNews.length > 0) {
-      const first = state.allNews[0];
-      target = { sampleId: first.sample_id || first.news_id, newsId: first.news_id, title: first.title, text: first.text || '' };
+      await selectTargetArticleById(state.allNews[0].news_id);
+      target = state.selectedTarget;
     }
   }
-  switchWorkbenchMode('research_demo');
+  switchWorkbenchMode('research_demo', true);
+  const titleEl = document.getElementById('researchDemoSandboxTitle');
+  if (titleEl) {
+    titleEl.innerText = autoRunAll
+      ? 'Duplicating article into 5 isolated clones & executing all 5 unlearning algorithms...'
+      : 'Spawning 5 isolated duplicate clones...';
+  }
   try {
     const res = await fetch('/api/v1/admin/research-demo/prepare', {
       method: 'POST',
@@ -2541,7 +2586,11 @@ async function prepareResearchDemoFromTarget() {
     const sb = data.sandbox;
     state.researchSandboxId = sb.sandbox_id;
     renderResearchDemoSandbox(sb);
-    showToast(`🧪 Spawned 5 isolated duplicate clones in Research Demo Sandbox (${sb.sandbox_id})!`, 'success');
+    if (autoRunAll) {
+      await runResearchDemoAlgorithm(null, true);
+    } else {
+      showToast(`🧪 Spawned 5 isolated duplicate clones in Research Demo Sandbox (${sb.sandbox_id})!`, 'success');
+    }
   } catch (e) {
     showToast(`Failed to prepare Research Demo sandbox: ${e.message}`, 'error');
   }
