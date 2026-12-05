@@ -152,10 +152,11 @@ class FrozenDebertaBackbone:
                     new_vecs = np.vstack(computed_chunks)
                 except Exception as e:
                     logger.debug("DeBERTa backbone fallback to regional encoder: %s", e)
-                    arr = regional_encoder.encode(missing_texts, is_query=False)
+                    arr = regional_encoder.encode(missing_texts, is_query=False, use_neural=allow_slow_neural)
                     new_vecs = np.expand_dims(arr, axis=0) if arr.ndim == 1 else arr.astype(np.float32)
             else:
-                arr = regional_encoder.encode(missing_texts, is_query=False)
+                # Non-slow path uses fast deterministic subword projection (<25ms) rather than 50s CPU BGE transformer pass
+                arr = regional_encoder.encode(missing_texts, is_query=False, use_neural=False)
                 new_vecs = np.expand_dims(arr, axis=0) if arr.ndim == 1 else arr.astype(np.float32)
 
             if len(self._emb_cache) > 15000:
@@ -472,9 +473,9 @@ class LoRADrivenSemanticSISAEngine:
             vec /= norm
         return vec, xai_info
 
-    def extract_batch_features(self, titles: List[str], texts: List[str]) -> np.ndarray:
+    def extract_batch_features(self, titles: List[str], texts: List[str], allow_slow_neural: bool = True) -> np.ndarray:
         combined = [f"{t}. {b}".strip() for t, b in zip(titles, texts)]
-        embs = self.backbone.encode_batch(combined)
+        embs = self.backbone.encode_batch(combined, allow_slow_neural=allow_slow_neural)
         lex_blocks = np.vstack([self._compute_lexical_stylometric_block(t, b)[0] for t, b in zip(titles, texts)])
         feats = np.hstack([embs * 0.85, lex_blocks * 0.55]).astype(np.float32)
         norms = np.linalg.norm(feats, axis=1, keepdims=True)
@@ -542,7 +543,14 @@ class LoRADrivenSemanticSISAEngine:
             "xai_style_attribution": xai_info,
         }
 
-    def train_shard_lora(self, shard_id: int, train_df: pd.DataFrame, epochs: int = 8, lr: float = 0.04) -> float:
+    def train_shard_lora(
+        self,
+        shard_id: int,
+        train_df: pd.DataFrame,
+        epochs: int = 8,
+        lr: float = 0.04,
+        save_cache: bool = False,
+    ) -> float:
         """Step 5: Isolated PyTorch Micro-Retraining Core (A and B matrices updated with AdamW)."""
         start = time.perf_counter()
         adapter = self.adapters[shard_id]
@@ -607,7 +615,8 @@ class LoRADrivenSemanticSISAEngine:
         adapter.is_trained = True
         adapter.save_weights()
         self.rebuild_sift_merged_adapter()
-        self.backbone.save_disk_cache()
+        if save_cache:
+            self.backbone.save_disk_cache()
 
         return time.perf_counter() - start
 

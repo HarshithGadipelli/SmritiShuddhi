@@ -62,6 +62,13 @@ def ensure_initial_sisa_shards():
             if len(tdf) > 0:
                 lora_sisa_engine.extract_batch_features(tdf["title"].astype(str).tolist(), tdf["text"].astype(str).tolist())
                 lora_sisa_engine.backbone.save_disk_cache()
+        if not train_npz.exists() or not test_npz.exists():
+            try:
+                from app.unlearning.algorithms import multi_model_suite
+                multi_model_suite._lazy_init()
+                print("[preload] Pre-built FP16 524d NPZ caches for zero-lag Cloud Run cold start.")
+            except Exception as exc:
+                print(f"[preload] 524d NPZ prebuild notice: {exc}")
         print(f"[preload] Partition CSVs materialized: {ok}")
         return
     print("[preload] Pre-building initial 5 SISA shards & embedding cache...")

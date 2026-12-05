@@ -219,14 +219,15 @@ class MultilingualRegionalEncoder:
             vec /= norm
         return vec
 
-    def encode(self, texts: Union[str, List[str]], is_query: bool = False) -> np.ndarray:
+    def encode(self, texts: Union[str, List[str]], is_query: bool = False, use_neural: bool = True) -> np.ndarray:
         """Encodes single text or list of texts into normalized 384-dim vectors."""
         is_single = isinstance(texts, str)
         text_list = [texts] if is_single else [str(t or "") for t in texts]
 
-        self._try_init_neural()
+        if use_neural:
+            self._try_init_neural()
 
-        if self._neural_available and self._neural_model is not None:
+        if use_neural and self._neural_available and self._neural_model is not None:
             try:
                 import torch
                 prefixed = text_list

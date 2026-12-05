@@ -2224,7 +2224,7 @@ def _hard_delete_target_from_all_stores(
             training_col.delete_many({"$or": or_train} if len(or_train) > 1 else or_train[0])
         except Exception:
             pass
-    if using_supabase and hasattr(db, "mark_training_samples_unlearned") and clean_sids:
+    elif using_supabase and hasattr(db, "mark_training_samples_unlearned") and clean_sids:
         try:
             db.mark_training_samples_unlearned(clean_sids)
         except Exception:
@@ -2276,14 +2276,19 @@ def _hard_delete_target_from_all_stores(
     primary_title = clean_titles[0] if clean_titles else ""
     trace_purge = multi_model_suite.purge_residual_target_traces(clean_sids + clean_nids, title=primary_title)
 
-    # Purge Qdrant + pgvector + Knowledge Graph + Semantic Cache
+    # Purge Qdrant + pgvector + Knowledge Graph + Semantic Cache (deduplicated SQL/vector passes)
     graph_removed = 0
+    seen_vec_idents = set()
     for ident in (clean_sids + clean_nids):
         cache_controller.evict_signature(ident)
-        vector_store.remove_evidence_by_identifier(ident, primary_title)
+        if ident and ident.lower() not in seen_vec_idents:
+            seen_vec_idents.add(ident.lower())
+            vector_store.remove_evidence_by_identifier(ident, primary_title)
         graph_removed += graph_engine.purge_article(identifier=ident, title=primary_title)
     for t in clean_titles:
-        vector_store.remove_evidence_by_identifier(t, t)
+        if t and t.lower() not in seen_vec_idents:
+            seen_vec_idents.add(t.lower())
+            vector_store.remove_evidence_by_identifier(t, t)
         cache_controller.evict_signature(cache_controller.generate_signature("", t))
         cache_controller.evict_signature(cache_controller.generate_signature(t, ""))
         for b in clean_texts:
@@ -2563,7 +2568,7 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
         logger.warning("Unlearning ledger recording notice: %s", e)
 
     target_shard_id = sisa_telemetry.get("steps", {}).get("step_1_metadata_routing", {}).get("target_shard_id", 0)
-    post_probe = _compute_model_probe(title or sample_id)
+    post_probe = _compute_model_probe(title or sample_id, skip_resync=True)
     return {
         "status": "UNLEARNING_COMPLETE_AND_PURGED",
         "sample_id": sample_id,
@@ -2856,7 +2861,7 @@ def get_unlearning_ledger():
     return {"ledger": items}
 
 
-def _compute_model_probe(query_text: str) -> Dict[str, Any]:
+def _compute_model_probe(query_text: str, skip_resync: bool = False) -> Dict[str, Any]:
     """Audits residual memorization across DB, all 5 SISA shards, SVM Hessian, Vectors & Tombstones."""
     import numpy as np
     import pandas as _pd
@@ -2865,25 +2870,29 @@ def _compute_model_probe(query_text: str) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="Query text cannot be empty")
 
     # Sync global DB tombstones so any blue/green container clears stale in-memory/shard copies
-    purged_ids = unlearning_engine.get_purged_ids()
-    purged_hashes = unlearning_engine.get_purged_title_hashes()
-    try:
-        row = settings_col.find_one({"setting_key": "purged_tombstones"})
-        if row and row.get("setting_value"):
-            tomb = json.loads(row["setting_value"])
-            extra_ids = [str(x) for x in tomb.get("ids", []) if str(x) not in purged_ids]
-            extra_hashes = [str(x) for x in tomb.get("title_hashes", []) if str(x) not in purged_hashes]
-            if extra_ids:
-                unlearning_engine.record_purged_ids(extra_ids)
-                purged_ids.update(extra_ids)
-            if extra_hashes:
-                purged_hashes.update(extra_hashes)
-    except Exception:
-        pass
+    if not skip_resync:
+        purged_ids = unlearning_engine.get_purged_ids()
+        purged_hashes = unlearning_engine.get_purged_title_hashes()
+        try:
+            row = settings_col.find_one({"setting_key": "purged_tombstones"})
+            if row and row.get("setting_value"):
+                tomb = json.loads(row["setting_value"])
+                extra_ids = [str(x) for x in tomb.get("ids", []) if str(x) not in purged_ids]
+                extra_hashes = [str(x) for x in tomb.get("title_hashes", []) if str(x) not in purged_hashes]
+                if extra_ids:
+                    unlearning_engine.record_purged_ids(extra_ids)
+                    purged_ids.update(extra_ids)
+                if extra_hashes:
+                    purged_hashes.update(extra_hashes)
+        except Exception:
+            pass
+    else:
+        purged_ids = unlearning_engine.get_purged_ids()
+        purged_hashes = unlearning_engine.get_purged_title_hashes()
 
     text_hash = unlearning_engine._norm_title_hash(text)
     norm_q = " ".join(text.lower().split())
-    if text in purged_ids or text_hash in purged_hashes:
+    if not skip_resync and (text in purged_ids or text_hash in purged_hashes):
         multi_model_suite.purge_residual_target_traces([text], title=text)
         vector_store.remove_evidence_by_identifier(text, text)
         cache_controller.evict_signature(text)
@@ -2946,7 +2955,7 @@ def _compute_model_probe(query_text: str) -> Dict[str, Any]:
     style_res = lora_sisa_engine.predict_style("Probe", text)
     shard_scores = style_res.get("shard_scores", [0.5])
     dispersion = float(np.std(shard_scores))
-    vec_hits = vector_store.search_evidence(text, top_k=2, score_threshold=0.72)
+    vec_hits = vector_store.search_evidence(text, top_k=2, score_threshold=0.72, query_pgvector=False if skip_resync else None)
     top_sim = float(vec_hits["matches"][0]["similarity_score"]) if vec_hits.get("matches") else 0.0
 
     # Database & Matrix live check by query_text (headline, news_id, or sample_id)

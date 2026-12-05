@@ -2291,7 +2291,7 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
   try {
     const postUnlearn = async (forceOverride = false) => {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 60000);
+      const timer = setTimeout(() => ctrl.abort(), 90000);
       try {
         const res = await fetch('/api/v1/admin/unlearn', {
           method: 'POST',

@@ -39,6 +39,11 @@ class UnlearningEngine:
     def __init__(self):
         self.shards_dir = SISA_ADAPTERS_DIR
         self._partition_lock = threading.Lock()
+        self._purged_cache_lock = threading.Lock()
+        self._purged_ids_mem: Optional[set] = None
+        self._purged_hashes_mem: Optional[set] = None
+        self._purged_ids_sync_ts: float = 0.0
+        self._purged_hashes_sync_ts: float = 0.0
         self._ensure_manifest()
 
     def _ensure_manifest(self):
@@ -73,6 +78,10 @@ class UnlearningEngine:
         return hashlib.sha256(clean.encode("utf-8")).hexdigest()
 
     def get_purged_title_hashes(self) -> set:
+        now_ts = time.time()
+        with self._purged_cache_lock:
+            if self._purged_hashes_mem is not None and (now_ts - self._purged_hashes_sync_ts) < 15.0:
+                return set(self._purged_hashes_mem)
         hashes = set()
         if self.purged_titles_path.exists():
             try:
@@ -86,15 +95,28 @@ class UnlearningEngine:
                 hashes.update(str(x) for x in json.loads(row["setting_value"]))
         except Exception:
             pass
-        return hashes
+        with self._purged_cache_lock:
+            if self._purged_hashes_mem is None:
+                self._purged_hashes_mem = set(hashes)
+            else:
+                self._purged_hashes_mem.update(hashes)
+            self._purged_hashes_sync_ts = now_ts
+            return set(self._purged_hashes_mem)
 
     def record_purged_titles(self, titles: List[str]):
         existing = self.get_purged_title_hashes()
+        added = False
         for t in (titles or []):
             h = self._norm_title_hash(t)
-            if h:
+            if h and h not in existing:
                 existing.add(h)
+                added = True
         if not existing:
+            return
+        with self._purged_cache_lock:
+            self._purged_hashes_mem = set(existing)
+            self._purged_hashes_sync_ts = time.time()
+        if not added and self.purged_titles_path.exists():
             return
         sorted_hashes = sorted(existing)
         try:
@@ -120,6 +142,10 @@ class UnlearningEngine:
             pass
 
     def get_purged_ids(self) -> List[str]:
+        now_ts = time.time()
+        with self._purged_cache_lock:
+            if self._purged_ids_mem is not None and (now_ts - self._purged_ids_sync_ts) < 15.0:
+                return sorted(self._purged_ids_mem)
         purged = set()
         if self.purged_ids_path.exists():
             try:
@@ -133,11 +159,23 @@ class UnlearningEngine:
                 purged.update(str(x) for x in json.loads(row["setting_value"]))
         except Exception:
             pass
-        return sorted(purged)
+        with self._purged_cache_lock:
+            if self._purged_ids_mem is None:
+                self._purged_ids_mem = set(purged)
+            else:
+                self._purged_ids_mem.update(purged)
+            self._purged_ids_sync_ts = now_ts
+            return sorted(self._purged_ids_mem)
 
     def record_purged_ids(self, sample_ids: List[str]):
         existing = set(self.get_purged_ids())
-        existing.update(str(s) for s in sample_ids if s)
+        new_items = {str(s) for s in sample_ids if s}
+        if new_items.issubset(existing) and self.purged_ids_path.exists():
+            return
+        existing.update(new_items)
+        with self._purged_cache_lock:
+            self._purged_ids_mem = set(existing)
+            self._purged_ids_sync_ts = time.time()
         sorted_ids = sorted(existing)
         self.purged_ids_path.write_text(json.dumps(sorted_ids, indent=2), encoding="utf-8")
         try:
@@ -354,13 +392,13 @@ class UnlearningEngine:
                 initial_count = len(sdf)
                 new_count = len(c_df)
 
-        # Capture pre-purge target shard risk for real delta verification
+        # Capture pre-purge target shard risk for real delta verification (compute feature vector once)
         probe_before = 0.5
+        feat_target = None
         if purged_row_text:
             try:
-                probe_before = float(lora_sisa_engine.adapters[target_shard_id].predict_shard_prob(
-                    lora_sisa_engine.featurize("", purged_row_text)
-                ))
+                feat_target = lora_sisa_engine.featurize("", purged_row_text)
+                probe_before = float(lora_sisa_engine.adapters[target_shard_id].predict_shard_prob(feat_target))
             except Exception:
                 probe_before = 0.5
 
@@ -456,6 +494,7 @@ class UnlearningEngine:
                     self._cached_eval_X = lora_sisa_engine.extract_batch_features(
                         test_df['title'].astype(str).tolist(),
                         test_df['text'].astype(str).tolist(),
+                        allow_slow_neural=False,
                     )
                 else:
                     self._cached_eval_y = []
@@ -472,11 +511,9 @@ class UnlearningEngine:
                 test_f1 = round(float(f1_score(y_true, y_pred, zero_division=0)), 4)
 
         probe_after = 0.5
-        if purged_row_text:
+        if feat_target is not None:
             try:
-                probe_after = float(lora_sisa_engine.adapters[target_shard_id].predict_shard_prob(
-                    lora_sisa_engine.featurize("", purged_row_text)
-                ))
+                probe_after = float(lora_sisa_engine.adapters[target_shard_id].predict_shard_prob(feat_target))
             except Exception:
                 probe_after = 0.5
 
