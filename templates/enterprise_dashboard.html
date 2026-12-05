@@ -1208,6 +1208,17 @@
                     </tbody>
                   </table>
                 </div>
+
+                <!-- 4-PILLAR EMPIRICAL EVIDENCE & MERKLE AUDIT CARD -->
+                <div id="fourPillarEvidenceCard" style="margin-top: 14px; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.05);">
+                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                    <strong style="font-size:0.9rem; color:var(--accent-cyan);">📜 4-Pillar Empirical Evidence &amp; Cryptographic Audit Suite</strong>
+                    <button type="button" class="btn btn-secondary btn-xs" onclick="loadFourPillarEvaluationSuite()">📊 Load Held-Out Pillar 1 Scorecard</button>
+                  </div>
+                  <div id="pillar1MetricsGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:8px; margin-bottom:10px;"></div>
+                  <div id="pillar23ParityGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:10px;"></div>
+                  <pre id="pillar4MerkleJsonBox" style="display:none; max-height:175px; overflow:auto; font-size:0.7rem; padding:10px; border-radius:8px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); white-space:pre-wrap;"></pre>
+                </div>
               </div>
             </div>
 

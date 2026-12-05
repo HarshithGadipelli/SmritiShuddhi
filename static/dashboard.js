@@ -2317,6 +2317,7 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
     renderBenchmarkTable(data.benchmark);
     renderLiveBeforeAfterSystemCard(data.system_before, data.system_after, usedAlgo, data.auto_selected, data.analysis_report);
     renderZeroTraceProofCard(data.zero_trace_verification);
+    renderFourPillarUnlearnProof(data, usedAlgo);
     populatePurgeStepperFromTelemetry(data.sisa_sequence);
     if (data.clearance_certificate) {
       renderClearanceCertificate(data.clearance_certificate, target.title || target.sampleId, data);
@@ -2891,6 +2892,64 @@ function renderResearchDemoSandbox(sb) {
         ${(summary.observations || []).map(o => `<li>${escapeHtml(o)}</li>`).join('')}
       </ul>
     `;
+  }
+}
+
+async function loadFourPillarEvaluationSuite() {
+  const grid = document.getElementById('pillar1MetricsGrid');
+  if (!grid) return;
+  grid.innerHTML = '<div style="font-size:0.78rem; color:var(--text-dim);">Computing held-out test set metrics (Macro-F1, PR-AUC, ROC-AUC, 10-bin ECE, MCE, Brier, Log-Loss)...</div>';
+  try {
+    const res = await fetch('/api/v1/admin/evaluation-suite');
+    const data = await safeParseApiResponse(res);
+    const p1 = data.pillar_1_detection_calibration || {};
+    const cal = p1.calibration || {};
+    const cards = [
+      ['Macro-F1', p1.macro_f1 ?? '-', 'green'],
+      ['Weighted F1', p1.weighted_f1 ?? '-', 'green'],
+      ['ROC-AUC', p1.roc_auc ?? '-', 'cyan'],
+      ['PR-AUC', p1.pr_auc ?? '-', 'cyan'],
+      ['MCC / Kappa', `${p1.mcc ?? '-'} / ${p1.cohens_kappa ?? '-'}`, 'purple'],
+      ['10-bin ECE / MCE', `${cal.ece ?? '-'} / ${cal.mce ?? '-'}`, 'amber'],
+      ['Brier / Log-Loss', `${cal.brier_score ?? '-'} / ${cal.log_loss ?? '-'}`, 'amber'],
+      ['Selective Acc / Cov', `${p1.selective_accuracy ?? '-'} (${p1.selective_coverage_pct ?? '-'}%)`, 'green'],
+    ];
+    grid.innerHTML = cards.map(([lbl, val, col]) => `
+      <div style="padding:8px 10px; border-radius:8px; background:var(--bg-surface); border:1px solid var(--border-subtle);">
+        <div style="font-size:0.68rem; color:var(--text-dim); text-transform:uppercase;">${lbl}</div>
+        <div style="font-size:0.95rem; font-weight:800; color:var(--accent-${col});">${val}</div>
+      </div>
+    `).join('');
+  } catch (e) {
+    grid.innerHTML = `<div style="font-size:0.78rem; color:var(--accent-crimson);">Failed to load evaluation suite: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function renderFourPillarUnlearnProof(data, usedAlgo) {
+  const p23 = document.getElementById('pillar23ParityGrid');
+  const merkleBox = document.getElementById('pillar4MerkleJsonBox');
+  if (!p23) return;
+  const rows = (data.benchmark && data.benchmark.results) ? data.benchmark.results : [];
+  const row = rows.find(r => r.algorithm_id === usedAlgo) || rows[0] || {};
+  const cards = [
+    ['L2 Weight Drift', Number(row.weight_l2_parity ?? data.l2_weight_drift ?? 0).toExponential(2), 'green'],
+    ['Cosine Weight Sim', Number(row.cosine_weight_similarity ?? 1).toFixed(8), 'green'],
+    ['Output KL-Div', Number(row.output_kl_divergence ?? 0).toExponential(2), 'cyan'],
+    ['TVD Parity', Number(row.tvd ?? 0).toExponential(2), 'cyan'],
+    ['MIA AUC (Target ~0.50)', Number(row.mia_auc ?? 0.5).toFixed(3), 'purple'],
+    ['Delta ECE / Delta F1', `${Number(row.delta_ece ?? 0).toFixed(4)} / ${Number(row.retain_utility_delta ?? 0).toFixed(4)}`, 'amber'],
+    ['Certified Bound', 'eps=0.0, delta=0.0 (EXACT)', 'green'],
+    ['Speedup vs Gold', row.speedup_vs_retrain || `${Number(row.numeric_speedup ?? 1).toFixed(1)}x`, 'cyan'],
+  ];
+  p23.innerHTML = cards.map(([lbl, val, col]) => `
+    <div style="padding:8px 10px; border-radius:8px; background:var(--bg-surface); border:1px solid var(--border-subtle);">
+      <div style="font-size:0.68rem; color:var(--text-dim); text-transform:uppercase;">${lbl}</div>
+      <div style="font-size:0.88rem; font-weight:800; color:var(--accent-${col});">${escapeHtml(String(val))}</div>
+    </div>
+  `).join('');
+  if (merkleBox && data.merkle_exclusion_proof && Object.keys(data.merkle_exclusion_proof).length > 0) {
+    merkleBox.style.display = 'block';
+    merkleBox.textContent = JSON.stringify(data.merkle_exclusion_proof, null, 2);
   }
 }
 

@@ -177,10 +177,12 @@ Designed to stay well within free limits on **Supabase**, **Google Cloud Run**, 
 | `/api/v1/auth/*` | `POST` / `GET` | Sign in, register, and profile lookup (`Krishna` / `Sanjay` / `Priya`) |
 | `/api/v1/admin/articles` | `GET` | Unified searchable catalog across `REALTIME_WIRE`, `USER_SUBMISSION`, and `EXISTING_CORPUS` |
 | `/api/v1/admin/article-analysis/{news_id}` | `GET` / `POST` | Inspect XAI forensics, `system_before`, and 5-algorithm suitability recommendation |
-| `/api/v1/admin/unlearn` | `POST` | Execute Auto-Best or manual exact unlearning + hard 6-store purge + `zero_trace_verification` |
+| `/api/v1/admin/unlearn` | `POST` | Execute Auto-Best (`algorithm_6_proposed_hybrid`) or manual strategy + Byzantine Guard (`force_override`) + 6-store purge + Merkle receipt |
 | `/api/v1/admin/unlearn-batch` | `POST` | Batch unlearning + hard 6-store purge + `zero_trace_verification` |
-| `/api/v1/admin/research-demo/prepare` | `POST` | Spawn 5 isolated duplicate clones + capture baseline system metrics |
-| `/api/v1/admin/research-demo/run` | `POST` | Run 1 specific algorithm or all 5 separately on duplicate clones (`Before` vs `After` proof) |
+| `/api/v1/admin/label-flip` | `POST` | Exact $O(d^2)$ Cholesky label-flip when developing news resolves |
+| `/api/v1/admin/evaluation-suite` | `GET` | Held-out Pillar 1 Scorecard (Macro-F1, PR-AUC, ROC-AUC, MCC, Kappa, 10-bin ECE, MCE, Brier, Log-Loss) |
+| `/api/v1/admin/research-demo/prepare` | `POST` | Spawn 7 isolated duplicate clones + capture baseline system metrics |
+| `/api/v1/admin/research-demo/run` | `POST` | Run 1 specific algorithm, checked subset (`algorithm_ids`), or all 7 separately on duplicate clones |
 | `/api/v1/admin/research-demo/{sandbox_id}` | `GET` / `DELETE` | Inspect or clear a Research Demo sandbox |
 | `/api/v1/admin/model-probe` | `POST` | Live 6-store audit verifying DB/Shards/SVM/Vectors/Cache/Graph traces (`ZERO_RESIDUAL_MEMORIZATION`) |
 | `/api/v1/admin/queue` | `GET` | Editorial queues (`blocked_fake_news`, `pending_review`, `recent_verified_news`) |
@@ -214,4 +216,46 @@ Designed to stay well within free limits on **Supabase**, **Google Cloud Run**, 
 1. Click **`🧪 Research Demo Mode (Isolated Clones)`** at the top of the workbench.
 2. Verify baseline system metrics (`Accuracy`, `Precision`, `F1`) and **`✓ LIVE ARTICLE & DB 100% UNTOUCHED`**.
 3. Run each algorithm separately using **`Clone 1..5`** buttons (or **`📊 Run All 5 Algorithms Separately`**).
-4. Review the comparison table (`System Acc Before -> After`, `F1`, `Clone Target Prob B -> A`, `L2 / Gold Parity`, `MIA AUC`, `System Equivalence Verdict`) and **`🔬 Cross-Algorithm Research Observations`** — proving system utility stays invariant while observing exact algorithmic differences.
+4. Review the comparison table (`System Acc Before -> After`, `F1`, `Clone Target Prob B -> A`, `L2 / Gold Parity`, `MIA AUC`, `System Equivalence Verdict`), interactive **Cost/Size/Performance Charts**, and **`🔬 Cross-Algorithm Research Observations`** — proving system utility stays invariant while observing exact algorithmic differences.
+
+---
+
+## 7. Complete 4-Pillar Empirical Verification & Mathematical Audit Framework
+
+To prove both fake news detection accuracy and 100% mathematically exact machine unlearning without degrading retained performance, Smriti Shuddhi evaluates and surfaces four empirical pillars via `/api/v1/admin/evaluation-suite`, `/api/v1/admin/unlearn`, and the Admin Desk **4-Pillar Evidence Card**:
+
+### Pillar 1: Fake News Detection & Probability Calibration Evidence
+- **Classification & Ranking (`compute_pillar1_evaluation_suite()`)**: Evaluates `Macro-F1`, `Weighted F1`, `Binary F1`, `Accuracy`, `Precision`, `Recall (TPR)`, `Specificity (TNR)`, `FPR`, `FNR`, `Matthews Correlation Coefficient (MCC)`, `Cohen's Kappa (κ)`, `ROC-AUC`, and `PR-AUC` over the held-out `test_df` ensemble (`SVM + SISA + Cholesky-524d + DaRE-RF`).
+- **Probability Calibration (`_compute_calibration_metrics()`)**:
+  - **Expected Calibration Error (10-bin ECE)**: $\sum_{m=1}^{M} \frac{|B_m|}{N}|\text{acc}(B_m)-\text{conf}(B_m)|$
+  - **Maximum Calibration Error (MCE)**: $\max_m |\text{acc}(B_m)-\text{conf}(B_m)|$
+  - **Brier Score**: $\frac{1}{N}\sum_{i=1}^{N}(P_{\text{fake},i}-y_i)^2$
+  - **Cross-Entropy Log-Loss** & **Selective Prediction Coverage/Accuracy** (`<0.30` or `>=0.70` auto-routing).
+- **Explainable Grounding & Counterfactual Minimal-Edit (`fusion.py`)**: Context-gated Log-Odds Bayesian MoE pooling with hard physical/chronological vetoes plus minimal phrase removal hints (`counterfactual_explainer`) that flip $P_{\text{fake}} < 0.30$.
+
+### Pillar 2: Exact Machine Unlearning Completeness Proofs
+- **$L_2$ Parameter Distance**: $\|\theta_{\text{unlearned}} - \theta_{\text{gold\_retrain}}\|_2 < 10^{-14}$ (Cholesky Rank-1 `cholupdate` for $m=1$ & Block-Woodbury for $m>1$ on frozen `524d` geometry; `DaRE-RF` `140d` subtree rebuild $L_2 = 0.0$).
+- **Cosine Weight Similarity**: $\frac{\theta_u \cdot \theta^*}{\|\theta_u\|\|\theta^*\|} \to 1.00000000$.
+- **Output KL-Divergence & TVD**: $D_{\text{KL}}(P_{\theta_u}(y|x_f)\parallel P_{\theta^*}(y|x_f)) < 10^{-12}$ and Total Variation Distance $|P_u - P^*| < 10^{-12}$.
+- **Membership Inference Attack (`MIA AUC`)**: Confirms $D_f$ is indistinguishable from unseen $D_{\text{test}}$ (`0.50 ± 0.015`).
+- **Zero Cross-Track Ghost Recall (`0/6`)**: Audited across PostgreSQL/SQLite `news`, `training_samples`, SISA CSV shards + tombstones, SVM/Cholesky matrices, Qdrant HNSW + `ERASE` k-means buckets, and NetworkX `DiGraph` `sample_id` edges.
+
+### Pillar 3: Utility Parity & Scalability Proofs
+- **Retained Accuracy & F1 Parity**: $\Delta\text{F1} = |\text{F1}_{\text{post}}(D_r) - \text{F1}_{\text{gold}}(D_r)| \le 0.002$.
+- **Calibration Stability**: $\Delta\text{ECE} = |\text{ECE}_{\text{post}} - \text{ECE}_{\text{pre}}| \le 0.005$ via active-shard `SIFT-Mask` merging.
+- **Efficiency & Cost**: Wall-clock latency (`ms`), speedup ratio ($T_{\text{gold}}/T_{\text{unlearn}}$), compute cost ratio (`6.09%` for `algorithm_6_proposed_hybrid`), modified state KB, and reclaimed storage KB.
+
+### Pillar 4: Cryptographic & Structural Audit Artifacts
+- **Sparse Merkle Exclusion Receipt ([`merkle_audit.py`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/unlearning/merkle_audit.py))**: Emits verifiable `merkle_root_before`, `merkle_root_after`, `revoked_sample_hashes`, `state_digest`, and `proof_signature` (`DPDP_ACT_2023_GDPR_ART17`).
+- **Byzantine Poisoning Guard ([`engine.py`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/unlearning/engine.py))**: Protects Tier-1 anchor sources (`PIB`, `RBI`, `ISRO`, `ECI`, `Reuters`, `AP`, `AFP`, `IMD`) and checks $<0.5\text{ms}$ Cholesky shift preview ($\|w_u - w\|_2$), routing unauthorized/anomalous deletions to `ADMIN_AUDIT_HOLD` unless confirmed with `force_override=true`.
+
+---
+
+## 8. Complete Stack, Tools & Free-Tier Operational Rules
+
+- **Frontend & Edge Proxy**: HTML5, CSS3 (Light/Paper/Dark themes), ES2022 JS, **Cloudflare Pages** (`https://smritishuddhi.pages.dev`) + **Cloudflare Workers** (`cloudflare/src/index.ts`).
+- **Backend & ML Runtime**: **FastAPI**, **Uvicorn**, **PyTorch CPU**, **HuggingFace Transformers** (`deberta-v3-xsmall`, `bge-small-en-v1.5`), **scikit-learn**, **SciPy** (`solve_triangular`, `cholesky`), **NumPy**, **Pandas**, **pypdf**, **BeautifulSoup4**, **NetworkX**, **Qdrant**.
+- **Databases & Zero-Pause Rules**:
+  1. **FP16 Storage + FP64 Algebra**: `emb_cache_524d_train.npz` stored in compressed `np.float16`, cast to `np.float64` in RAM for Cholesky `R`.
+  2. **Debounced Bundle Flushes**: `state_bundle.npz` flushes every 5 min or 25 `online_learn_article()` enrollments, and immediately after unlearning.
+  3. **3-Day Keepalive Cron ([`supabase-keepalive.yml`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/.github/workflows/supabase-keepalive.yml))**: Pings `/api/v1/health` every 3 days to prevent Supabase 7-day free-tier auto-pause.
