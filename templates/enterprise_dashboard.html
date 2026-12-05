@@ -388,11 +388,14 @@
           <span class="filter-label" id="lblSectionsFilter">Sections:</span>
           <button class="cat-pill active" onclick="filterCategory('All')">All Stories</button>
           <button class="cat-pill" onclick="filterCategory('Governance & Policy')">India &amp; Policy</button>
+          <button class="cat-pill" onclick="filterCategory('World News')">World &amp; Geopolitics</button>
           <button class="cat-pill" onclick="filterCategory('Technology & AI')">Technology &amp; AI</button>
           <button class="cat-pill" onclick="filterCategory('Banking & Economy')">Finance &amp; Business</button>
+          <button class="cat-pill" onclick="filterCategory('Entertainment & Cinema')">Film &amp; Cinema</button>
           <button class="cat-pill" onclick="filterCategory('Sports')">Sports</button>
           <button class="cat-pill" onclick="filterCategory('Science & Space')">Science &amp; Space</button>
           <button class="cat-pill" onclick="filterCategory('Weather & Safety')">Weather</button>
+          <button class="cat-pill" onclick="filterCategory('BOOKMARKS')">🔖 Saved</button>
         </div>
 
         <!-- LANGUAGE FILTER PILLS -->
@@ -506,13 +509,17 @@
             <span class="samples-label">Quick Test Scenarios:</span>
             <button class="sample-btn btn-sample-real" onclick="loadSample('isro_chandrayaan')">Verified: ISRO
               Release</button>
-            <button class="sample-btn btn-sample-real" onclick="loadSample('imd_heatwave')">Verified: IMD
-              Heatwave</button>
+            <button class="sample-btn btn-sample-real" onclick="loadSample('imd_heatwave')">Verified: Weather
+              Alert</button>
+            <button class="sample-btn btn-sample-mod" onclick="loadSample('geopolitics_halftruth')">Half-Truth:
+              Geopolitical</button>
             <button class="sample-btn btn-sample-mod" onclick="loadSample('transport_fare')">Moderate: Bus
               Tariff</button>
+            <button class="sample-btn btn-sample-fake" onclick="loadSample('film_hoax')">Fake: Film &amp; OTT
+              Hoax</button>
+            <button class="sample-btn btn-sample-fake" onclick="loadSample('global_weather_anomaly')">Fake: 62°C
+              Weather Anomaly</button>
             <button class="sample-btn btn-sample-fake" onclick="loadSample('rbi_500')">Fake: RBI 500 Ban</button>
-            <button class="sample-btn btn-sample-fake" onclick="loadSample('pib_laptop')">Fake: Free Laptop
-              5000</button>
           </div>
 
           <!-- DOCUMENT UPLOAD DROP-ZONE (VISIBLE IN DOC MODE) -->
@@ -561,12 +568,14 @@
               <div class="form-group flex-1">
                 <label for="categoryInput">Category *</label>
                 <select id="categoryInput">
-                  <option value="Governance & Policy">Governance & Policy</option>
-                  <option value="Banking & Economy">Banking & Economy</option>
-                  <option value="Science & Space">Science & Space</option>
-                  <option value="Weather & Safety">Weather & Safety</option>
-                  <option value="Technology & AI">Technology & AI</option>
-                  <option value="World News">World News</option>
+                  <option value="Governance & Policy">Governance &amp; Policy</option>
+                  <option value="World News">World &amp; Geopolitics</option>
+                  <option value="Banking & Economy">Banking &amp; Economy</option>
+                  <option value="Entertainment & Cinema">Entertainment &amp; Cinema</option>
+                  <option value="Sports">Sports</option>
+                  <option value="Science & Space">Science &amp; Space</option>
+                  <option value="Weather & Safety">Weather &amp; Safety</option>
+                  <option value="Technology & AI">Technology &amp; AI</option>
                   <option value="General">General News</option>
                 </select>
               </div>
@@ -960,6 +969,17 @@
               </div>
             </div>
 
+            <!-- LIVE END-TO-END ARCHITECTURE & UNLEARNING FLOW STRIP -->
+            <div class="pipeline-flow-ribbon">
+              <span class="flow-step-chip">1️⃣ 21+ Track Classifier &amp; XAI</span>
+              <span class="flow-arrow-sep">→</span>
+              <span class="flow-step-chip">2️⃣ Continuous Online ML Enrollment</span>
+              <span class="flow-arrow-sep">→</span>
+              <span class="flow-step-chip">3️⃣ Live Auto-Best / Research Clone Comparison</span>
+              <span class="flow-arrow-sep">→</span>
+              <span class="flow-step-chip">4️⃣ Cost • Size • Perf Audit &amp; 6-Store Zero-Trace Purge</span>
+            </div>
+
             <!-- UNIFIED ANY-ARTICLE SELECTOR (REAL-TIME + SEEDED CORPUS) -->
             <div style="padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); background: rgba(148, 163, 184, 0.05);">
               <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
@@ -1030,7 +1050,8 @@
                         <th>Candidate Method</th>
                         <th>Suitability Score</th>
                         <th>Pred Acc (B → A)</th>
-                        <th>Utility Shift</th>
+                        <th>Compute Cost</th>
+                        <th>State Size (KB)</th>
                         <th>Latency</th>
                         <th>L2 Parity</th>
                         <th>MIA AUC</th>
@@ -1152,14 +1173,14 @@
                       <tr>
                         <th>Algorithm</th>
                         <th>Latency</th>
-                        <th>Speedup</th>
+                        <th>Cost / Speedup</th>
+                        <th>Size Mod / Freed</th>
                         <th>Retain Acc (B/A)</th>
                         <th>Precision (B/A)</th>
                         <th>Recall (B/A)</th>
                         <th>F1 (B/A)</th>
                         <th>MIA AUC</th>
                         <th>L2 Parity</th>
-                        <th>Weights Mod</th>
                       </tr>
                     </thead>
                     <tbody id="benchmarkTableBody">
@@ -1200,10 +1221,22 @@
                 <div id="researchDemoBaselineMetrics" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:8px;"></div>
               </div>
 
-              <!-- 5 SEPARATE CLONE TEST BUTTONS -->
+              <!-- 5 SEPARATE CLONE TEST BUTTONS + MULTI-SELECT COMPARE -->
               <div id="researchDemoCloneControls" style="display:none; margin-bottom: 14px;">
-                <div style="font-size:0.8rem; font-weight:700; color:var(--text-dim); text-transform:uppercase; margin-bottom:8px;">
-                  Run Any Algorithm Separately on Its Dedicated Duplicate Clone:
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                  <div style="font-size:0.8rem; font-weight:700; color:var(--text-dim); text-transform:uppercase;">
+                    Select Specific Algorithms to Compare (Or Run Any Clone Individually):
+                  </div>
+                  <button type="button" class="btn btn-primary btn-xs" id="btnRunSelectedDemoClones" onclick="runSelectedResearchAlgorithms()">
+                    ⚖️ Compare Checked Algorithms
+                  </button>
+                </div>
+                <div class="algo-multiselect-row" id="researchDemoSelectRow">
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="baseline_retrain" checked> 🔄 Baseline Full Retrain</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" checked> 🛡️ SISA Sharding</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" checked> ⚡ Decremental SVM</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" checked> 🧩 Modular LoRA</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" checked> 🚀 Unified Hybrid</label>
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px;">
                   <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('baseline_retrain', false)">
@@ -1224,20 +1257,22 @@
                 </div>
               </div>
 
-              <!-- RESEARCH DEMO RESULTS & DIFFERENCES TABLE -->
+              <!-- RESEARCH DEMO RESULTS, COST/SIZE/PERF CHARTS & DIFFERENCES TABLE -->
               <div id="researchDemoResultsBox" style="display:none;">
+                <div class="research-charts-grid" id="researchDemoChartsBox"></div>
                 <div class="table-responsive" style="margin-bottom: 12px;">
                   <table class="benchmark-table" style="font-size:0.78rem;">
                     <thead>
                       <tr>
                         <th>Algorithm &amp; Duplicate Clone</th>
-                        <th>Latency</th>
+                        <th>Latency / Cost</th>
+                        <th>Size (Mod / Freed)</th>
                         <th>System Acc (Before → After)</th>
                         <th>F1 (Before → After)</th>
                         <th>Target Clone Prob (B → A)</th>
                         <th>L2 / Gold Parity</th>
                         <th>MIA AUC</th>
-                        <th>System Equivalence Verdict</th>
+                        <th>Efficiency &amp; Equivalence Verdict</th>
                       </tr>
                     </thead>
                     <tbody id="researchDemoTableBody"></tbody>

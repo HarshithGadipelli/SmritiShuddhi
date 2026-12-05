@@ -859,7 +859,8 @@ async function loadPublishedNews() {
 function filterCategory(cat) {
   state.selectedCategory = cat;
   document.querySelectorAll('.cat-pill').forEach(pill => {
-    pill.classList.toggle('active', pill.innerText.includes(cat) || (cat === 'All' && pill.innerText === 'All Stories'));
+    const oc = pill.getAttribute('onclick') || '';
+    pill.classList.toggle('active', oc.includes(`'${cat}'`));
   });
   renderNewsWire();
 }
@@ -888,7 +889,12 @@ function filterLanguage(lang) {
 function renderNewsWire() {
   let filtered = deduplicateArticles(state.allNews);
   if (state.selectedCategory !== 'All') {
-    filtered = filtered.filter(n => (n.category || '').toLowerCase().includes(state.selectedCategory.toLowerCase()));
+    if (state.selectedCategory === 'BOOKMARKS') {
+      const bms = JSON.parse(localStorage.getItem('smriti_shuddhi_bookmarks') || '[]');
+      filtered = filtered.filter(n => bms.includes(n.title));
+    } else {
+      filtered = filtered.filter(n => (n.category || '').toLowerCase().includes(state.selectedCategory.toLowerCase()));
+    }
   }
   if (state.selectedLanguage && state.selectedLanguage !== 'All') {
     filtered = filtered.filter(n => {
@@ -1390,6 +1396,21 @@ function loadSample(type) {
     body.value = 'IMD red alert advisory issued for Delhi, Rajasthan, and Haryana with temperatures touching 45C. Public advised to stay hydrated.';
     cat.value = 'Weather & Safety';
     src.value = 'IMD Weather Bureau';
+  } else if (type === 'geopolitics_halftruth') {
+    title.value = 'Diplomatic Summit Signed While Secret Border Airspace Shutdown Starts Tonight';
+    body.value = 'Ministry of External Affairs completed bilateral diplomatic dialogue today in New Delhi, and secret unverified sources claim all commercial international borders will be sealed tonight at midnight. Share before deleted!';
+    cat.value = 'World News';
+    src.value = 'Social Media Forward';
+  } else if (type === 'film_hoax') {
+    title.value = 'BREAKING: Mega Blockbuster Film Earns 2400 Crore Opening Day While OTT Platforms Banned Tonight';
+    body.value = 'Viral cinema post claims the newly released movie grossed 2400 crore rupees on Day 1 alone and that authorities secretly ordered all OTT streaming platforms shut down forever tonight. Must forward immediately!';
+    cat.value = 'Entertainment & Cinema';
+    src.value = 'Viral Post';
+  } else if (type === 'global_weather_anomaly') {
+    title.value = 'Heatwave Alert: London Reaches 62°C Extreme Summer Peak Today';
+    body.value = 'Shocking viral alert warns London ground surface temperature soared to 62 degrees Celsius across central UK today ahead of emergency grid shutdown.';
+    cat.value = 'Weather & Safety';
+    src.value = 'Unknown Wire';
   } else if (type === 'transport_fare') {
     title.value = 'State Road Transport Authority Reviews Potential 10% Fare Revision Next Quarter';
     body.value = 'Regional transport unions submit memorandum proposing tariff updates to offset diesel expenses. Ministry committee review planned.';
@@ -2144,7 +2165,7 @@ async function executeBatchUnlearning() {
   }
 }
 
-function renderClearanceCertificate(cert, headlineHint = '') {
+function renderClearanceCertificate(cert, headlineHint = '', fullResult = null) {
   if (!cert) return;
   const banner = document.getElementById('unlearningClearanceBanner');
   const summaryEl = document.getElementById('clearanceSummaryText');
@@ -2154,8 +2175,17 @@ function renderClearanceCertificate(cert, headlineHint = '') {
 
   if (badgeEl) badgeEl.innerText = cert.clearance_status || 'VERIFIED_CLEAR';
   if (summaryEl) {
-    const titlePrefix = headlineHint ? `<strong>${escapeHtml(headlineHint.slice(0, 90))}</strong> — ` : '';
-    summaryEl.innerHTML = `${titlePrefix}${escapeHtml(cert.notification_message || 'Article unlearned and cleared across all storage and ML layers.')}`;
+    const titlePrefix = headlineHint ? `<strong>${escapeHtml(headlineHint.slice(0, 96))}</strong> — ` : '';
+    const rationale = (fullResult && fullResult.analysis_report && Array.isArray(fullResult.analysis_report.recommendation_rationale))
+      ? fullResult.analysis_report.recommendation_rationale.slice(0, 2).map(r => escapeHtml(r)).join(' • ')
+      : '';
+    const sb = fullResult && fullResult.system_before ? fullResult.system_before : null;
+    const sa = fullResult && fullResult.system_after ? fullResult.system_after : null;
+    const perfStr = (sb && sa)
+      ? `<div style="margin-top:6px; font-size:0.78rem; color:var(--text-main);"><strong>System Performance Preserved:</strong> Accuracy ${(Number(sb.hybrid_accuracy || 0) * 100).toFixed(2)}% → <span style="color:var(--accent-green); font-weight:700;">${(Number(sa.hybrid_accuracy || 0) * 100).toFixed(2)}%</span> • F1 ${(Number(sb.hybrid_f1 || 0) * 100).toFixed(2)}% → <span style="color:var(--accent-green); font-weight:700;">${(Number(sa.hybrid_f1 || 0) * 100).toFixed(2)}%</span> • Target Shard: <code>Shard_${fullResult.target_shard_id ?? 0}</code></div>`
+      : '';
+    const whyStr = rationale ? `<div style="margin-top:4px; font-size:0.77rem; color:var(--text-dim);"><strong>Why Chosen:</strong> ${rationale}</div>` : '';
+    summaryEl.innerHTML = `${titlePrefix}${escapeHtml(cert.notification_message || 'Article unlearned and cleared across all storage and ML layers.')}${perfStr}${whyStr}`;
   }
   if (pillsEl) {
     const cs = cert.cleared_systems || {};
@@ -2273,8 +2303,9 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
     renderBenchmarkTable(data.benchmark);
     renderLiveBeforeAfterSystemCard(data.system_before, data.system_after, usedAlgo, data.auto_selected, data.analysis_report);
     renderZeroTraceProofCard(data.zero_trace_verification);
+    populatePurgeStepperFromTelemetry(data.sisa_sequence);
     if (data.clearance_certificate) {
-      renderClearanceCertificate(data.clearance_certificate, target.title || target.sampleId);
+      renderClearanceCertificate(data.clearance_certificate, target.title || target.sampleId, data);
     }
     const probeTitle = target.title || target.sampleId;
     state.selectedTarget = null;
@@ -2285,10 +2316,14 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
     await loadPublishedNews();
     await loadUserSubmissions();
 
-    // Auto-populate and verify Model Memory Probe immediately after unlearning
+    // Update Model Memory Probe from atomic backend check (or live re-probe fallback)
     const probeInput = document.getElementById('probeQueryInput');
     if (probeInput && probeTitle) {
       probeInput.value = probeTitle;
+    }
+    if (data.post_unlearn_probe) {
+      renderProbeResult(data.post_unlearn_probe);
+    } else if (probeTitle) {
       await probeModelMemory();
     }
 
@@ -2531,7 +2566,8 @@ async function analyzeSelectedArticleForUnlearning() {
           <td><strong>${escapeHtml(c.algorithm_name || c.algorithm_id)}</strong> ${idx === 0 ? '<span class="badge-pill badge-green">BEST</span>' : ''}</td>
           <td><strong>${c.suitability_score}/100</strong></td>
           <td>${c.predicted_accuracy_before_pct}% → <strong class="accent-green">${c.predicted_accuracy_after_pct}%</strong></td>
-          <td>${Number(c.predicted_utility_delta_pct || 0).toFixed(2)}%</td>
+          <td><code>${Number(c.compute_cost_ratio_pct ?? 20).toFixed(1)}%</code></td>
+          <td><code>${Number(c.model_state_modified_kb ?? 12).toFixed(2)} KB</code></td>
           <td><code>${c.predicted_time_ms} ms</code></td>
           <td><code>${Number(c.predicted_l2_parity || 0).toExponential(1)}</code></td>
           <td><code>${Number(c.predicted_mia_auc || 0.5).toFixed(3)}</code></td>
@@ -2636,7 +2672,16 @@ async function prepareResearchDemoFromTarget(autoRunAll = true) {
   }
 }
 
-async function runResearchDemoAlgorithm(algorithmId, runAll = false) {
+async function runSelectedResearchAlgorithms() {
+  const checked = Array.from(document.querySelectorAll('.rdemo-algo-check:checked')).map(el => el.value);
+  if (checked.length === 0) {
+    showToast('Select at least one algorithm checkbox to compare.', 'warning');
+    return;
+  }
+  await runResearchDemoAlgorithm(null, false, checked);
+}
+
+async function runResearchDemoAlgorithm(algorithmId, runAll = false, selectedIds = null) {
   if (!state.researchSandboxId) {
     await prepareResearchDemoFromTarget(true);
     return;
@@ -2644,7 +2689,9 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false) {
   if (!state.researchSandboxId) return;
 
   const btnAll = document.getElementById('btnRunAllDemoClones');
+  const btnSel = document.getElementById('btnRunSelectedDemoClones');
   if (btnAll) btnAll.disabled = true;
+  if (btnSel) btnSel.disabled = true;
   const fallbackArt = state.lastDemoArticle || (state.selectedTarget ? {
     news_id: state.selectedTarget.newsId,
     sample_id: state.selectedTarget.sampleId,
@@ -2658,6 +2705,7 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false) {
       body: JSON.stringify({
         sandbox_id: state.researchSandboxId,
         algorithm_id: algorithmId,
+        algorithm_ids: selectedIds,
         run_all: Boolean(runAll),
         news_id: fallbackArt.news_id || null,
         sample_id: fallbackArt.sample_id || null,
@@ -2667,12 +2715,82 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false) {
     });
     const data = await safeParseApiResponse(res);
     renderResearchDemoSandbox(data.sandbox);
-    showToast(runAll ? '✓ Executed all 5 algorithms on 5 separate duplicate clones!' : `✓ Executed ${algorithmId} on its isolated clone!`, 'success');
+    const msg = (selectedIds && selectedIds.length)
+      ? `✓ Compared ${selectedIds.length} selected algorithms on isolated duplicate clones!`
+      : (runAll ? '✓ Executed all 5 algorithms on 5 separate duplicate clones!' : `✓ Executed ${algorithmId} on its isolated clone!`);
+    showToast(msg, 'success');
   } catch (e) {
     showToast(`Research demo execution error: ${e.message}`, 'error');
   } finally {
     if (btnAll) btnAll.disabled = false;
+    if (btnSel) btnSel.disabled = false;
   }
+}
+
+function renderResearchDemoCharts(runs) {
+  const chartsBox = document.getElementById('researchDemoChartsBox');
+  if (!chartsBox || !runs || runs.length === 0) return;
+
+  const shortLabel = id => ({
+    baseline_retrain: 'Baseline Retrain',
+    algorithm_1_sisa: 'Algo 1: SISA',
+    algorithm_2_svm: 'Algo 2: SVM H⁻¹',
+    algorithm_3_lora: 'Algo 3: LoRA',
+    algorithm_4_hybrid: 'Algo 4: Hybrid',
+  }[id] || id);
+
+  const accRows = runs.map(r => {
+    const accPct = (Number(r.retain_accuracy_after || 0) * 100).toFixed(2);
+    const f1Pct = (Number(r.f1_after || 0) * 100).toFixed(2);
+    const miaScore = Number(r.mia_auc || 0.5).toFixed(3);
+    const col = r.algorithm_id === 'algorithm_4_hybrid' ? 'var(--accent-green)' : (r.algorithm_id === 'baseline_retrain' ? 'var(--accent-purple)' : 'var(--accent-cyan)');
+    return `
+      <div class="chart-bar-row">
+        <div class="chart-bar-label-row">
+          <span><strong>${escapeHtml(shortLabel(r.algorithm_id))}</strong></span>
+          <span>Acc <strong>${accPct}%</strong> • F1 <strong>${f1Pct}%</strong> • MIA <code>${miaScore}</code></span>
+        </div>
+        <div class="chart-bar-track">
+          <div class="chart-bar-fill" style="width: ${Math.min(100, Math.max(5, Number(accPct)))}%; background: ${col};"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const costRows = runs.map(r => {
+    const costPct = Number(r.compute_cost_ratio_pct ?? (r.algorithm_id === 'baseline_retrain' ? 100 : 20)).toFixed(1);
+    const stateKb = Number(r.model_state_modified_kb ?? 10).toFixed(2);
+    const eff = Number(r.hybrid_efficiency_score ?? 85).toFixed(1);
+    const col = r.algorithm_id === 'baseline_retrain' ? 'var(--accent-crimson)' : (r.algorithm_id === 'algorithm_4_hybrid' ? 'var(--accent-green)' : 'var(--accent-amber)');
+    return `
+      <div class="chart-bar-row">
+        <div class="chart-bar-label-row">
+          <span><strong>${escapeHtml(shortLabel(r.algorithm_id))}</strong></span>
+          <span>Cost <strong>${costPct}%</strong> • Size <code>${stateKb} KB</code> • Eff <strong>${eff}/100</strong></span>
+        </div>
+        <div class="chart-bar-track">
+          <div class="chart-bar-fill" style="width: ${Math.min(100, Math.max(4, Number(costPct)))}%; background: ${col};"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  chartsBox.innerHTML = `
+    <div class="research-chart-card">
+      <div class="research-chart-title">
+        <span>📈 System Performance &amp; Privacy Preservation</span>
+        <span class="badge-pill badge-green">Utility Before/After</span>
+      </div>
+      ${accRows}
+    </div>
+    <div class="research-chart-card">
+      <div class="research-chart-title">
+        <span>⚖️ Compute Cost Ratio &amp; Parameter Size Footprint</span>
+        <span class="badge-pill badge-cyan">Lower Cost % = Faster</span>
+      </div>
+      ${costRows}
+    </div>
+  `;
 }
 
 function renderResearchDemoSandbox(sb) {
@@ -2711,12 +2829,18 @@ function renderResearchDemoSandbox(sb) {
   const runs = Object.values(sb.runs_by_algorithm || {});
   if (runs.length > 0 && resultsBox && tbody) {
     resultsBox.style.display = 'block';
+    renderResearchDemoCharts(runs);
     tbody.innerHTML = runs.map(r => {
       const accB = `${(Number(r.retain_accuracy_before || 0) * 100).toFixed(2)}%`;
       const accA = `${(Number(r.retain_accuracy_after || 0) * 100).toFixed(2)}%`;
       const deltaPct = `${(Number(r.retain_utility_delta || 0) * 100).toFixed(2)}%`;
       const f1B = `${(Number(r.f1_before || 0) * 100).toFixed(2)}%`;
       const f1A = `${(Number(r.f1_after || 0) * 100).toFixed(2)}%`;
+      const costPct = `${Number(r.compute_cost_ratio_pct ?? (r.algorithm_id === 'baseline_retrain' ? 100 : 20)).toFixed(1)}% cost`;
+      const spTxt = `${Number(r.numeric_speedup ?? 1).toFixed(1)}x`;
+      const sizeMod = `${Number(r.model_state_modified_kb ?? 0).toFixed(2)} KB`;
+      const sizeFreed = `${Number(r.storage_reclaimed_kb ?? 0).toFixed(2)} KB`;
+      const effIdx = `${Number(r.hybrid_efficiency_score ?? 90).toFixed(1)}/100`;
       const gp = r.prediction_parity_vs_gold !== undefined ? ` / Gold Δ=${Number(r.prediction_parity_vs_gold).toExponential(1)}` : '';
       return `
         <tr>
@@ -2724,14 +2848,15 @@ function renderResearchDemoSandbox(sb) {
             <strong>${escapeHtml(r.algorithm_name)}</strong>
             <div style="font-size:0.7rem; color:var(--text-dim); font-family:var(--font-mono);">${escapeHtml(r.clone_id || '')}</div>
           </td>
-          <td><strong class="accent-cyan">${r.execution_time_ms} ms</strong></td>
+          <td><strong class="accent-cyan">${r.execution_time_ms} ms</strong><div style="font-size:0.68rem; color:var(--text-dim);">${costPct} (${spTxt})</div></td>
+          <td><code>${sizeMod}</code><div style="font-size:0.68rem; color:var(--accent-green);">${sizeFreed} freed</div></td>
           <td>${accB} → <strong class="accent-green">${accA}</strong> <span style="font-size:0.7rem; color:var(--text-dim);">(${deltaPct})</span></td>
           <td>${f1B} → <strong>${f1A}</strong></td>
           <td>${Number(r.forget_prob_before || 0).toFixed(3)} → <strong>${Number(r.forget_prob_after || 0).toFixed(3)}</strong></td>
           <td><code>L2=${Number(r.weight_l2_parity || 0).toExponential(1)}${gp}</code></td>
           <td><code>${Number(r.mia_auc || 0.5).toFixed(3)}</code></td>
           <td style="font-size:0.72rem;">
-            <span class="badge-pill badge-green">${escapeHtml(r.system_equivalence_verdict || 'EQUIVALENT')}</span>
+            <span class="badge-pill badge-green">Eff: ${effIdx} • ${escapeHtml(r.system_equivalence_verdict || 'EQUIVALENT')}</span>
             <div style="margin-top:3px; color:var(--text-main);">${escapeHtml(r.observation || '')}</div>
           </td>
         </tr>
@@ -2809,17 +2934,50 @@ function renderBenchmarkTable(benchmarkData) {
       <tr class="${isRec ? 'row-recommended' : ''} ${isExec ? 'row-executed' : ''}">
         <td><div class="algo-name-cell"><strong>${escapeHtml(row.algorithm_name)}</strong>${badges}</div></td>
         <td><strong class="accent-cyan">${row.execution_time_ms} ms</strong></td>
-        <td><span class="badge-pill badge-green">${row.speedup_vs_retrain}</span></td>
+        <td><span class="badge-pill badge-green">${row.compute_cost_ratio_pct !== undefined ? `${Number(row.compute_cost_ratio_pct).toFixed(1)}%` : '--'} • ${row.speedup_vs_retrain}</span></td>
+        <td><code>${Number(row.model_state_modified_kb ?? 0).toFixed(1)} KB</code><div style="font-size:0.68rem; color:var(--accent-green);">${Number(row.storage_reclaimed_kb ?? 0).toFixed(1)} KB freed</div></td>
         <td><span class="metric-pair"><span class="m-before">${accB}</span> → <strong class="m-after accent-green">${accA}</strong></span></td>
         <td><span class="metric-pair"><span class="m-before">${precB}</span> → <strong class="m-after">${precA}</strong></span></td>
         <td><span class="metric-pair"><span class="m-before">${recB}</span> → <strong class="m-after">${recA}</strong></span></td>
         <td><span class="metric-pair"><span class="m-before">${f1B}</span> → <strong class="m-after">${f1A}</strong></span></td>
         <td><code>${miaVal}</code></td>
         <td><code>${l2Val}</code></td>
-        <td>${row.parameters_modified_pct}%</td>
       </tr>
     `;
   }).join('');
+}
+
+function populatePurgeStepperFromTelemetry(sisaSeq) {
+  if (!sisaSeq || !sisaSeq.steps) return;
+  const s = sisaSeq.steps;
+  const mapping = [
+    [1, s.step_1_metadata_routing],
+    [2, s.step_2_database_data_purge],
+    [3, s.step_3_weight_artifact_purge],
+    [4, s.step_4_cache_collateral_eviction],
+    [5, s.step_5_isolated_micro_retraining],
+    [6, s.step_6_post_unlearning_audit],
+  ];
+  mapping.forEach(([idx, stepObj]) => {
+    if (!stepObj) return;
+    const card = document.getElementById(`step${idx}Card`);
+    const descEl = document.getElementById(`step${idx}Desc`);
+    const timeEl = document.getElementById(`step${idx}Time`);
+    if (card) {
+      card.classList.remove('step-active');
+      card.classList.add('step-complete');
+    }
+    if (descEl && stepObj.description) descEl.innerText = stepObj.description;
+    if (timeEl) {
+      if (stepObj.retraining_seconds !== undefined) {
+        timeEl.innerText = `✓ ${Number(stepObj.retraining_seconds).toFixed(2)}s`;
+      } else if (stepObj.elapsed_ms !== undefined) {
+        timeEl.innerText = `✓ ${Number(stepObj.elapsed_ms).toFixed(1)} ms`;
+      } else {
+        timeEl.innerText = '✓ Complete';
+      }
+    }
+  });
 }
 
 function runPurgeStepperAnimation() {
@@ -3897,6 +4055,44 @@ function animateShardPurge(shardId) {
   }
 }
 
+function renderProbeResult(data) {
+  if (!data) return;
+  const card = document.getElementById('probeResultCard');
+  const statusEl = document.getElementById('probeStatus');
+  const infEl = document.getElementById('probeInfluence');
+  const marginEl = document.getElementById('probeMargin');
+  const predEl = document.getElementById('probePrediction');
+  const detailEl = document.getElementById('probeDetail');
+
+  const status = data.memorization_status || 'ZERO_RESIDUAL_MEMORIZATION';
+  const isClean = status !== 'ACTIVE_IN_TRAINING_SHARD';
+  if (card) card.style.display = 'flex';
+  if (statusEl) {
+    statusEl.innerText = status;
+    statusEl.className = isClean ? 'accent-green' : 'accent-crimson';
+  }
+  if (infEl) {
+    infEl.innerText = `${Number(data.residual_influence_score || 0).toFixed(4)}%`;
+    infEl.className = isClean ? 'accent-green' : 'accent-crimson';
+  }
+  if (marginEl) marginEl.innerText = Number(data.svm_margin || 0).toFixed(4);
+  if (predEl) {
+    predEl.innerText = data.empirical_prediction || 'OUT_OF_DISTRIBUTION_UNSEEN';
+    predEl.className = isClean ? 'accent-green' : 'accent-amber';
+  }
+  if (detailEl) {
+    let html = escapeHtml(data.status_detail || data.mathematical_guarantee || 'Probe complete.');
+    if (!isClean && Array.isArray(data.matched_records) && data.matched_records.length > 0) {
+      const m = data.matched_records[0];
+      if (m && m.news_id) {
+        html += ` <button type="button" class="btn btn-amber btn-xs" style="margin-left:8px;" onclick="sendToWorkbench('${escapeHtml(m.news_id)}')">⚡ Load Matching Story (${escapeHtml(m.news_id)})</button>`;
+      }
+    }
+    detailEl.innerHTML = html;
+  }
+  showToast(`Probe: ${status} (Influence ${Number(data.residual_influence_score || 0).toFixed(2)}%)`, isClean ? 'success' : 'info');
+}
+
 async function probeModelMemory() {
   const input = document.getElementById('probeQueryInput');
   const query = input ? input.value.trim() : '';
@@ -3912,18 +4108,11 @@ async function probeModelMemory() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query_text: query })
     });
-    const data = await res.json();
-
-    document.getElementById('probeResultCard').style.display = 'flex';
-    document.getElementById('probeStatus').innerText = data.memorization_status || 'ZERO_RESIDUAL_MEMORIZATION';
-    document.getElementById('probeInfluence').innerText = `${Number(data.residual_influence_score || 0).toFixed(4)}%`;
-    document.getElementById('probeMargin').innerText = Number(data.svm_margin || 0).toFixed(4);
-    document.getElementById('probePrediction').innerText = data.empirical_prediction || 'OUT_OF_DISTRIBUTION_UNSEEN';
-    document.getElementById('probeDetail').innerText = data.status_detail || data.mathematical_guarantee || 'Probe complete.';
-
-    showToast(`Probe: ${data.memorization_status} (Influence ${Number(data.residual_influence_score || 0).toFixed(2)}%)`, 'info');
+    const data = await safeParseApiResponse(res);
+    renderProbeResult(data);
   } catch (err) {
     console.error('Probe error:', err);
+    showToast(`Probe error: ${err.message}`, 'error');
   }
 }
 

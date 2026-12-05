@@ -5,7 +5,6 @@ import gzip
 import html
 import time
 import uuid
-import random
 import logging
 import urllib.request
 import urllib.parse
@@ -30,6 +29,7 @@ TOPIC_IMAGE_MAP = {
     "Governance & Policy": "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=800&q=80",
     "Sports": "https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&w=800&q=80",
     "World News": "https://images.unsplash.com/photo-1526470608268-f674ce90ebd4?auto=format&fit=crop&w=800&q=80",
+    "Entertainment & Cinema": "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=800&q=80",
     "General": "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=800&q=80"
 }
 
@@ -170,6 +170,20 @@ INDIAN_NEWS_FEEDS = [
         "region": "Financial & Markets",
         "author_default": "The Hindu Business Bureau"
     },
+    {
+        "name": "Google News Entertainment India",
+        "url": "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=en-IN&gl=IN&ceid=IN:en",
+        "language": "English",
+        "region": "Arts & Cinema Bureau",
+        "author_default": "Culture & Cinema Desk"
+    },
+    {
+        "name": "BBC Entertainment & Arts",
+        "url": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
+        "language": "English",
+        "region": "Global Cinema & Arts",
+        "author_default": "BBC Arts Desk"
+    },
 ]
 
 
@@ -206,9 +220,11 @@ def categorize_headline(title: str, text: str) -> str:
         return "Technology & AI"
     if any(k in content for k in ['court', 'minister', 'government', 'scheme', 'pib', 'election', 'parliament', 'law', 'supreme', 'सरकार', 'सुप्रीम कोर्ट', 'योजना', 'ప్రభుత్వం', 'తీర్పు']):
         return "Governance & Policy"
+    if any(k in content for k in ['film', 'movie', 'cinema', 'bollywood', 'tollywood', 'hollywood', 'oscar', 'actor', 'actress', 'director', 'box office', 'netflix', 'ott', 'cbfc', 'फ़िल्म', 'सिनेमा', 'సినిమా']):
+        return "Entertainment & Cinema"
     if any(k in content for k in ['cricket', 'ipl', 'bcci', 'match', 'tournament', 'fifa', 'olympic', 'badminton', 'hockey', 'sport', 'wicket', 'runs']):
         return "Sports"
-    if any(k in content for k in ['us', 'china', 'un', 'europe', 'iran', 'diplomatic', 'global', 'summit', 'treaty', 'border', 'विदेश', 'चीन', 'అమెరికా']):
+    if any(k in content for k in ['us', 'china', 'un', 'nato', 'europe', 'iran', 'ukraine', 'russia', 'diplomatic', 'geopolit', 'global', 'summit', 'treaty', 'border', 'embassy', 'विदेश', 'चीन', 'అమెరికా']):
         return "World News"
     return "General"
 

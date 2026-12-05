@@ -140,10 +140,13 @@ class AdversarialDefenseAnalyzer:
 
 ORG_LEXICON = {
     "RBI", "ISRO", "PIB", "SEBI", "NPCI", "UIDAI", "ECI", "IMD", "AIIMS", "ICMR",
-    "WHO", "UNICEF", "UNESCO", "NASA", "BBC", "REUTERS", "PTI", "ANI", "NSE", "BSE",
-    "Sensex", "Nifty", "Reserve Bank of India", "Election Commission of India", "Supreme Court",
+    "WHO", "UNICEF", "UNESCO", "NASA", "BBC", "REUTERS", "PTI", "ANI", "AFP", "AP",
+    "UN", "NATO", "UNSC", "IMF", "IAEA", "EU", "BRICS", "WTO", "ICAO", "MEA",
+    "White House", "Pentagon", "Kremlin", "European Union", "World Bank",
+    "CBFC", "NFDC", "Oscars", "Academy Awards", "Netflix", "ICC", "FIFA", "IOC", "BCCI",
+    "NSE", "BSE", "Sensex", "Nifty", "Reserve Bank of India", "Election Commission of India", "Supreme Court",
     "High Court", "Ministry of Finance", "Ministry of Home Affairs", "Ministry of Health",
-    "Ministry of Railways", "NITI Aayog", "DRDO", "BCCI", "TRAI", "IRCTC", "SBI",
+    "Ministry of Railways", "Ministry of External Affairs", "NITI Aayog", "DRDO", "TRAI", "IRCTC", "SBI",
     "Dodla Dairy", "Heritage Foods", "HDFC Bank", "ICICI Bank", "TCS", "Infosys", "Reliance",
 }
 
@@ -154,7 +157,10 @@ GPE_LEXICON = {
     "Uttar Pradesh", "Gujarat", "Rajasthan", "Kashmir", "Ladakh", "Kochi",
     "Nadergul", "Rangareddy", "Secunderabad", "Shamshabad", "Warangal", "Vijayawada",
     "Visakhapatnam", "Guntur", "Tirupati", "Nagpur", "Indore", "Bhopal", "Surat",
-    "Assam", "Bihar", "Odisha", "London", "Washington", "Beijing", "USA", "China",
+    "Assam", "Bihar", "Odisha", "London", "Washington", "New York", "Tokyo", "Paris",
+    "Berlin", "Brussels", "Geneva", "Moscow", "Kyiv", "Beijing", "Dubai", "Singapore",
+    "Sydney", "Cairo", "Tehran", "Riyadh", "Islamabad", "Dhaka", "Colombo",
+    "USA", "United States", "United Kingdom", "China", "Russia", "Ukraine", "Japan", "France",
 }
 
 UNVERIFIED_QUOTE_MARKERS = [
@@ -475,7 +481,7 @@ INDIA_CITY_COORDS = {
 
 
 class LiveOpenMeteoVerifier:
-    """Fetches real-time Open-Meteo temperatures & precipitation for Indian cities & towns."""
+    """Fetches real-time Open-Meteo temperatures & precipitation for India and major global cities."""
 
     def _geocode_indian_place(self, place: str) -> Optional[Tuple[float, float, str]]:
         key = place.strip().lower()
@@ -490,22 +496,24 @@ class LiveOpenMeteoVerifier:
             return cached or None
 
         ssl_ctx = _get_ssl_context()
+        # Try worldwide Open-Meteo geocoding so both Indian towns and global capitals resolve accurately
         try:
-            url = f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.parse.quote(place)}&count=3&countryCode=IN&language=en&format=json"
+            url = f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.parse.quote(place)}&count=3&language=en&format=json"
             req = urllib.request.Request(url, headers={"User-Agent": "SmritiShuddhi-Geo/2.0"})
             with urllib.request.urlopen(req, timeout=4.0, context=ssl_ctx) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             hits = data.get("results") or []
             if hits:
                 h = hits[0]
-                res = (float(h["latitude"]), float(h["longitude"]), str(h.get("name", place)))
+                label = f"{h.get('name', place)}, {h.get('country_code', '')}".strip(", ")
+                res = (float(h["latitude"]), float(h["longitude"]), label)
                 _cache_set(cache_k, res)
                 return res
         except Exception:
             pass
 
         try:
-            url = f"https://nominatim.openstreetmap.org/search?q={urllib.parse.quote(place + ', India')}&format=json&limit=1"
+            url = f"https://nominatim.openstreetmap.org/search?q={urllib.parse.quote(place)}&format=json&limit=1"
             req = urllib.request.Request(url, headers={"User-Agent": "SmritiShuddhi-Geo/2.0"})
             with urllib.request.urlopen(req, timeout=4.0, context=ssl_ctx) as resp:
                 hits = json.loads(resp.read().decode("utf-8"))
@@ -532,7 +540,7 @@ class LiveOpenMeteoVerifier:
                 "https://api.open-meteo.com/v1/forecast"
                 f"?latitude={lat}&longitude={lon}"
                 "&current=temperature_2m,precipitation,rain,showers,wind_speed_10m,weather_code,cloud_cover"
-                "&daily=precipitation_sum,rain_sum,weather_code&past_days=1&forecast_days=1&timezone=Asia/Kolkata"
+                "&daily=precipitation_sum,rain_sum,weather_code&past_days=1&forecast_days=1&timezone=auto"
             )
             req = urllib.request.Request(url, headers={"User-Agent": "SmritiShuddhi-Weather/2.0"})
             with urllib.request.urlopen(req, timeout=5.0, context=_get_ssl_context()) as resp:
@@ -575,9 +583,9 @@ class LiveOpenMeteoVerifier:
                 matched_place = k
                 break
         if not matched_place:
-            m_loc = re.search(r"\b(?:at|in|near|across)\s+([a-zA-Z]{4,24})\b", combined_text)
+            m_loc = re.search(r"\b(?:at|in|near|across)\s+([A-Za-z]{3,20}(?:\s+[A-Z][a-z]{2,16})?)\b", combined_text)
             if m_loc:
-                cand = m_loc.group(1)
+                cand = m_loc.group(1).strip()
                 if cand.lower() not in {"today", "india", "november", "december", "january", "state", "region", "area", "district", "morning", "evening", "night"}:
                     matched_place = cand
         matched_place = matched_place or "new delhi"

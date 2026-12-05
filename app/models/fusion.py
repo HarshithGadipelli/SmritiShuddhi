@@ -318,11 +318,13 @@ class EnsembleFusionLayer:
             xai_factors.append("High-Risk Escalation: Extreme sensationalist framing combined with coercive propagation & unverified channel.")
         elif contradictions:
             raw_fake_prob = max(raw_fake_prob, 0.85)
+        elif sub_res.get("is_half_truth") and raw_fake_prob < 0.44:
+            raw_fake_prob = 0.44
         elif brk_res.get("is_breaking") and brk_res.get("breaking_protocol_verdict") == "BREAKING_MULTI_SOURCE_CORROBORATED" and s_content < 0.35:
             raw_fake_prob = min(raw_fake_prob, 0.10)
         elif fc_res.get("factcheck_risk") is not None and fc_res["factcheck_risk"] <= 0.15 and s_content < 0.35 and not contradictions:
             raw_fake_prob = min(raw_fake_prob, 0.16)
-        elif source_verdict == "VERIFIED_INSTITUTIONAL_WIRE" and s_content < 0.30 and clean_non_viral:
+        elif source_verdict == "VERIFIED_INSTITUTIONAL_WIRE" and s_content < 0.30 and clean_non_viral and not sub_res.get("is_half_truth"):
             raw_fake_prob = min(raw_fake_prob, 0.08)
         elif has_live_corroboration and clean_non_viral and s_content < 0.55 and not (int_evid.get("has_match") and int_evid.get("top_match", {}).get("truth_status") == "VERIFIED_DEBUNK"):
             raw_fake_prob = min(raw_fake_prob, 0.22)

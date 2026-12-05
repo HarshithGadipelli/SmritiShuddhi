@@ -144,6 +144,7 @@ class ResearchDemoPrepareRequest(BaseModel):
 class ResearchDemoRunRequest(BaseModel):
     sandbox_id: str
     algorithm_id: Optional[str] = None
+    algorithm_ids: Optional[List[str]] = None
     run_all: Optional[bool] = False
     news_id: Optional[str] = None
     sample_id: Optional[str] = None
@@ -2517,10 +2518,12 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
         logger.warning("Unlearning ledger recording notice: %s", e)
 
     target_shard_id = sisa_telemetry.get("steps", {}).get("step_1_metadata_routing", {}).get("target_shard_id", 0)
+    post_probe = _compute_model_probe(title or sample_id)
     return {
         "status": "UNLEARNING_COMPLETE_AND_PURGED",
         "sample_id": sample_id,
         "news_id": news_id,
+        "target_title": title,
         "strategy": strategy,
         "chosen_algorithm": strategy,
         "auto_selected": auto_mode,
@@ -2528,6 +2531,7 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
         "system_before": system_before,
         "system_after": system_after,
         "zero_trace_verification": zero_trace_verification,
+        "post_unlearn_probe": post_probe,
         "xai_snapshot": {
             "fake_probability": target_doc.get("fake_probability"),
             "real_probability": target_doc.get("real_probability"),
@@ -2598,7 +2602,9 @@ def run_research_demo_experiment(payload: ResearchDemoRunRequest):
             "fake_probability": 0.55,
         }
     try:
-        if payload.run_all or not payload.algorithm_id:
+        if payload.algorithm_ids and len(payload.algorithm_ids) > 0:
+            sb = research_demo_manager.run_selected_algorithms(payload.sandbox_id, payload.algorithm_ids, fallback_article=fallback_doc)
+        elif payload.run_all or not payload.algorithm_id:
             sb = research_demo_manager.run_all_separately(payload.sandbox_id, fallback_article=fallback_doc)
         else:
             sb = research_demo_manager.run_clone_algorithm(payload.sandbox_id, payload.algorithm_id, fallback_article=fallback_doc)
@@ -2780,12 +2786,11 @@ def get_unlearning_ledger():
     return {"ledger": items}
 
 
-@app.post("/api/v1/admin/model-probe")
-def probe_model_memory(payload: ModelProbeRequest):
-    """Admin probe measuring real residual memorization across SVM weights, SISA shards, Vector Index & Ledger."""
-    _ensure_ml_ready()
+def _compute_model_probe(query_text: str) -> Dict[str, Any]:
+    """Audits residual memorization across DB, all 5 SISA shards, SVM Hessian, Vectors & Tombstones."""
     import numpy as np
-    text = payload.query_text.strip()
+    import pandas as _pd
+    text = str(query_text or "").strip()
     if not text:
         raise HTTPException(status_code=400, detail="Query text cannot be empty")
 
@@ -2807,6 +2812,7 @@ def probe_model_memory(payload: ModelProbeRequest):
         pass
 
     text_hash = unlearning_engine._norm_title_hash(text)
+    norm_q = " ".join(text.lower().split())
     if text in purged_ids or text_hash in purged_hashes:
         multi_model_suite.purge_residual_target_traces([text], title=text)
         vector_store.remove_evidence_by_identifier(text, text)
@@ -2816,13 +2822,11 @@ def probe_model_memory(payload: ModelProbeRequest):
         except Exception:
             pass
         manifest_cur = unlearning_engine.get_manifest()
-        norm_q = " ".join(text.lower().split())
         for sid_i in range(config.SISA_SHARDS):
             p_csv = unlearning_engine._shard_csv_path(sid_i)
             if not p_csv.exists():
                 continue
             try:
-                import pandas as _pd
                 sdf = _pd.read_csv(p_csv).fillna("")
                 mask = sdf["sample_id"].astype(str) == text
                 if "title" in sdf.columns and len(norm_q) >= 8:
@@ -2847,10 +2851,9 @@ def probe_model_memory(payload: ModelProbeRequest):
         except Exception:
             margin = 0.0
 
-    # Check if text or identifier exists inside active SISA partitions
+    # Check if exact sample_id or exact normalized headline exists inside active SISA CSV partitions
     present_in_shards = []
     manifest = unlearning_engine.get_manifest()
-    text_low = text.lower()
     for sid_str in manifest.get("shards", {}).keys():
         if text in manifest["shards"][sid_str].get("sample_ids", []):
             present_in_shards.append(int(sid_str))
@@ -2858,8 +2861,13 @@ def probe_model_memory(payload: ModelProbeRequest):
             p_csv = unlearning_engine._shard_csv_path(int(sid_str))
             if p_csv.exists():
                 try:
-                    raw_chunk = p_csv.read_text(encoding="utf-8", errors="ignore").lower()
-                    if len(text_low) >= 8 and text_low[:45] in raw_chunk:
+                    sdf = _pd.read_csv(p_csv).fillna("")
+                    has_id = bool("sample_id" in sdf.columns and (sdf["sample_id"].astype(str) == text).any())
+                    has_title = False
+                    if not has_id and len(norm_q) >= 12 and "title" in sdf.columns:
+                        tcol = sdf["title"].astype(str).str.strip().str.lower().str.replace(r"\s+", " ", regex=True)
+                        has_title = bool((tcol == norm_q).any())
+                    if has_id or has_title:
                         present_in_shards.append(int(sid_str))
                 except Exception:
                     pass
@@ -2872,22 +2880,32 @@ def probe_model_memory(payload: ModelProbeRequest):
     top_sim = float(vec_hits["matches"][0]["similarity_score"]) if vec_hits.get("matches") else 0.0
 
     # Database & Matrix live check by query_text (headline, news_id, or sample_id)
-    db_matches = news_col.count_documents({
-        "$or": [
-            {"news_id": text},
-            {"sample_id": text},
-            {"title": {"$regex": re.escape(text[:64]), "$options": "i"}},
-        ]
-    }) if len(text) >= 4 else 0
+    matched_records = []
+    db_matches = 0
+    if len(text) >= 4:
+        db_q = {
+            "$or": [
+                {"news_id": text},
+                {"sample_id": text},
+                {"title": {"$regex": re.escape(text[:64]), "$options": "i"}},
+            ]
+        }
+        db_docs = list(news_col.find(db_q, projection={"_id": 0, "news_id": 1, "sample_id": 1, "title": 1}).limit(5))
+        db_matches = len(db_docs)
+        for d in db_docs[:3]:
+            matched_records.append({"news_id": d.get("news_id"), "sample_id": d.get("sample_id"), "title": d.get("title")})
+
     svm_matches = int(text in svm_engine.sample_id_to_idx)
     if len(text) >= 8 and len(multi_model_suite.baseline_engine.data) > 0 and "title" in multi_model_suite.baseline_engine.data.columns:
-        svm_matches += int(multi_model_suite.baseline_engine.data["title"].astype(str).str.contains(text[:48], case=False, regex=False).sum())
+        b_mask = multi_model_suite.baseline_engine.data["title"].astype(str).str.contains(text[:48], case=False, regex=False)
+        svm_matches += int(b_mask.sum())
 
     if present_in_shards or db_matches > 0 or svm_matches > 0:
         mem_status = "ACTIVE_IN_TRAINING_SHARD"
         res_score = round(min(1.0, 0.65 + 0.1 * (len(present_in_shards) + db_matches + svm_matches)), 4)
         pred_state = "MEMORIZED_OR_ACTIVE_IN_STORE"
-        detail = f"Found in DB={db_matches}, SISA Shard(s)={present_in_shards}, Model Matrix={svm_matches}. Trigger Unlearning to purge."
+        rec_hint = f" Matched active DB item: '{matched_records[0]['title'][:60]}' ({matched_records[0]['news_id']})." if matched_records else ""
+        detail = f"Found in DB={db_matches}, SISA Shard(s)={present_in_shards}, Model Matrix={svm_matches}.{rec_hint} Trigger Unlearning to purge."
     elif top_sim >= 0.85:
         mem_status = "EVIDENCE_CORPUS_ANCHOR_ONLY"
         res_score = 0.0
@@ -2906,6 +2924,7 @@ def probe_model_memory(payload: ModelProbeRequest):
         "present_in_shards": present_in_shards,
         "database_matches": db_matches,
         "svm_matrix_matches": svm_matches,
+        "matched_records": matched_records,
         "svm_margin": round(margin, 4),
         "style_risk": style_res.get("s_style", 0.5),
         "lora_shard_dispersion": round(dispersion, 4),
@@ -2914,6 +2933,13 @@ def probe_model_memory(payload: ModelProbeRequest):
         "mathematical_guarantee": "Audited across PostgreSQL/SQLite tables, all 5 SISA partition CSVs, LoRA adapter dispersion, SVM Hessian matrix, and Qdrant vector index.",
         "status_detail": detail,
     }
+
+
+@app.post("/api/v1/admin/model-probe")
+def probe_model_memory(payload: ModelProbeRequest):
+    """Admin probe measuring real residual memorization across SVM weights, SISA shards, Vector Index & Ledger."""
+    _ensure_ml_ready()
+    return _compute_model_probe(payload.query_text)
 
 
 @app.post("/api/v1/admin/copilot")

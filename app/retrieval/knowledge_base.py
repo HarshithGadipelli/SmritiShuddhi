@@ -158,6 +158,24 @@ INTERNAL_FACT_EVIDENCE_ARCHIVE = [
         "official_source": "Department of Telecommunications (DoT)",
         "summary": "Department of Telecommunications (DoT) does not issue calls or messages threatening immediate 24-hour disconnection for KYC. Such messages are cyber scams.",
         "fact_score": 0.95
+    },
+    {
+        "evidence_id": "EVID_OTT_FILM_BAN_HOAX",
+        "topic": "Film / Cinema / OTT Platform Overnight Shutdown Hoaxes",
+        "keywords": ["banned all ott", "ott banned", "netflix banned tonight", "cinema closed nationwide", "cbfc banned forever", "midnight theatre ban"],
+        "truth_status": "VERIFIED_DEBUNK",
+        "official_source": "Ministry of Information & Broadcasting / CBFC",
+        "summary": "No blanket overnight order shutting down accredited OTT streaming services or nationwide cinema theatres has been issued by the Ministry or CBFC.",
+        "fact_score": 0.94
+    },
+    {
+        "evidence_id": "EVID_GEOPOLITICAL_TREATY_MOBILIZATION",
+        "topic": "Geopolitical Embassy & Airspace Shutdown Rumors",
+        "keywords": ["secret nuclear launch", "embassies evacuated tonight", "all international flights banned", "borders permanently sealed tonight"],
+        "truth_status": "VERIFIED_DEBUNK",
+        "official_source": "Ministry of External Affairs / UN Aviation Bulletin",
+        "summary": "Claims of unannounced global airspace shutdowns or overnight embassy evacuations without diplomatic press releases from MEA or ICAO are unverified panic hoaxes.",
+        "fact_score": 0.94
     }
 ]
 
@@ -266,14 +284,14 @@ class QuantitativeAnomalyEngine:
             except ValueError:
                 pass
 
-        # 5. Temperature Physical Impossibilities
-        temp_match = re.search(r'([0-9]+(?:\.[0-9]+)?)\s*(?:degrees?|°|\s*c\b|\s*celsius)', combined)
+        # 5. Global Temperature & Meteorological Physical Impossibilities
+        temp_match = re.search(r'(-?[0-9]+(?:\.[0-9]+)?)\s*(?:degrees?|°|\s*c\b|\s*celsius)', combined)
         if temp_match:
             try:
                 temp_val = float(temp_match.group(1))
-                # Check for physically impossible summer heat (e.g. 56°C - 70°C in Indian cities)
-                if 52.0 <= temp_val <= 90.0:
-                    city_found = "India Regional"
+                # Physically impossible ambient surface weather (above Death Valley global record 56.7°C or below Antarctic -89°C)
+                if (54.0 <= temp_val <= 120.0) or temp_val <= -90.0:
+                    city_found = "Global Surface Baseline"
                     for city, b in QUANTITATIVE_BASELINES["weather_extremes"].items():
                         if city.lower() in combined:
                             city_found = city
@@ -282,13 +300,23 @@ class QuantitativeAnomalyEngine:
                         "dimension": "METEOROLOGICAL_PHYSICAL_ANOMALY",
                         "severity": "CRITICAL",
                         "claimed": f"{temp_val}°C in {city_found}",
-                        "baseline": "IMD Historical Extreme Threshold: 50.6°C (Phalodi, Rajasthan).",
-                        "discrepancy": f"Claimed temperature {temp_val}°C exceeds all meteorological historical records in India.",
+                        "baseline": "IMD Extreme: 50.6°C (India) | WMO Global Surface Ambient Cap: ~54°C.",
+                        "discrepancy": f"Claimed ambient temperature {temp_val}°C exceeds meteorological historical bounds.",
                         "penalty": 0.80
                     })
                     anomaly_score = max(anomaly_score, 0.85)
             except ValueError:
                 pass
+        if re.search(r'\b(snow|snowfall|blizzard)\b', combined) and re.search(r'\b(mumbai|chennai|hyderabad|kolkata|bengaluru|bangkok|singapore|dubai)\b', combined):
+            anomalies.append({
+                "dimension": "METEOROLOGICAL_LATITUDE_ANOMALY",
+                "severity": "CRITICAL",
+                "claimed": "Tropical/coastal city snowfall claim",
+                "baseline": "Tropical low-altitude Indian & equatorial coastal basins lack sub-freezing atmospheric columns for snowfall.",
+                "discrepancy": "Claimed snowfall in tropical plains/coastal metropolis contradicts climate geography.",
+                "penalty": 0.80
+            })
+            anomaly_score = max(anomaly_score, 0.85)
 
         # 6. Forex USD/INR Drastic Dislocation Anomaly
         forex_match = re.search(r'(?:usd|dollar|rupee)[\s\w]*(?:drop|crash|fall|fell|reach|trade|rate|equal|equals|plunge|plunges|soar|surge)[\s\w]*?(?:rs\.?|inr|₹|\$)?\s*([0-9]+(?:\.[0-9]+)?)', combined)
@@ -338,6 +366,86 @@ class QuantitativeAnomalyEngine:
             })
             anomaly_score = max(anomaly_score, 0.85)
 
+        # 9. Film / Entertainment Box-Office Impossibilities & Death/Ban Hoaxes
+        # 9. Film / Entertainment Box Office & Celebrity Hoax Baselines
+        bo_match = re.search(
+            r'(?:(?:box office|grossed|collected|collection|earned|opening day|day[\s-]?1|day[\s-]?one)[\s\w:,-]*?(?:rs\.?|inr|₹|\$)?\s*([0-9,]+(?:\.[0-9]+)?)\s*(crore|cr\b|billion|bn\b)|(?:rs\.?|inr|₹|\$)?\s*([0-9,]+(?:\.[0-9]+)?)\s*(crore|cr\b|billion|bn\b)[\s\w:,-]*?(?:box office|collection|opening day|day[\s-]?1|day[\s-]?one))',
+            combined
+        )
+        if bo_match and any(k in combined for k in ("film", "movie", "cinema", "bollywood", "tollywood", "hollywood", "box office", "theatre", "theatrical", "netflix", "collection", "rajamouli")):
+            try:
+                val = float((bo_match.group(1) or bo_match.group(3)).replace(",", ""))
+                unit = (bo_match.group(2) or bo_match.group(4)).lower()
+                impossible_day1 = any(d in combined for d in ("opening day", "day 1", "day-1", "day-one", "day one", "first day")) and (
+                    (("crore" in unit or "cr" in unit) and val >= 1500)
+                    or (("billion" in unit or "bn" in unit) and val >= 1.5)
+                )
+                impossible_total = (("billion" in unit or "bn" in unit) and val >= 5.0) or (("crore" in unit or "cr" in unit) and val >= 15000)
+                if impossible_day1 or impossible_total:
+                    anomalies.append({
+                        "dimension": "ENTERTAINMENT_REVENUE_ANOMALY",
+                        "severity": "HIGH",
+                        "claimed": f"Box office figure of {val:,.1f} {unit}",
+                        "baseline": "Global all-time theatrical box office ceiling is under $3B / ~₹2,500 Cr total run (~₹250 Cr single-day ceiling).",
+                        "discrepancy": "Claimed box office figure vastly exceeds physical worldwide theatrical capacity.",
+                        "penalty": 0.72
+                    })
+                    anomaly_score = max(anomaly_score, 0.82)
+            except ValueError:
+                pass
+        if any(k in combined for k in ("actor", "actress", "director", "singer", "superstar", "celebrity", "ott", "netflix", "cbfc", "film", "cinema")) and (
+            any(h in combined for h in (
+                "shocking demise", "secretly died", "found dead in secret", "rip legend",
+                "share before video deleted", "banned all ott platforms tonight",
+                "theatres shut forever", "banned forever", "shut down globally", "shut down overnight"
+            ))
+        ):
+            anomalies.append({
+                "dimension": "ENTERTAINMENT_HOAX_PATTERN",
+                "severity": "CRITICAL",
+                "claimed": "Viral celebrity death or overnight OTT/cinema shutdown hoax",
+                "baseline": "Trade announcements and celebrity bulletins originate via official family/publicist/CBFC/PTI wires.",
+                "discrepancy": "Contains high-arousal shock death/ban clickbait without official trade or wire attribution.",
+                "penalty": 0.75
+            })
+            anomaly_score = max(anomaly_score, 0.85)
+
+        # 10. Geopolitical / Diplomatic Emergency Hoaxes
+        if any(k in combined for k in ("embassy", "diplomat", "border", "treaty", "sanctions", "airspace", "nuclear", "nato", "unsc", "foreign ministry")) and (
+            any(h in combined for h in ("secret nuclear launch", "all borders permanently sealed tonight", "embassies secretly evacuated", "leaked war order", "share before govt deletes"))
+        ):
+            anomalies.append({
+                "dimension": "GEOPOLITICAL_ESCALATION_HOAX",
+                "severity": "CRITICAL",
+                "claimed": "Unverified overnight geopolitical emergency / airspace shutdown",
+                "baseline": "Sovereign diplomatic advisories require authenticated MEA, UNSC, ICAO, or AP/Reuters/BBC corroboration.",
+                "discrepancy": "Alleges catastrophic geopolitical escalation using secretive/coercive viral language with zero wire confirmation.",
+                "penalty": 0.78
+            })
+            anomaly_score = max(anomaly_score, 0.86)
+
+        # 11. Sports Score / Match Physical Impossibility
+        cricket_match = re.search(r'\b([0-9]{3,5})\s*(?:runs)\s*(?:in|off)\s*([0-9]{1,3}|one|single)\s*(balls?|overs?|match|innings)\b', combined)
+        if cricket_match:
+            try:
+                runs_val = int(cricket_match.group(1))
+                span_raw = cricket_match.group(2).lower()
+                unit_raw = cricket_match.group(3).lower()
+                is_ball_impossible = "ball" in unit_raw and span_raw.isdigit() and runs_val > (int(span_raw) * 6 + 30)
+                is_over_impossible = "ball" not in unit_raw and runs_val >= 800
+                if is_ball_impossible or is_over_impossible:
+                    anomalies.append({
+                        "dimension": "SPORTS_STATISTICAL_ANOMALY",
+                        "severity": "HIGH",
+                        "claimed": f"{runs_val} runs in {span_raw} {unit_raw}",
+                        "baseline": "Physical scoring rules in cricket cap legal deliveries at 6 runs/ball and limited-overs innings well under 600 runs.",
+                        "discrepancy": f"Claimed {runs_val} runs in {span_raw} {unit_raw} violates physical scoring bounds in cricket.",
+                        "penalty": 0.72
+                    })
+                    anomaly_score = max(anomaly_score, 0.82)
+            except ValueError:
+                pass
+
         has_anomaly = len(anomalies) > 0
         severity = "NONE"
         if has_anomaly:
@@ -358,13 +466,15 @@ class ContextPropagationAnalyzer:
     """
 
     TRUSTED_SOURCES = [
-        "reuters", "reuters india", "times of india", "the times of india", "the hindu",
-        "the hindu business line", "pib", "press information bureau", "pib national wire",
-        "isro", "isro press office", "rbi", "rbi central bulletin", "imd", "imd weather bureau",
+        "reuters", "reuters india", "associated press", "ap news", "afp", "al jazeera", "the guardian",
+        "times of india", "the times of india", "the hindu", "the hindu business line",
+        "pib", "press information bureau", "pib national wire", "isro", "isro press office",
+        "rbi", "rbi central bulletin", "imd", "imd weather bureau", "nasa", "who", "un news",
         "ndtv", "indian express", "hindustan times", "economic times", "business standard",
         "mint", "livemint", "moneycontrol", "financial express", "cnbc tv18", "telangana today",
         "deccan chronicle", "deccan herald", "hans india", "live law", "eenadu", "sakshi",
-        "bbc news", "ani", "pti", "dd news", "all india radio", "nse", "bse", "sebi"
+        "bbc news", "bbc world", "bbc entertainment", "ani", "pti", "dd news", "all india radio",
+        "nse", "bse", "sebi", "cbfc", "variety", "hollywood reporter", "espncricinfo", "espn", "icc", "fifa"
     ]
 
     UNVERIFIED_SOURCE_MARKERS = [
@@ -812,13 +922,23 @@ class SubClaimDecompositionEngine:
                     })
                 continue
 
-            # 3. Check for obvious sensationalism / alarmism markers
-            has_panic = bool(re.search(r'\b(panic|midnight|curfew|ban(?:s|ned|ning)?|freeze|emergency|destroy|secret\s+(?:exposed|order)|alert)\b', clause_lower))
+            # 3. Check for obvious sensationalism / alarmism markers vs grounded factual premises
+            has_panic = bool(re.search(
+                r'\b(panic|midnight|curfew|ban(?:s|ned|ning)?|freeze|emergency|destroy|secret\s+(?:exposed|order)|alert|forward before|share before|overnight lockdown|evacuated tonight|permanently\s+(?:grounded|closed|suspended|sealed|banned)|(?:flights?|airspace)\s+(?:worldwide\s+)?(?:are\s+)?(?:permanently\s+)?(?:grounded|closed|shut)|shut(?:s|ting)?\s+down\s+(?:globally|worldwide|overnight)|unverified\s+(?:social\s+)?posts?|total\s+blackout)\b',
+                clause_lower,
+            ))
+            has_entity_or_anchor = bool(re.search(r'\b(?:isro|rbi|pib|imd|who|un|nato|unesco|nasa|sebi|bse|nse|icc|fifa|bcci|cbfc|india|delhi|hyderabad|mumbai|london|tokyo|washington|government|ministry|supreme court|parliament|festival|released|announced|signed|reported)\b', clause_lower))
             if has_panic:
                 unverified_clauses.append({
                     "clause": clause,
                     "status": "UNVERIFIED_HIGH_SENSATIONALISM",
-                    "reason": "Unsubstantiated alarmist framing"
+                    "reason": "Unsubstantiated alarmist or coercive framing"
+                })
+            elif has_entity_or_anchor and len(clause.split()) >= 5:
+                verified_clauses.append({
+                    "clause": clause,
+                    "status": "GROUNDED_CONTEXT_PREMISE",
+                    "source": "Verifiable Domain Entity Anchor"
                 })
             else:
                 unverified_clauses.append({
@@ -831,9 +951,10 @@ class SubClaimDecompositionEngine:
         v_count = len(verified_clauses)
         c_count = len(contradicted_or_anomalous_clauses)
         u_count = len(unverified_clauses)
+        sens_count = sum(1 for u in unverified_clauses if u["status"] == "UNVERIFIED_HIGH_SENSATIONALISM")
 
-        # Detect Half-Truth: genuine verified premise mixed with debunked or exaggerated conclusion
-        is_half_truth = (v_count >= 1 and (c_count >= 1 or any(u["status"] == "UNVERIFIED_HIGH_SENSATIONALISM" for u in unverified_clauses)))
+        # Detect Half-Truth ONLY when at least 1 grounded/verified premise co-occurs with contradicted or extreme alarmist distortion
+        is_half_truth = (v_count >= 1 and (c_count >= 1 or sens_count >= 1))
 
         if is_half_truth:
             partial_truth_verdict = "HALF_TRUTH_DISTORTION"

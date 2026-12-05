@@ -2,8 +2,8 @@
 
 **Smriti Shuddhi** (*"Purification of Memory"*) is a production-deployed, multi-aspect fake news verification and exact machine unlearning platform. It pairs a **21-Track Concurrent Verification Engine** (covering breaking news, half-truths, future policy claims, adversarial obfuscation, quantitative anomalies, and multilingual dispatches) with **Exact Right-to-be-Forgotten Machine Unlearning** across partitioned PyTorch LoRA adapters, closed-form algebraic learners, modular sub-slice masks, dense vector databases, chronological knowledge graphs, relational tables, and caches.
 
-- **Live Web Application (Cloudflare Edge + Pages)**: `https://smritishuddhi.smritishuddhi.workers.dev` (and `smritishuddhi.pages.dev`)
-- **Live FastAPI Backend (Google Cloud Run)**: `https://smriti-shuddhi-app-889339834867.asia-south1.run.app`
+- **Live Web Application (Cloudflare Pages Primary + Workers)**: `https://smritishuddhi.pages.dev` (and `smritishuddhi.smritishuddhi.workers.dev`)
+- **Live FastAPI Backend (Google Cloud Run)**: `https://smritishuddhi-889339834867.asia-south1.run.app`
 - **GitHub Repository**: `https://github.com/HarshithGadipelli/SmritiShuddhi.git`
 - **Demo Accounts**:
   - **Admin (Chief Fact-Checking Editor)**: `Krishna` (`admin@veritas.org` / `admin123`)
@@ -60,7 +60,7 @@ Every submission (`POST /api/v1/news/submit`), URL/document extraction, or synce
 | **Track A** | `app/models/lora_sisa.py` | **Stylistic Intention Parsing**: Frozen `microsoft/deberta-v3-xsmall` (mean-pooled 384d) + 128d signed lexical/forensic registers -> $K=5$ isolated PyTorch Rank-8 LoRA adapters (`s_style`, cross-shard agreement & sensational HTML cues). |
 | **Track B** | `app/retrieval/vector_store.py` | **Dense Vector Evidence Retrieval**: `BAAI/bge-small-en-v1.5` (384d) queried against embedded in-memory **Qdrant HNSW** cosine index (`<1ms`, zero egress) and optional Supabase `pgvector` (`USE_PGVECTOR_REMOTE_QUERY`). |
 | **Track C** | `app/retrieval/graph_store.py` | **Chronological Knowledge Graph**: NetworkX / Neo4j anchor linearity check flagging temporal discontinuities and unverified future policy bans (`starting tomorrow`, `from midnight`). |
-| **Track D** | `app/retrieval/knowledge_base.py` | **Quantitative Time-Series Anomaly Engine**: Validates asset, commodity, and banking figures (`Sensex`, `Nifty`, `Gold`, `Crude Oil`, `USD/INR`, `Repo Rate`, banknote rules) against realistic boundaries (`s_quant`). |
+| **Track D** | `app/retrieval/knowledge_base.py` | **Quantitative Time-Series Anomaly Engine**: Validates financial markets (`Sensex`, `Nifty`, `Gold`, `Crude Oil`, `USD/INR`, currency), Film/Cinema box-office bounds & OTT/death hoaxes, Geopolitical crisis claims, global temperature bounds, and Sports statistics (`s_quant`). |
 | **Track E** | `app/retrieval/knowledge_base.py` | **Context & Propagation Dynamics**: Audits publisher accreditation vs coercive sharing triggers (`share before deleted`, `forward immediately`) (`s_propagation`, `s_source`). |
 | **Track F** | `app/retrieval/knowledge_base.py` | **Stored Internal Evidence Archive**: Deterministic offline debunk database (`InternalEvidenceEngine`) for sovereign fake-news campaigns. |
 | **Track G** | `app/retrieval/knowledge_base.py` | **Entity Specificity & Vagueness Penalty**: Penalizes ambiguous clickbait omitting verifiable dates, institutions, or attribution (`EntitySpecificityAnalyzer`). |
@@ -71,7 +71,7 @@ Every submission (`POST /api/v1/news/submit`), URL/document extraction, or synce
 | **Track L** | `app/retrieval/knowledge_base.py` | **Multimodal Asset & ClaimReview Forensics**: Computes image-headline congruence, author/domain provenance, and generates W3C Schema.org `ClaimReview` JSON-LD (`/api/v1/news/{id}/claim-review`). |
 | **Track M** | `app/retrieval/external_verifiers.py` | **Adversarial Defense & Sanitization**: Strips zero-width characters (`\u200b`..`\ufeff`), normalizes homoglyphs, detects leetspeak evasion (`500 n0tes`), and catches prompt injections. |
 | **Track N** | `app/retrieval/external_verifiers.py` | **Structured NER, SPO Triples & Wikidata**: Extracts entities & Subject–Predicate–Object triples, audits anonymous quote lineage, and validates entity IDs against live Wikidata. |
-| **Track O** | `app/retrieval/external_verifiers.py` | **Live Meteorological Telemetry**: Queries real-time **Open-Meteo** satellite temperatures for Indian cities and flags impossible weather claims. |
+| **Track O** | `app/retrieval/external_verifiers.py` | **Live Global Meteorological Telemetry**: Queries real-time **Open-Meteo** satellite temperatures and rainfall for both Indian towns and major global cities (`timezone=auto`), flagging impossible weather claims. |
 | **Track P** | `app/retrieval/external_verifiers.py` | **Live Fact-Checking API Registry**: Queries **Google Fact Check Tools API** with automatic fallback to fact-check RSS feeds (PIB, Alt News, etc.). |
 | **Track Q** | `app/retrieval/external_verifiers.py` | **Real-Time Wire & Market Corroboration**: Cross-checks stories against live 19+ RSS news wires and market indices. |
 | **Track R** | `app/retrieval/external_verifiers.py` | **Website Diffusion Velocity Tracker**: Measures platform submission bursts, views, shares, and citizen flags ($\mathrm{d}M/\mathrm{d}t$) using lean projected DB scans. |
@@ -131,8 +131,8 @@ Previously, ML unlearning matrices only held static `train.csv` samples. Now `Mu
      - Executes `_run_zero_trace_verification()` checking all **6 stores** (`DB News = 0`, `DB Training = 0`, `SISA Disk Shards = 0`, `SVM Matrix = 0`, `Vectors = 0`, `Cache & Graph = 0`) and returns `system_before` vs `system_after` utility proof.
 
 2. **Mode 2 — Research Demo Mode (Isolated Duplicate Clones)**:
-   - Uses [`ResearchDemoSandboxManager`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/unlearning/algorithms.py#L1277-L1536) to spawn **5 isolated duplicate clones** (`CLONE_1..5`) of any chosen article without touching production DB tables, shard CSVs, or live weights.
-   - Admin can execute each algorithm **separately** on its dedicated clone (`Baseline`, `SISA`, `Decremental SVM`, `Modular LoRA`, `Hybrid`) or run all 5 sequentially to compare execution latency, retain accuracy Before vs After, Precision/Recall/F1, target probability drop, $L_2$ parity, MIA AUC, equivalence verdict, and automated cross-algorithm observations while confirming the live article remains untouched (`HTTP 200`).
+   - Uses [`ResearchDemoSandboxManager`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/unlearning/algorithms.py) to spawn **5 isolated duplicate clones** (`CLONE_1..5`) of any chosen article without touching production DB tables, shard CSVs, or live weights (persisted safely across Cloud Run rehydration).
+   - Admin can execute **any manually selected subset** of algorithms via multi-select checkboxes (`⚖️ Compare Checked Algorithms`), run each Clone 1..5 individually, or run **all 5 at once**, comparing genuine **Cost (`compute_cost_ratio_pct`, speedup)**, **Size (`model_state_modified_kb`, `storage_reclaimed_kb`)**, **Performance (`Accuracy B → A`, `F1 B → A`)**, **Privacy (`MIA AUC`, Gold $L_2$ parity)**, interactive Cost/Size/Performance visual charts, and automated cross-algorithm observations while confirming the live article stays untouched (`HTTP 200`).
 
 ---
 
@@ -148,7 +148,7 @@ Designed to stay well within free limits on **Supabase**, **Google Cloud Run**, 
    - **Automatic SQLite WAL Failover** ([`sqlite_adapter.py`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/db/sqlite_adapter.py) + [`db.py`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/db.py)): `ResilientDBRouter` routes `Primary PostgreSQL -> Secondary PG -> Local Persistent SQLite (data/smritishuddhi.db)` cleanly if Supabase hits quota/connection limits.
 
 2. **Google Cloud Run Always-Free & Fast Startup**:
-   - [`cloudbuild.yaml`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/cloudbuild.yaml) & [`.github/workflows/deploy.yml`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/.github/workflows/deploy.yml): configured with `--cpu=1 --memory=2Gi --concurrency=80 --min-instances=0 --max-instances=2 --cpu-throttling --cpu-boost`, single service deploy, and Artifact Registry digest pruning retaining only the newest 2 container images.
+   - [`cloudbuild.yaml`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/cloudbuild.yaml) & [`.github/workflows/deploy.yml`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/.github/workflows/deploy.yml): configured with `--cpu=1 --memory=2Gi --concurrency=80 --min-instances=0 --max-instances=1 --cpu-throttling --cpu-boost`, single coherent stateful service deploy, global DB tombstone sync (`settings_col["purged_tombstones"]`), and Artifact Registry digest pruning retaining only the newest 2 container images.
    - [`preload_models.py`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/utils/preload_models.py) & [`lora_sisa.py`](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/models/lora_sisa.py): pre-cache DeBERTa/BGE weights + `emb_cache.npz` during image build and bound uncached shard retraining batches so `/api/v1/admin/unlearn` finishes in ~1–2s (never tripping Cloudflare's 100s `524` timeout).
 
 ---
