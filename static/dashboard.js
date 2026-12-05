@@ -2747,17 +2747,19 @@ function renderResearchDemoCharts(runs) {
 
   const shortLabel = id => ({
     baseline_retrain: 'Baseline Retrain',
-    algorithm_1_sisa: 'Algo 1: SISA',
-    algorithm_2_svm: 'Algo 2: SVM H⁻¹',
-    algorithm_3_lora: 'Algo 3: LoRA',
-    algorithm_4_hybrid: 'Algo 4: Hybrid',
+    algorithm_1_sisa: 'Algo 1: S3T SISA',
+    algorithm_2_svm: 'Algo 2: Cholesky/Woodbury',
+    algorithm_3_lora: 'Algo 3: SIFT-LoRA',
+    algorithm_4_hybrid: 'Algo 4: Hybrid v1',
+    algorithm_5_dare_forest: 'Algo 5: DaRE-RF',
+    algorithm_6_proposed_hybrid: 'Algo 6: Proposed v2',
   }[id] || id);
 
   const accRows = runs.map(r => {
     const accPct = (Number(r.retain_accuracy_after || 0) * 100).toFixed(2);
     const f1Pct = (Number(r.f1_after || 0) * 100).toFixed(2);
     const miaScore = Number(r.mia_auc || 0.5).toFixed(3);
-    const col = r.algorithm_id === 'algorithm_4_hybrid' ? 'var(--accent-green)' : (r.algorithm_id === 'baseline_retrain' ? 'var(--accent-purple)' : 'var(--accent-cyan)');
+    const col = (r.algorithm_id === 'algorithm_6_proposed_hybrid' || r.algorithm_id === 'algorithm_4_hybrid') ? 'var(--accent-green)' : (r.algorithm_id === 'baseline_retrain' ? 'var(--accent-purple)' : 'var(--accent-cyan)');
     return `
       <div class="chart-bar-row">
         <div class="chart-bar-label-row">
@@ -2775,7 +2777,7 @@ function renderResearchDemoCharts(runs) {
     const costPct = Number(r.compute_cost_ratio_pct ?? (r.algorithm_id === 'baseline_retrain' ? 100 : 20)).toFixed(1);
     const stateKb = Number(r.model_state_modified_kb ?? 10).toFixed(2);
     const eff = Number(r.hybrid_efficiency_score ?? 85).toFixed(1);
-    const col = r.algorithm_id === 'baseline_retrain' ? 'var(--accent-crimson)' : (r.algorithm_id === 'algorithm_4_hybrid' ? 'var(--accent-green)' : 'var(--accent-amber)');
+    const col = r.algorithm_id === 'baseline_retrain' ? 'var(--accent-crimson)' : ((r.algorithm_id === 'algorithm_6_proposed_hybrid' || r.algorithm_id === 'algorithm_4_hybrid') ? 'var(--accent-green)' : 'var(--accent-amber)');
     return `
       <div class="chart-bar-row">
         <div class="chart-bar-label-row">
@@ -2831,7 +2833,7 @@ function renderResearchDemoSandbox(sb) {
       ['Baseline System Acc', `${(Number(sysB.hybrid_accuracy || 0) * 100).toFixed(2)}%`, 'green'],
       ['Baseline Precision', `${(Number(sysB.hybrid_precision || 0) * 100).toFixed(2)}%`, 'cyan'],
       ['Baseline F1 Score', `${(Number(sysB.hybrid_f1 || 0) * 100).toFixed(2)}%`, 'purple'],
-      ['Source Risk / Clones', `${Math.round(Number(src.fake_probability || 0) * 100)}% Risk / 5 Clones`, 'amber'],
+      ['Source Risk / Clones', `${Math.round(Number(src.fake_probability || 0) * 100)}% Risk / ${Object.keys(sb.clones || {}).length || 7} Clones`, 'amber'],
     ].map(([l, v, c]) => `
       <div style="padding:8px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle);">
         <div style="font-size:0.7rem; color:var(--text-dim); text-transform:uppercase;">${l}</div>

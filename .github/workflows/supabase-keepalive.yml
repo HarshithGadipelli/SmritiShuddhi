@@ -1,0 +1,19 @@
+name: Supabase Free-Tier Keepalive
+
+on:
+  schedule:
+    # Ping every 3 days at 06:00 UTC to prevent Supabase 7-day inactivity auto-pause
+    - cron: "0 6 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  keepalive-ping:
+    name: Health Keepalive Ping
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Cloud Run & Cloudflare Pages /api/v1/health
+        run: |
+          curl -fsS --max-time 30 "https://smritishuddhi-889339834867.asia-south1.run.app/api/v1/health"
+          echo ""
+          curl -fsS --max-time 30 "https://smritishuddhi.pages.dev/api/v1/health"
+          echo ""

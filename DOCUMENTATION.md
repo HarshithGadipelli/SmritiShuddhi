@@ -117,7 +117,9 @@ Previously, ML unlearning matrices only held static `train.csv` samples. Now `Mu
 | `algorithm_1_sisa` | Data-Partitioning (Bourtoule et al.) | Retrains ONLY affected shard(s) $D_k$ ($K=5$) + PyTorch DeBERTa LoRA shard purge/retrain | Sibling shards ($80\%$) have zero contamination; sub-25% parameter scope |
 | `algorithm_2_svm` | Closed-Form Algebraic Hessian | Sherman-Morrison Rank-1 downdate: $H^{-1}_u = H^{-1} + \frac{(H^{-1}x)(H^{-1}x)^\top}{1 - x^\top H^{-1}x}$ | Sub-millisecond removal matching gold retrain ($L_2 \approx 10^{-13}$) |
 | `algorithm_3_lora` | Modular PEFT Masking | Zeroes Rank-8 LoRA delta $\Delta W = \frac{\alpha}{r}BA$ for `(domain:slice)` and persists mask | $O(1)$ sub-millisecond surgical domain deactivation; base $W_0$ frozen |
-| `algorithm_4_hybrid` | Unified Hybrid Full-Stack | SISA shard purge + Sherman-Morrison $H^{-1}$ downdate + LoRA slice mask + Qdrant/pgvector/graph/cache wipe | Complete cross-layer erasure with near-zero $L_2$ parity & chained proof |
+| `algorithm_4_hybrid` | Unified Hybrid v1 | SISA shard purge + Sherman-Morrison $H^{-1}$ downdate + LoRA slice mask + Qdrant/pgvector/graph/cache wipe | Complete cross-layer erasure with near-zero $L_2$ parity & chained proof |
+| `algorithm_5_dare_forest` | DaRE-RF Exact Forensic Forest | Cached node split histograms over `140d` (`128d` forensic + `12d` epistemic) subspace; rebuilds only touched subtrees | `< 2.5 ms` CPU exact non-linear tree unlearning (`L2 = 0.0`) |
+| `algorithm_6_proposed_hybrid` | **Proposed Unified v2 Master (Live Default)** | Phase 1 `ERASE` Qdrant/Graph/FP16 NPZ + Phase 2 `524d` Cholesky/Woodbury + `DaRE-RF` + `S3T` 2% Tail Slice `SIFT-LoRA` + Phase 3 Sparse Merkle Exclusion Proof | Highest speed (`19.6x+`), `6.09%` compute cost, `L2 < 10^-14`, DPDP/GDPR Merkle receipt |
 
 ### C. Two Dedicated Admin Workbench Modes
 

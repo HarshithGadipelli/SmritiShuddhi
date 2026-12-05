@@ -1070,15 +1070,17 @@
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <select id="adminActiveStrategySelect"
                       style="padding: 5px 10px; border-radius: 6px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle); font-size: 0.8rem;">
+                      <option value="algorithm_6_proposed_hybrid">Algorithm 6: Proposed Unified v2 (Live Master)</option>
                       <option value="algorithm_4_hybrid">Algorithm 4: Unified Hybrid</option>
-                      <option value="algorithm_2_svm">Algorithm 2: Decremental SVM</option>
-                      <option value="algorithm_1_sisa">Algorithm 1: SISA Sharding</option>
-                      <option value="algorithm_3_lora">Algorithm 3: Modular LoRA</option>
+                      <option value="algorithm_5_dare_forest">Algorithm 5: DaRE-RF Exact Tree</option>
+                      <option value="algorithm_2_svm">Algorithm 2: Cholesky-524d / Woodbury</option>
+                      <option value="algorithm_1_sisa">Algorithm 1: S3T Micro-Slice SISA</option>
+                      <option value="algorithm_3_lora">Algorithm 3: SIFT-Mask LoRA</option>
                       <option value="baseline_retrain">Baseline: Full Retrain</option>
                     </select>
                     <button class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top 3</button>
                     <button class="btn btn-amber btn-xs" onclick="executeSelectedUnlearning('all_benchmark')">
-                      <span>📊</span> Compare All 5 Models
+                      <span>📊</span> Compare All Models
                     </button>
                   </div>
                 </div>
@@ -1121,12 +1123,30 @@
                   </button>
 
                   <!-- ALGORITHM 4: UNIFIED HYBRID -->
-                  <button class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
-                    <div class="algo-family-tag tag-amber">RECOMMENDED HYBRID</div>
+                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
+                    <div class="algo-family-tag tag-amber">LEGACY HYBRID</div>
                     <div class="algo-name">🚀 Hybrid Full-Stack</div>
                     <div class="algo-family">SISA LoRA + H⁻¹ + Vector Purge</div>
                     <div class="algo-complexity">Single &amp; Batch + Chained Proof</div>
                     <div class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; pgvector.</div>
+                  </button>
+
+                  <!-- ALGORITHM 5: DARE-RF FOREST -->
+                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_5_dare_forest')">
+                    <div class="algo-family-tag tag-green">FAMILY 4: TREE PRUNING</div>
+                    <div class="algo-name">🌲 DaRE-RF Forest</div>
+                    <div class="algo-family">140d Forensic Tree Exact Purge</div>
+                    <div class="algo-complexity">O(log N) • L2 = 0.0</div>
+                    <div class="algo-desc">Cached split histograms prune only subtrees touched by x* (&lt;2.5 ms).</div>
+                  </button>
+
+                  <!-- ALGORITHM 6: PROPOSED UNIFIED V2 MASTER -->
+                  <button class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_6_proposed_hybrid')">
+                    <div class="algo-family-tag tag-amber">PROPOSED LIVE MASTER</div>
+                    <div class="algo-name">🏛️ Proposed Unified v2</div>
+                    <div class="algo-family">Cholesky/Woodbury + DaRE + S3T + Merkle</div>
+                    <div class="algo-complexity">L2 &lt; 10⁻¹⁴ + DPDP Merkle Proof</div>
+                    <div class="algo-desc">Live Master Protocol: ERASE Qdrant, 524d Cholesky/Woodbury, DaRE-RF &amp; 2% S3T SIFT-LoRA.</div>
                   </button>
                 </div>
               </div>
@@ -1232,27 +1252,35 @@
                   </button>
                 </div>
                 <div class="algo-multiselect-row" id="researchDemoSelectRow">
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="baseline_retrain" checked> 🔄 Baseline Full Retrain</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" checked> 🛡️ SISA Sharding</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" checked> ⚡ Decremental SVM</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" checked> 🧩 Modular LoRA</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" checked> 🚀 Unified Hybrid</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="baseline_retrain" checked> 🔄 Baseline Retrain</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" checked> 🛡️ S3T SISA</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" checked> ⚡ Cholesky / Woodbury</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" checked> 🧩 SIFT-LoRA</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" checked> 🚀 Hybrid v1</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_5_dare_forest" checked> 🌲 DaRE-RF Tree</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_6_proposed_hybrid" checked> 🏛️ Proposed v2 Master</label>
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px;">
                   <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('baseline_retrain', false)">
                     Clone 1: 🔄 Baseline Full Retrain
                   </button>
                   <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_1_sisa', false)">
-                    Clone 2: 🛡️ Algo 1 (SISA Sharding)
+                    Clone 2: 🛡️ Algo 1 (S3T SISA)
                   </button>
                   <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_2_svm', false)">
-                    Clone 3: ⚡ Algo 2 (Decremental SVM)
+                    Clone 3: ⚡ Algo 2 (Cholesky/Woodbury)
                   </button>
                   <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_3_lora', false)">
-                    Clone 4: 🧩 Algo 3 (Modular LoRA)
+                    Clone 4: 🧩 Algo 3 (SIFT-LoRA)
                   </button>
-                  <button type="button" class="btn btn-primary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_4_hybrid', false)">
-                    Clone 5: 🚀 Algo 4 (Unified Hybrid)
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_4_hybrid', false)">
+                    Clone 5: 🚀 Algo 4 (Hybrid v1)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_5_dare_forest', false)">
+                    Clone 6: 🌲 Algo 5 (DaRE-RF 140d)
+                  </button>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_6_proposed_hybrid', false)">
+                    Clone 7: 🏛️ Algo 6 (Proposed v2 Master)
                   </button>
                 </div>
               </div>

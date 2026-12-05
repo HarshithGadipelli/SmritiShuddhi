@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.retrieval.encoder import regional_encoder, IndicPhoneticCanonicalizer
 from app.retrieval.vector_store import vector_store
 from app.retrieval.graph_store import graph_engine
-from app.unlearning.algorithms import CholeskyExactStreamEngine, DaRERandomForestEngine
+from app.unlearning.algorithms import CholeskyExactStreamEngine, DaRERandomForestEngine, multi_model_suite
 from app.unlearning.engine import unlearning_engine
 from app.unlearning.merkle_audit import SparseMerkleAuditLedger
 from app.main import execute_hybrid_inference
@@ -50,10 +50,10 @@ def test_single_and_batch_cholesky_woodbury_exactness():
     assert r_single["mode"] == "CHOLESKY_RANK1"
     assert r_single["l2_drift"] < 1e-13, f"Single Cholesky L2 drift too high: {r_single['l2_drift']}"
 
-    # 2. Batch (m=25) Block-Woodbury exact campaign purge
-    batch_drop = sids[:25]
+    # 2. Batch (m=50) Block-Woodbury exact campaign purge
+    batch_drop = sids[:50]
     r_batch = eng.unlearn_batch(batch_drop)
-    assert r_batch["matched"] == 25
+    assert r_batch["matched"] == 50
     assert r_batch["mode"] == "BLOCK_WOODBURY"
     assert r_batch["l2_drift"] < 1e-13, f"Batch Woodbury L2 drift too high: {r_batch['l2_drift']}"
 
@@ -144,10 +144,28 @@ def test_byzantine_guard_and_inference_routing():
     assert "counterfactual_explainer" in ht_v
 
 
+def test_fp16_cache_proposed_hybrid_and_ram():
+    # Verify Live & Research strategy execution for algorithm_5_dare_forest and algorithm_6_proposed_hybrid
+    r5 = multi_model_suite.run_strategy("algorithm_5_dare_forest", "SYN_TEST_DARE", "Test DaRE", "Forensic body text")
+    r6 = multi_model_suite.run_strategy("algorithm_6_proposed_hybrid", "SYN_TEST_PROP6", "Test Proposed v2", "Proposed hybrid body text")
+    assert r5.algorithm_id == "algorithm_5_dare_forest"
+    assert r6.algorithm_id == "algorithm_6_proposed_hybrid"
+    assert r6.is_recommended is True
+
+    # Verify compressed FP16 cache on disk
+    import config
+    npz_path = config.SISA_ADAPTERS_DIR / "partitions" / "emb_cache_524d_train.npz"
+    assert npz_path.exists(), f"Expected FP16 cache at {npz_path}"
+    loaded = np.load(npz_path, allow_pickle=False)
+    assert loaded["vecs"].dtype == np.float16
+    assert npz_path.stat().st_size < 15 * 1024 * 1024
+
+
 if __name__ == "__main__":
     test_unified_524d_tensor_and_indic_phonetic()
     test_single_and_batch_cholesky_woodbury_exactness()
     test_dare_forest_and_merkle_exclusion()
     test_zero_ghost_recall_qdrant_erase_and_networkx_graph()
     test_byzantine_guard_and_inference_routing()
+    test_fp16_cache_proposed_hybrid_and_ram()
     print("ALL_EXACTNESS_AND_ARCHITECTURE_TESTS_PASSED")
