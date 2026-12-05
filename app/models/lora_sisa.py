@@ -308,13 +308,66 @@ class LoRAAdapterShard:
 
 
 class LoRADrivenSemanticSISAEngine:
-    """Track A: Frozen Transformer Core + PyTorch Semantic SISA LoRA Ensembles."""
-    def __init__(self, n_shards: int = SISA_SHARDS):
+    """Track A: Frozen Transformer Core + S3T Temporal Micro-Sliced SISA (K=5 x S=10) + SIFT-Mask LoRA."""
+    def __init__(self, n_shards: int = SISA_SHARDS, micro_slices: int = 10):
         self.n_shards = n_shards
+        self.micro_slices = micro_slices
         self.input_dim = 512
         self.backbone = FrozenDebertaBackbone()
         self.adapters: List[LoRAAdapterShard] = []
+        self.micro_slice_counts: Dict[str, int] = {}
+        self._sift_merged_w: Optional[np.ndarray] = None
+        self._sift_merged_bias: float = 0.0
         self._init_shards()
+        self.rebuild_sift_merged_adapter()
+
+    def route_micro_slice(self, sample_id: str, shard_id: int, is_live_stream: bool = False) -> str:
+        """Routes live SYN_LIVE_*/SYN_U_* samples to tail slice S=10 (index 9),
+        while historical samples partition deterministically across S=0..8.
+        """
+        if is_live_stream or str(sample_id).startswith(("SYN_LIVE_", "SYN_U_")):
+            slice_idx = self.micro_slices - 1
+        else:
+            h = int(hashlib.sha256(str(sample_id).encode("utf-8")).hexdigest()[:8], 16)
+            slice_idx = h % max(1, self.micro_slices - 1)
+        key = f"D_{shard_id}_{slice_idx}"
+        self.micro_slice_counts[key] = self.micro_slice_counts.get(key, 0) + 1
+        return key
+
+    def rebuild_sift_merged_adapter(self):
+        """SIFT-Masks (Sign-Fixed Tuning Masks): Computes elementwise sign consensus
+        across active LoRA shards and merges ΔW_k = (alpha/r) B_k A_k into a single 1x adapter.
+        """
+        active = [a for a in self.adapters if a.sample_count > 0 or a.is_trained]
+        if not active:
+            active = self.adapters
+        if not active:
+            self._sift_merged_w = None
+            self._sift_merged_bias = 0.0
+            return
+        deltas = []
+        biases = []
+        for a in active:
+            dw = (a.scaling * (a.matrix_B @ a.matrix_A)).reshape(-1).astype(np.float32)
+            deltas.append(dw)
+            biases.append(float(a.bias_val))
+        stacked = np.vstack(deltas)
+        mean_sign = np.sign(np.sum(np.sign(stacked), axis=0))
+        mean_sign[mean_sign == 0] = 1.0
+        # Zero out conflicting parameter directions per SIFT-Mask sign consensus
+        masked = np.where(np.sign(stacked) == mean_sign, stacked, 0.0)
+        self._sift_merged_w = np.mean(masked, axis=0).astype(np.float32)
+        self._sift_merged_bias = float(np.mean(biases))
+
+    def predict_sift_merged_prob(self, features: np.ndarray) -> float:
+        """Executes single-pass (1x) inference over merged SIFT-Mask adapter."""
+        if self._sift_merged_w is None:
+            self.rebuild_sift_merged_adapter()
+        base_w0 = self.adapters[0].module.base_W0.detach().cpu().numpy().reshape(-1)
+        w_eff = base_w0 + (self._sift_merged_w if self._sift_merged_w is not None else 0.0)
+        logit = float(np.dot(features.reshape(-1), w_eff) + self._sift_merged_bias)
+        logit = max(-20.0, min(20.0, logit))
+        return float(1.0 / (1.0 + math.exp(-logit)))
 
     def _init_shards(self):
         self.adapters = []
@@ -433,13 +486,18 @@ class LoRADrivenSemanticSISAEngine:
         features_batch = np.expand_dims(features, axis=0)
 
         shard_predictions = []
+        active_predictions = []
         for adapter in self.adapters:
             prob = float(adapter.forward(features_batch)[0][0])
             shard_predictions.append(prob)
+            if adapter.sample_count > 0 or adapter.is_trained:
+                active_predictions.append(prob)
 
-        raw_s_style = float(np.mean(shard_predictions))
-        median_s_style = float(np.median(shard_predictions)) if shard_predictions else raw_s_style
-        std_shards = float(np.std(shard_predictions)) if shard_predictions else 0.0
+        sift_prob = self.predict_sift_merged_prob(features)
+        eval_preds = active_predictions if active_predictions else shard_predictions
+        raw_s_style = float(0.60 * float(np.mean(eval_preds)) + 0.40 * sift_prob)
+        median_s_style = float(np.median(eval_preds)) if eval_preds else raw_s_style
+        std_shards = float(np.std(eval_preds)) if len(eval_preds) > 1 else 0.0
         agree_ratio = round(max(0.0, 1.0 - std_shards * 2.0), 4)
 
         cue_bonus = min(xai_info["sensational_cue_count"] * 0.14 + xai_info["exclamation_density"] * 1.1, 0.35)
@@ -473,10 +531,13 @@ class LoRADrivenSemanticSISAEngine:
         return {
             "s_style": round(s_style, 4),
             "raw_neural_s_style": round(raw_s_style, 4),
+            "sift_merged_prob": round(sift_prob, 4),
             "shard_scores": [round(p, 4) for p in shard_predictions],
+            "active_shard_std": round(std_shards, 4),
             "sisa_agree_ratio": agree_ratio,
             "dominant_domain": dominant_domain,
             "lora_backbone": self.backbone.backend_name,
+            "s3t_micro_slices": self.n_shards * self.micro_slices,
             "xai_style_attribution": xai_info,
         }
 
@@ -544,6 +605,7 @@ class LoRADrivenSemanticSISAEngine:
         adapter.last_loss = final_loss
         adapter.is_trained = True
         adapter.save_weights()
+        self.rebuild_sift_merged_adapter()
         self.backbone.save_disk_cache()
 
         return time.perf_counter() - start

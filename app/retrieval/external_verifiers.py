@@ -814,18 +814,73 @@ class LiveNewsAndMarketCorroborationClient:
                 notes.append(f"Live Equity Telemetry Verified: {comp} ({sym}) active at {market_info['currency']} {market_info['price']}{pct_str}.")
 
         if matched_news:
+            dedup_info = self.deduplicate_syndicated_sources(matched_news)
+            eff_sources = dedup_info["effective_sources"]
             corroborated = True
             if risk is None:
-                risk = 0.16 if len(matched_news) >= 2 else 0.24
-            notes.append(f"Live Wire Match: {len(matched_news)} recent dispatch(es) found (e.g. {matched_news[0]['publisher']}: {matched_news[0]['title'][:95]}).")
+                risk = 0.16 if eff_sources >= 2.0 else 0.24
+            cluster_note = (
+                f" ({dedup_info['syndication_clusters_collapsed']} syndicated copy cluster(s) collapsed -> {eff_sources} effective source(s))"
+                if dedup_info["syndication_clusters_collapsed"] > 0 else ""
+            )
+            notes.append(
+                f"Live Wire Match: {len(matched_news)} recent dispatch(es) found (e.g. {matched_news[0]['publisher']}: {matched_news[0]['title'][:95]}){cluster_note}."
+            )
+        else:
+            dedup_info = {"effective_sources": 0.0, "syndication_clusters_collapsed": 0}
 
         return {
             "status": "LIVE_CORROBORATED" if corroborated else "NO_LIVE_MATCH",
             "corroborated": corroborated,
             "corroboration_risk": risk,
+            "effective_sources": dedup_info["effective_sources"],
+            "syndication_clusters_collapsed": dedup_info["syndication_clusters_collapsed"],
             "news_matches": matched_news[:4],
             "market_match": market_info,
             "corroboration_notes": notes,
+        }
+
+    @staticmethod
+    def deduplicate_syndicated_sources(articles: List[Dict[str, Any]], jaccard_threshold: float = 0.82) -> Dict[str, Any]:
+        """MinHash-LSH / 3-shingle Jaccard Syndication De-Duplicator:
+        Collapses near-identical copy-paste wire syndications (Jaccard > 0.82 without
+        independent Tier-1 wire attribution) so coordinated campaigns count as 1.0 source.
+        """
+        TIER1_ROOTS = {"reuters", "associated press", "ap news", "afp", "bbc", "pti", "ani", "pib", "the hindu", "indian express"}
+        if not articles:
+            return {"effective_sources": 0.0, "syndication_clusters_collapsed": 0}
+
+        shingle_sets = []
+        for art in articles:
+            tokens = re.findall(r"[a-z0-9]{3,}", str(art.get("title", "")).lower())
+            sh = {" ".join(tokens[i:i + 3]) for i in range(max(0, len(tokens) - 2))} if len(tokens) >= 3 else set(tokens)
+            shingle_sets.append(sh)
+
+        clustered = set()
+        clusters = 0
+        collapsed = 0
+        for i in range(len(articles)):
+            if i in clustered:
+                continue
+            clusters += 1
+            clustered.add(i)
+            pub_i = str(articles[i].get("publisher", "")).lower()
+            is_t1_i = any(t in pub_i for t in TIER1_ROOTS)
+            for j in range(i + 1, len(articles)):
+                if j in clustered:
+                    continue
+                pub_j = str(articles[j].get("publisher", "")).lower()
+                if is_t1_i and any(t in pub_j for t in TIER1_ROOTS) and pub_i != pub_j:
+                    continue
+                s1, s2 = shingle_sets[i], shingle_sets[j]
+                jacc = float(len(s1 & s2)) / float(max(len(s1 | s2), 1))
+                if jacc > jaccard_threshold:
+                    clustered.add(j)
+                    collapsed += 1
+
+        return {
+            "effective_sources": float(clusters),
+            "syndication_clusters_collapsed": int(collapsed),
         }
 
 

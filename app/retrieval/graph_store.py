@@ -1,5 +1,6 @@
 import re
 import time
+import hashlib
 import logging
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple
@@ -33,8 +34,43 @@ class TemporalGraphEngine:
         self.driver = None
         self.using_neo4j = False
         self.nx_graph = nx.DiGraph()
+        self.canonical_event_index: Dict[str, Dict[str, Any]] = {}
         self._connect_neo4j()
         self._seed_temporal_graph()
+
+    @staticmethod
+    def compute_canonical_event_hash(title: str, text: str) -> str:
+        """Canonical Event Hashing: extracts Entity + Action + Location tokens stripped
+        of dates/years/days so recycled historical videos/articles match deterministically.
+        """
+        combined = f"{title or ''} {text or ''}".lower()
+        stripped = re.sub(
+            r'\b(20[12][0-9]|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|today|tonight|yesterday|breaking|watch|happening|urgent|latest|alert)\b',
+            ' ',
+            combined,
+        )
+        tokens = sorted(set(re.findall(r'\b[a-z]{4,}\b', stripped)))[:12]
+        return hashlib.sha256(" ".join(tokens).encode("utf-8")).hexdigest()[:16]
+
+    def add_article_event_edges(
+        self,
+        sample_id: str,
+        news_id: str,
+        title: str,
+        text: str,
+        published_date: Optional[str] = None,
+    ) -> str:
+        """Tags NetworkX DiGraph event edges with sample_id & registers canonical event hash."""
+        pub_dt = published_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        c_hash = self.compute_canonical_event_hash(title, text)
+        ent_node = f"SRC_{sample_id}"
+        evt_node = f"EVT_{news_id}_{c_hash[:8]}"
+        self.nx_graph.add_node(ent_node, type="ARTICLE_ENTITY", sample_id=sample_id, news_id=news_id)
+        self.nx_graph.add_node(evt_node, type="CANONICAL_EVENT", sample_id=sample_id, news_id=news_id, date=pub_dt, canonical_hash=c_hash, title=title[:120])
+        self.nx_graph.add_edge(ent_node, evt_node, relation="REPORTS_EVENT", sample_id=sample_id, news_id=news_id, date=pub_dt)
+        if c_hash not in self.canonical_event_index:
+            self.canonical_event_index[c_hash] = {"sample_id": sample_id, "news_id": news_id, "date": pub_dt, "title": title[:120]}
+        return c_hash
 
     def _connect_neo4j(self):
         """Attempts connection to Neo4j graph cluster with fast non-blocking probe
@@ -278,9 +314,28 @@ class TemporalGraphEngine:
                 "Unverified Future Policy Assertion: Claim asserts an imminent ban/sweeping directive without referencing an official Gazette notification or Ministerial press circular."
             )
 
+        # Canonical Event Recycled-News Check (RECYCLED_ARCHIVE_HIJACK)
+        c_hash = self.compute_canonical_event_hash(title, text)
+        recycled_hijack = False
+        old_rec = self.canonical_event_index.get(c_hash)
+        if old_rec and old_rec.get("date"):
+            try:
+                old_dt = datetime.strptime(old_rec["date"][:10], "%Y-%m-%d")
+                days_diff = (datetime.now(timezone.utc).replace(tzinfo=None) - old_dt).days
+                if days_diff > 90 and any(k in combined.lower() for k in ("breaking", "just in", "tonight", "today", "happening now")):
+                    recycled_hijack = True
+                    anomalies.append(
+                        f"RECYCLED_ARCHIVE_HIJACK: Core event signature matches historical dispatch from {old_rec['date']} masquerading as breaking news."
+                    )
+            except Exception:
+                pass
+
         if contradictions:
             temporal_score = 0.15  # Heavy factual conflict
             verdict = "TIMELINE_CONTRADICTION"
+        elif recycled_hijack:
+            temporal_score = 0.30
+            verdict = "RECYCLED_ARCHIVE_HIJACK"
         elif anomalies:
             temporal_score = 0.40  # Moderate chronological anomaly
             verdict = "TIMELINE_ANOMALY"
@@ -293,27 +348,43 @@ class TemporalGraphEngine:
             "timeline_verdict": verdict,
             "contradictions": contradictions,
             "anomalies": anomalies,
+            "recycled_archive_hijack": recycled_hijack,
+            "canonical_event_hash": c_hash,
             "future_assertion_detected": bool(extracted["future_markers"] or future_ban_claim),
             "extracted_entities": [a["entity"] for a in extracted["matched_anchors"]],
             "graph_backend": "neo4j_cluster" if self.using_neo4j else "embedded_networkx_graph"
         }
 
     def purge_article(self, identifier: str, title: str = "") -> int:
-        """Removes any matching dynamic event nodes/edges for an unlearned article from the temporal graph."""
+        """Removes all sample_id/news_id tagged edges and matching dynamic event nodes from the temporal graph."""
         removed = 0
         ident_l = (identifier or "").strip().lower()
         title_l = (title or "").strip().lower()[:64]
         try:
+            edges_to_drop = [
+                (u, v) for u, v, attrs in list(self.nx_graph.edges(data=True))
+                if (ident_l and (str(attrs.get("sample_id", "")).lower() == ident_l or str(attrs.get("news_id", "")).lower() == ident_l))
+            ]
+            for u, v in edges_to_drop:
+                self.nx_graph.remove_edge(u, v)
+                removed += 1
+
             nodes_to_drop = []
             for node, attrs in list(self.nx_graph.nodes(data=True)):
                 if attrs.get("type") == "ANCHOR_ENTITY":
                     continue
                 node_l = str(node).lower()
-                if (ident_l and ident_l in node_l) or (title_l and len(title_l) >= 10 and title_l in node_l):
+                if (
+                    (ident_l and (str(attrs.get("sample_id", "")).lower() == ident_l or str(attrs.get("news_id", "")).lower() == ident_l or ident_l in node_l))
+                    or (title_l and len(title_l) >= 10 and (title_l in node_l or title_l in str(attrs.get("title", "")).lower()))
+                ):
                     nodes_to_drop.append(node)
             for node in nodes_to_drop:
                 self.nx_graph.remove_node(node)
                 removed += 1
+            for chash, meta in list(self.canonical_event_index.items()):
+                if (ident_l and (str(meta.get("sample_id", "")).lower() == ident_l or str(meta.get("news_id", "")).lower() == ident_l)):
+                    self.canonical_event_index.pop(chash, None)
             if self.using_neo4j and self.driver is not None and title:
                 try:
                     with self.driver.session() as session:

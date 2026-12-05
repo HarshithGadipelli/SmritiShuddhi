@@ -251,15 +251,31 @@ class EnsembleFusionLayer:
             w_propagation = 0.15
             w_context = 0.10
 
-        # Multi-Aspect 5-Pillar Weighted Linear Combination
-        raw_fake_prob = float(
-            w_content * s_content +
-            w_context * s_context +
-            w_knowledge * s_knowledge +
-            w_propagation * s_propagation +
-            w_source * s_source +
-            spec_res.get("vagueness_penalty", 0.0)
+        # Multi-Aspect 5-Pillar Context-Gated Log-Odds Bayesian MoE Pooling
+        def _logit(p: float) -> float:
+            pc = float(np.clip(p, 0.02, 0.98))
+            return float(np.log(pc / (1.0 - pc)))
+
+        def _sigmoid(z: float) -> float:
+            zc = float(np.clip(z, -18.0, 18.0))
+            return float(1.0 / (1.0 + np.exp(-zc)))
+
+        dare_prob = style_result.get("dare_rf_prob")
+        chol_prob = style_result.get("cholesky_prob")
+        s_content_moe = s_content
+        if dare_prob is not None and chol_prob is not None:
+            s_content_moe = float(np.clip(0.45 * s_content + 0.30 * float(dare_prob) + 0.25 * float(chol_prob), 0.02, 0.98))
+        elif dare_prob is not None:
+            s_content_moe = float(np.clip(0.65 * s_content + 0.35 * float(dare_prob), 0.02, 0.98))
+
+        log_odds_sum = (
+            w_content * _logit(s_content_moe)
+            + w_context * _logit(s_context)
+            + w_knowledge * _logit(s_knowledge)
+            + w_propagation * _logit(s_propagation)
+            + w_source * _logit(s_source)
         )
+        raw_fake_prob = float(_sigmoid(log_odds_sum) + spec_res.get("vagueness_penalty", 0.0))
 
         # Adversarial Perturbation / Quote Lineage / Semantic Stance Checks
         adv_res = adversarial_result or {"adversarial_risk_score": 0.0, "is_adversarial_attack": False, "attack_vectors_detected": []}
@@ -332,10 +348,10 @@ class EnsembleFusionLayer:
         fake_prob = round(float(np.clip(raw_fake_prob, 0.01, 0.99)), 4)
         real_prob = round(1.0 - fake_prob, 4)
 
-        # Epistemic Calibration & Uncertainty Estimation across LoRA Shards
+        # Epistemic Calibration & Uncertainty Estimation strictly across Active LoRA Shards
         shard_scores = style_result.get("shard_scores", [fake_prob])
         scores_arr = np.array(shard_scores, dtype=np.float32)
-        epistemic_std = float(np.std(scores_arr))
+        epistemic_std = float(style_result["active_shard_std"]) if "active_shard_std" in style_result else float(np.std(scores_arr))
         brier_score = round(float((fake_prob - round(fake_prob)) ** 2), 4)
         ece_est = round(float(0.04 + epistemic_std * 0.2), 4)
         calibration_res = {
@@ -345,6 +361,23 @@ class EnsembleFusionLayer:
             "brier_calibration_score": brier_score,
             "expected_calibration_error": ece_est,
             "calibration_status": "CALIBRATED_EMPIRICAL_RELIABILITY" if ece_est <= 0.08 else "EPISTEMIC_DIVERGENCE_ALERT"
+        }
+
+        # Counterfactual Minimal-Edit Explainer (phrases/claims whose removal flips P_fake < 0.30)
+        cf_edits: List[str] = []
+        for cl in (sub_res.get("contradicted_clauses") or [])[:2]:
+            cf_edits.append(f"Remove or verify contradicted assertion: \"{str(cl.get('clause', ''))[:95]}\"")
+        for cl in (sub_res.get("unverified_clauses") or [])[:2]:
+            if cl.get("status") == "UNVERIFIED_HIGH_SENSATIONALISM":
+                cf_edits.append(f"Replace alarmist phrasing: \"{str(cl.get('clause', ''))[:95]}\"")
+        for cue in (style_result.get("xai_style_attribution", {}).get("detected_cues") or [])[:2]:
+            cf_edits.append(f"Strip manipulative cue '{cue.get('phrase', '')}' ({cue.get('category', 'STYLE')})")
+        if not cf_edits and fake_prob >= 0.30:
+            cf_edits.append("Attach an accredited institutional wire citation (PIB/RBI/ISRO/Reuters/AP) to drop P_fake below 0.30.")
+        counterfactual_explainer = {
+            "target_threshold": self.threshold_low,
+            "current_fake_probability": fake_prob,
+            "minimal_edits_to_flip_real": cf_edits[:4],
         }
 
         # 3-Tier Risk Band Determination with Partial Truth Support
@@ -414,6 +447,7 @@ class EnsembleFusionLayer:
             "zero_knowledge_analysis": zk_res,
             "multimodal_forensics": multi_res,
             "epistemic_calibration": calibration_res,
+            "counterfactual_explainer": counterfactual_explainer,
             "live_factcheck_api": fc_res,
             "open_meteo_weather": wx_res,
             "live_corroboration": live_corr,
@@ -488,6 +522,7 @@ class EnsembleFusionLayer:
             "zero_knowledge_analysis": zk_res,
             "multimodal_forensics": multi_res,
             "epistemic_calibration": calibration_res,
+            "counterfactual_explainer": counterfactual_explainer,
             "xai": xai_report
         }
 

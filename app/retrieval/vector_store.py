@@ -101,14 +101,62 @@ def _probe_port(host: str, port: int, timeout: float = 0.3) -> bool:
     except Exception:
         return False
 
+class ERASEQuantizedBucketIndex:
+    """ERASE O(1) Quantized k-Means Bucket Index over 384d embeddings:
+    Maintains exact per-bucket sums & counts so unlearning removes a vector's
+    centroid contribution in O(1) without scanning all points or leaving ghost centroids.
+    """
+    def __init__(self, n_buckets: int = 16, dim: int = 384):
+        self.n_buckets = n_buckets
+        self.dim = dim
+        self.bucket_sums: Dict[int, Any] = {}
+        self.bucket_counts: Dict[int, int] = {}
+        self.sample_to_bucket: Dict[str, tuple] = {}
+
+    def _assign_bucket(self, vec: List[float]) -> int:
+        # Sign-projection LSH bucket assignment over top-4 principal dimensions
+        bits = 0
+        for i in range(min(4, len(vec))):
+            if vec[i] >= 0:
+                bits |= (1 << i)
+        return bits % self.n_buckets
+
+    def add(self, key: str, vec: List[float]) -> int:
+        import numpy as np
+        arr = np.asarray(vec, dtype=np.float32)
+        b_id = self._assign_bucket(vec)
+        if b_id not in self.bucket_sums:
+            self.bucket_sums[b_id] = arr.copy()
+            self.bucket_counts[b_id] = 1
+        else:
+            self.bucket_sums[b_id] = self.bucket_sums[b_id] + arr
+            self.bucket_counts[b_id] += 1
+        self.sample_to_bucket[str(key)] = (b_id, arr)
+        return b_id
+
+    def remove(self, key: str) -> bool:
+        entry = self.sample_to_bucket.pop(str(key), None)
+        if entry is None:
+            return False
+        b_id, arr = entry
+        if b_id in self.bucket_sums and self.bucket_counts.get(b_id, 0) > 0:
+            self.bucket_sums[b_id] = self.bucket_sums[b_id] - arr
+            self.bucket_counts[b_id] -= 1
+            if self.bucket_counts[b_id] <= 0:
+                self.bucket_sums.pop(b_id, None)
+                self.bucket_counts.pop(b_id, None)
+        return True
+
+
 class QdrantVectorStore:
     """High-Speed Qdrant KNN Vector Database for Real-Time Evidence Retrieval:
     - Indexes verified truth vectors from official Indian organizations (PIB, IMD, RBI, ISRO, ECI)
-    - Sub-15ms HNSW vector lookups
+    - Sub-15ms HNSW vector lookups + ERASE Quantized k-Means Bucket invariance
     - Supports remote Qdrant container and zero-setup embedded local storage
     """
     def __init__(self, collection_name: str = QDRANT_COLLECTION):
         self.collection_name = collection_name
+        self.erase_index = ERASEQuantizedBucketIndex(n_buckets=16, dim=384)
         self.client = self._init_client()
         self._setup_collection()
         self._seed_official_corpus()
@@ -385,11 +433,14 @@ class QdrantVectorStore:
         category: str = "Official",
         evidence_id: Optional[str] = None,
         news_id: Optional[str] = None,
+        sample_id: Optional[str] = None,
     ):
         """Dynamically indexes verified press releases, live RAG stories, or debunk bulletins."""
         combined = f"{title} {text}"
         vec = regional_encoder.encode(combined, is_query=False).tolist()
         ev_id = evidence_id or f"LIVE_RAG_{doc_id}"
+        sid = sample_id or news_id or ev_id
+        bucket_id = self.erase_index.add(sid, vec)
         point = qmodels.PointStruct(
             id=int(doc_id),
             vector=vec,
@@ -397,6 +448,8 @@ class QdrantVectorStore:
                 "id": int(doc_id),
                 "evidence_id": ev_id,
                 "news_id": news_id or "",
+                "sample_id": sid,
+                "erase_bucket_id": bucket_id,
                 "title": title,
                 "text": text,
                 "source": source,
@@ -425,7 +478,16 @@ class QdrantVectorStore:
             except Exception:
                 pass
 
-    def index_live_dispatch(self, news_id: str, title: str, text: str, source: str, category: str = "General", truth_label: int = 0):
+    def index_live_dispatch(
+        self,
+        news_id: str,
+        title: str,
+        text: str,
+        source: str,
+        category: str = "General",
+        truth_label: int = 0,
+        sample_id: Optional[str] = None,
+    ):
         """Indexes newly fetched trusted RSS/Guardian/TheNewsAPI wire dispatches for live RAG."""
         doc_int = int(hashlib.md5(f"{news_id}_{title}".encode("utf-8")).hexdigest()[:12], 16)
         self.add_evidence_document(
@@ -438,11 +500,12 @@ class QdrantVectorStore:
             category=category,
             evidence_id=f"WIRE_{news_id}",
             news_id=news_id,
+            sample_id=sample_id or news_id,
         )
 
     def remove_evidence_by_identifier(self, identifier: str, title_or_text: str = "") -> bool:
-        """Removes forgotten/unlearned article vectors from both Qdrant and Supabase pgvector."""
-        removed = False
+        """Removes forgotten/unlearned article vectors from Qdrant, ERASE k-means index, and pgvector."""
+        removed = self.erase_index.remove(identifier)
         try:
             points, _ = self.client.scroll(collection_name=self.collection_name, limit=2500, with_payload=True)
             del_ids = []
@@ -453,10 +516,15 @@ class QdrantVectorStore:
                 if (
                     str(pl.get("evidence_id", "")).lower() == ident_low
                     or str(pl.get("news_id", "")).lower() == ident_low
+                    or str(pl.get("sample_id", "")).lower() == ident_low
                     or (ident_low and ident_low in str(pl.get("title", "")).lower())
                     or (title_low and len(title_low) > 15 and title_low[:45] in str(pl.get("title", "")).lower())
                 ):
                     del_ids.append(pt.id)
+                    if pl.get("sample_id"):
+                        self.erase_index.remove(str(pl["sample_id"]))
+                    if pl.get("news_id"):
+                        self.erase_index.remove(str(pl["news_id"]))
             if del_ids:
                 self.client.delete(
                     collection_name=self.collection_name,

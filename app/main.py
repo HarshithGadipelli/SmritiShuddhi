@@ -130,7 +130,13 @@ class UnlearningExecutionRequest(BaseModel):
     text: Optional[str] = Field("", description="Article text for feature extraction")
     strategy: Optional[str] = Field(None, description="AUTO_BEST | baseline_retrain | algorithm_1_sisa | algorithm_2_svm | algorithm_3_lora | algorithm_4_hybrid | all_benchmark")
     auto_select_best: Optional[bool] = Field(False, description="Automatically analyze the chosen article and execute unlearning using the best-suited algorithm")
+    force_override: Optional[bool] = Field(False, description="Admin override for Byzantine Tier-1 / >3sigma audit hold")
     reason: Optional[str] = Field("RETRACTION_MANDATE", description="Legal, editorial, or privacy mandate")
+
+
+class LabelFlipRequest(BaseModel):
+    sample_id: str = Field(..., description="Target sample ID whose provisional label resolved")
+    new_label: int = Field(..., description="Verified label (0 = REAL, 1 = FAKE)")
 
 
 class ResearchDemoPrepareRequest(BaseModel):
@@ -758,6 +764,16 @@ def execute_hybrid_inference(
         author=author,
         category=category
     )
+
+    # Track A2 & A3: 524d Cholesky + 140d DaRE-RF exact scoring when suite is ready
+    if multi_model_suite.is_ready and multi_model_suite.cholesky_engine.is_trained:
+        try:
+            x524 = regional_encoder.encode_unified_524d(clean_title, clean_text)
+            style_res["cholesky_prob"] = round(float(multi_model_suite.cholesky_engine.predict_probs_matrix(x524.reshape(1, -1))[0]), 4)
+            if multi_model_suite.dare_engine.is_trained:
+                style_res["dare_rf_prob"] = round(float(multi_model_suite.dare_engine.predict_probs_subspace(x524[384:].reshape(1, -1))[0]), 4)
+        except Exception:
+            pass
 
     # Multi-Aspect 5-Pillar Fusion with External Verifiers
     verdict = fusion_layer.fuse(
@@ -2416,6 +2432,25 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
 
     # Ensure real-time / seeded DB article is formally enrolled BEFORE Before/After unlearning measurement
     multi_model_suite.ensure_article_enrolled(sample_id, title, text, label=art_label, category=category)
+
+    # Gate 0: Byzantine Unlearning Poisoning Guard (<0.5ms Cholesky shift preview + Tier-1 anchor check)
+    chol_shift = multi_model_suite.cholesky_engine.preview_unlearn_shift(sample_id)
+    guard = unlearning_engine.check_byzantine_guard(
+        sample_id=sample_id,
+        source=str(target_doc.get("source") or ""),
+        cholesky_shift_l2=chol_shift,
+        force_override=bool(payload.force_override),
+    )
+    if not guard["allowed"]:
+        return {
+            "status": "ADMIN_AUDIT_HOLD",
+            "sample_id": sample_id,
+            "news_id": news_id,
+            "target_title": title,
+            "byzantine_guard": guard,
+            "message": f"Byzantine Guard hold: {guard['reason']}. Resubmit with force_override=true to confirm.",
+        }
+
     system_before = multi_model_suite.get_system_snapshot_metrics()
 
     # Single-pass execution: when auto_mode=True, run_all_benchmark scores all 5 actual runs once and picks the best!
@@ -2543,10 +2578,21 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
         },
         "target_shard_id": target_shard_id,
         "proof_hash": proof_hash,
+        "merkle_exclusion_proof": sisa_telemetry.get("merkle_exclusion_proof", {}),
+        "l2_weight_drift": float(exec_row.get("weight_l2_parity", 0.0)),
+        "byzantine_guard": guard,
         "clearance_certificate": clearance_cert,
         "sisa_sequence": sisa_telemetry,
         "benchmark": result,
     }
+
+
+@app.post("/api/v1/admin/label-flip")
+def execute_exact_label_flip(payload: LabelFlipRequest):
+    """Exact O(d^2) label flip (cholupdate '-' old + '+' new) when a developing story resolves."""
+    _ensure_ml_ready()
+    res = multi_model_suite.cholesky_engine.label_flip_exact(payload.sample_id, int(payload.new_label))
+    return {"success": bool(res.get("flipped")), **res}
 
 
 @app.post("/api/v1/admin/research-demo/prepare")

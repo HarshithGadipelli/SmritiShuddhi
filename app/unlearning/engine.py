@@ -15,8 +15,11 @@ from config import (
 )
 from app.cache.redis_controller import cache_controller
 from app.models.lora_sisa import lora_sisa_engine
+from app.unlearning.merkle_audit import merkle_ledger
 
 logger = logging.getLogger(__name__)
+
+TIER1_ANCHOR_SOURCES = {"pib", "press information bureau", "rbi", "reserve bank", "isro", "eci", "election commission", "reuters", "associated press", "ap news", "afp", "imd"}
 
 
 def _utc_now():
@@ -493,12 +496,59 @@ class UnlearningEngine:
         }
 
         total_elapsed = time.perf_counter() - start_total
+        merkle_proof = merkle_ledger.revoke_and_prove(
+            [sample_id],
+            model_state_hashes={
+                "sisa_shard": f"shard_{target_shard_id}_v{int(time.time())}",
+                "lora_sift_merged": hashlib.sha256(
+                    (lora_sisa_engine._sift_merged_w.tobytes() if lora_sisa_engine._sift_merged_w is not None else b"init")
+                ).hexdigest()[:16],
+            },
+        )
+        telemetry["merkle_exclusion_proof"] = merkle_proof
         telemetry["total_unlearning_seconds"] = round(total_elapsed, 3)
         telemetry["overall_status"] = "UNLEARNING_COMPLETE_AND_VERIFIED"
         telemetry["new_model_version"] = f"lora_sisa_v{int(time.time())}"
 
         logger.info("[UNLEARN] Finished exact unlearning sequence in %.3fs for Shard_%d", total_elapsed, target_shard_id)
         return telemetry
+
+    @staticmethod
+    def check_byzantine_guard(
+        sample_id: str,
+        source: str = "",
+        cholesky_shift_l2: float = 0.0,
+        shift_sigma_threshold: float = 0.85,
+        force_override: bool = False,
+    ) -> Dict[str, Any]:
+        """Byzantine Unlearning Poisoning Guard:
+        Routes Tier-1 institutional anchors or >3-sigma Cholesky boundary shifts
+        to ADMIN_AUDIT_HOLD unless explicitly confirmed with force_override=True.
+        """
+        src_low = str(source or "").lower()
+        is_tier1 = any(t in src_low for t in TIER1_ANCHOR_SOURCES)
+        anomalous_shift = float(cholesky_shift_l2) > float(shift_sigma_threshold)
+        if (is_tier1 or anomalous_shift) and not force_override:
+            reasons = []
+            if is_tier1:
+                reasons.append(f"Tier-1 institutional anchor source '{source}' protected by Byzantine Guard")
+            if anomalous_shift:
+                reasons.append(f"Cholesky shift ||w_u - w||_2 = {cholesky_shift_l2:.4f} exceeds safety threshold ({shift_sigma_threshold})")
+            return {
+                "allowed": False,
+                "status": "ADMIN_AUDIT_HOLD",
+                "is_tier1_anchor": is_tier1,
+                "anomalous_shift": anomalous_shift,
+                "cholesky_shift_l2": round(float(cholesky_shift_l2), 6),
+                "reason": "; ".join(reasons),
+            }
+        return {
+            "allowed": True,
+            "status": "APPROVED_BY_GUARD",
+            "is_tier1_anchor": is_tier1,
+            "anomalous_shift": anomalous_shift,
+            "cholesky_shift_l2": round(float(cholesky_shift_l2), 6),
+        }
 
     def execute_batch_unlearning_sequence(
         self,

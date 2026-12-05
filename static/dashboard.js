@@ -2280,19 +2280,33 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
   runPurgeStepperAnimation();
 
   try {
-    const res = await fetch('/api/v1/admin/unlearn', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sample_id: target.sampleId,
-        news_id: target.newsId,
-        title: target.title,
-        text: target.text,
-        strategy: strategy,
-        auto_select_best: Boolean(autoSelectBest) || strategy === 'AUTO_BEST'
-      })
-    });
-    const data = await safeParseApiResponse(res);
+    const postUnlearn = async (forceOverride = false) => {
+      const res = await fetch('/api/v1/admin/unlearn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sample_id: target.sampleId,
+          news_id: target.newsId,
+          title: target.title,
+          text: target.text,
+          strategy: strategy,
+          auto_select_best: Boolean(autoSelectBest) || strategy === 'AUTO_BEST',
+          force_override: forceOverride
+        })
+      });
+      return safeParseApiResponse(res);
+    };
+
+    let data = await postUnlearn(false);
+    if (data.status === 'ADMIN_AUDIT_HOLD') {
+      const msg = (data.byzantine_guard && data.byzantine_guard.reason) || data.message || 'Byzantine Unlearning Guard triggered.';
+      if (!window.confirm(`🛡️ Byzantine Audit Hold:\n\n${msg}\n\nClick OK to confirm Admin Override and execute unlearning.`)) {
+        logTerminal('ADMIN_AUDIT_HOLD', `Unlearning paused by Byzantine Guard for ${target.sampleId}: ${msg}`);
+        showToast('Unlearning held by Byzantine Guard.', 'warning');
+        return;
+      }
+      data = await postUnlearn(true);
+    }
     const usedAlgo = data.chosen_algorithm || data.strategy || strategy;
     logTerminal('UNLEARN_SUCCESS', `Unlearning executed via [${usedAlgo}] for ${target.sampleId}. Zero residual trace verified.`);
 
