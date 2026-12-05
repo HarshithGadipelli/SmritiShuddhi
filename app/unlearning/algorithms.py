@@ -311,7 +311,20 @@ class CholeskyExactStreamEngine:
         self.y_vector: Optional[np.ndarray] = None
         self.sample_ids: List[str] = []
         self.sample_id_to_idx: Dict[str, int] = {}
+        self.platt_a: float = 1.0
+        self.platt_b: float = 0.0
         self.is_trained = False
+
+    def _fit_platt_scale(self, scores: np.ndarray, y_binary: np.ndarray):
+        """Fits 1D Platt logistic calibration (p = sigmoid(a*s + b)) without altering exact weights w."""
+        try:
+            if len(scores) >= 20 and len(set(y_binary)) >= 2:
+                cal = LogisticRegression(C=1.0, max_iter=100)
+                cal.fit(scores.reshape(-1, 1), y_binary)
+                self.platt_a = float(cal.coef_[0][0])
+                self.platt_b = float(cal.intercept_[0])
+        except Exception:
+            self.platt_a, self.platt_b = 1.0, 0.0
 
     def _solve_from_R(self, R: np.ndarray, C: np.ndarray) -> np.ndarray:
         z = solve_triangular(R, C, trans="T", lower=False, check_finite=False)
@@ -384,6 +397,7 @@ class CholeskyExactStreamEngine:
         self.R = scipy_cholesky(H, lower=False, check_finite=False)
         self.C = X.T @ y
         self.weights = self._solve_from_R(self.R, self.C)
+        self._fit_platt_scale(X @ self.weights, np.asarray(y_binary, dtype=np.int32))
         self.is_trained = True
 
     def compute_gold_reference_weights(self, exclude_sample_ids: Optional[List[str]] = None) -> np.ndarray:
@@ -406,7 +420,8 @@ class CholeskyExactStreamEngine:
         if not self.is_trained or self.weights is None or len(X_524) == 0:
             return np.full(len(X_524), 0.5, dtype=np.float64)
         scores = np.asarray(X_524, dtype=np.float64) @ self.weights
-        return 1.0 / (1.0 + np.exp(-np.clip(scores, -12.0, 12.0)))
+        cal_logits = np.clip(self.platt_a * scores + self.platt_b, -12.0, 12.0)
+        return 1.0 / (1.0 + np.exp(-cal_logits))
 
     def incremental_learn_vec(self, sample_id: str, x_vec: np.ndarray, label: int = 0) -> bool:
         sid_s = str(sample_id)
@@ -537,7 +552,20 @@ class DaRERandomForestEngine:
         self.y_bin: Optional[np.ndarray] = None
         self.sample_ids: List[str] = []
         self.sample_id_to_idx: Dict[str, int] = {}
+        self.platt_a: float = 1.0
+        self.platt_b: float = 0.0
         self.is_trained = False
+
+    def _fit_platt_scale(self, scores: np.ndarray, y_binary: np.ndarray):
+        """Fits 1D Platt logistic calibration (p = sigmoid(a*s + b)) without altering exact weights w."""
+        try:
+            if len(scores) >= 20 and len(set(y_binary)) >= 2:
+                cal = LogisticRegression(C=1.0, max_iter=100)
+                cal.fit(scores.reshape(-1, 1), y_binary)
+                self.platt_a = float(cal.coef_[0][0])
+                self.platt_b = float(cal.intercept_[0])
+        except Exception:
+            self.platt_a, self.platt_b = 1.0, 0.0
 
     def _build_node(self, indices: np.ndarray, depth: int, rng: np.random.Generator) -> Dict[str, Any]:
         y_sub = self.y_bin[indices]
@@ -592,7 +620,7 @@ class DaRERandomForestEngine:
         all_idx = np.arange(len(self.sample_ids))
         for t in range(self.n_trees):
             rng = np.random.default_rng(config.RANDOM_STATE + t)
-            boot = rng.choice(all_idx, size=min(len(all_idx), 1200), replace=False)
+            boot = rng.choice(all_idx, size=min(len(all_idx), 2400), replace=False)
             self.trees.append(self._build_node(boot, 0, rng))
         self.is_trained = True
 
@@ -650,6 +678,8 @@ class DecrementalClosedFormSVMEngine:
         self.X_matrix = None
         self.y_vector = None
         self.sample_ids: List[str] = []
+        self.platt_a: float = 1.0
+        self.platt_b: float = 0.0
 
     def fit(self, df: pd.DataFrame):
         clean_df = df.reset_index(drop=True)
@@ -665,15 +695,24 @@ class DecrementalClosedFormSVMEngine:
         gram = np.dot(self.X_matrix.T, self.X_matrix) + self.l2_reg * np.eye(dim)
         self.inv_hessian = np.linalg.pinv(gram)
         self.weights = np.dot(self.inv_hessian, np.dot(self.X_matrix.T, self.y_vector))
+        try:
+            if len(labels) >= 20 and len(set(labels)) >= 2:
+                cal = LogisticRegression(C=1.0, max_iter=100)
+                cal.fit((self.X_matrix @ self.weights).reshape(-1, 1), labels)
+                self.platt_a = float(cal.coef_[0][0])
+                self.platt_b = float(cal.intercept_[0])
+        except Exception:
+            self.platt_a, self.platt_b = 1.0, 0.0
         self.is_trained = True
-        logger.info("Decremental SVM fitted on %d samples (dim=%d).", n_samples, dim)
+        logger.info("Decremental SVM fitted on %d samples (dim=%d, Platt a=%.3f).", n_samples, dim, self.platt_a)
 
     def predict_probs(self, texts: List[str]) -> np.ndarray:
         if not self.is_trained or not texts:
             return np.full(len(texts), 0.5, dtype=np.float64)
         X_mat = self.vectorizer.transform(texts).toarray()
         scores = np.dot(X_mat, self.weights)
-        return 1.0 / (1.0 + np.exp(-np.clip(scores, -10.0, 10.0)))
+        cal_logits = np.clip(self.platt_a * scores + self.platt_b, -12.0, 12.0)
+        return 1.0 / (1.0 + np.exp(-cal_logits))
 
     def predict_proba(self, text: str) -> float:
         return float(self.predict_probs([text])[0])
@@ -1218,7 +1257,7 @@ class MultiModelUnlearningSuite:
         self.svm_engine = DecrementalClosedFormSVMEngine(l2_reg=1.0)
         self.lora_engine = ModularLoRADeactivationEngine(rank=8, alpha=16)
         self.cholesky_engine = CholeskyExactStreamEngine(dim=524, l2_reg=1.0)
-        self.dare_engine = DaRERandomForestEngine(n_trees=10, max_depth=4)
+        self.dare_engine = DaRERandomForestEngine(n_trees=14, max_depth=5)
         self.X_test_524: Optional[np.ndarray] = None
         self.test_df = pd.DataFrame()
         self.is_ready = False
@@ -1800,9 +1839,10 @@ class MultiModelUnlearningSuite:
         y_true = self.test_df["label"].astype(int).to_numpy()
         _, p_svm = self.svm_engine.evaluate_metrics(self.test_df)
         _, p_sisa = self.sisa_engine.evaluate_metrics(self.test_df)
+        _, p_base = self.baseline_engine.evaluate_metrics(self.test_df)
         p_chol = self.cholesky_engine.predict_probs_matrix(self.X_test_524) if (self.cholesky_engine.is_trained and self.X_test_524 is not None) else p_svm
         p_dare = self.dare_engine.predict_probs_subspace(self.X_test_524[:, 384:]) if (self.dare_engine.is_trained and self.X_test_524 is not None) else p_sisa
-        p_ens = np.clip(0.35 * p_svm + 0.30 * p_sisa + 0.20 * p_chol + 0.15 * p_dare, 1e-4, 1.0 - 1e-4)
+        p_ens = np.clip(0.30 * p_base + 0.30 * p_sisa + 0.20 * p_svm + 0.12 * p_chol + 0.08 * p_dare, 1e-4, 1.0 - 1e-4)
         y_pred = (p_ens >= 0.50).astype(int)
 
         tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()

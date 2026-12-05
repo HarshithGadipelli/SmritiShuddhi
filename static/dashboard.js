@@ -171,6 +171,7 @@ async function initAdminDashboard(force = false) {
     loadUnlearningLedger(),
     loadLiveShardStats(),
     refreshDbExplorerTelemetry(),
+    loadFourPillarEvaluationSuite(),
   ]);
   // Run baseline benchmark card after core UI data settles so single-vCPU Cloud Run stays responsive
   await initBenchmarkTable();
@@ -1558,10 +1559,18 @@ function renderScanResult(data) {
   const subBox = document.getElementById('citizenSubclaimBox');
   if (subBox) {
     const sub = data.subclaim_analysis || (data.xai && data.xai.subclaim_analysis);
+    const cf = data.counterfactual_explainer || (data.xai && data.xai.counterfactual_explainer);
+    const cfList = (cf && Array.isArray(cf.minimal_edits_to_flip_real)) ? cf.minimal_edits_to_flip_real : [];
+    const cfHtml = cfList.length > 0
+      ? `<div style="margin-top:8px; padding-top:6px; border-top:1px dashed var(--border-subtle); font-size:0.78rem;"><strong>🪄 Counterfactual Minimal-Edit Hint (to flip REAL &lt; 0.30):</strong><ul style="margin:4px 0 0 18px; padding:0;">${cfList.map(e => `<li>${escapeHtml(e)}</li>`).join('')}</ul></div>`
+      : '';
     if (sub && sub.total_clauses_analyzed > 0) {
       const okClauses = (sub.verified_clauses || []).map(c => `<div style="color: var(--accent-green);">✓ Verified: "${escapeHtml(c.clause)}"</div>`).join('');
       const badClauses = (sub.contradicted_clauses || []).concat(sub.unverified_clauses || []).map(c => `<div style="color: var(--accent-crimson);">⚠️ Contested: "${escapeHtml(c.clause)}"</div>`).join('');
-      subBox.innerHTML = `<strong>🔬 Atomic Clause Check (${Math.round((sub.partial_truth_ratio || 0) * 100)}% Verified Clauses):</strong><div style="margin-top: 6px; display: flex; flex-direction: column; gap: 4px;">${okClauses}${badClauses}</div>`;
+      subBox.innerHTML = `<strong>🔬 Atomic Clause Check (${Math.round((sub.partial_truth_ratio || 0) * 100)}% Verified Clauses):</strong><div style="margin-top: 6px; display: flex; flex-direction: column; gap: 4px;">${okClauses}${badClauses}</div>${cfHtml}`;
+      subBox.style.display = 'block';
+    } else if (cfHtml) {
+      subBox.innerHTML = cfHtml;
       subBox.style.display = 'block';
     } else {
       subBox.style.display = 'none';

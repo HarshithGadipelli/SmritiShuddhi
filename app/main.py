@@ -1155,6 +1155,7 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks):
         "zero_knowledge_analysis": verdict.get("zero_knowledge_analysis", {}),
         "multimodal_forensics": verdict.get("multimodal_forensics", {}),
         "epistemic_calibration": verdict.get("epistemic_calibration", {}),
+        "counterfactual_explainer": verdict.get("counterfactual_explainer", {}),
         "total_tracks_evaluated": verdict.get("total_tracks_evaluated", 21),
         "evaluation_tracks_registry": verdict.get("evaluation_tracks_registry", {}),
         "schema_org_ld": doc["schema_org_ld"],
@@ -3366,11 +3367,12 @@ def get_system_stats():
 
 
 @app.get("/api/v1/evidence/search")
-def search_evidence(query: str):
-    if not query.strip():
+def search_evidence(query: Optional[str] = None, q: Optional[str] = None):
+    term = (query or q or "").strip()
+    if not term:
         raise HTTPException(status_code=400, detail="Query cannot be empty")
     _ensure_ml_ready()
-    return vector_store.search_evidence(query, top_k=5)
+    return vector_store.search_evidence(term, top_k=5)
 
 
 @app.get("/api/v1/graph/data")
