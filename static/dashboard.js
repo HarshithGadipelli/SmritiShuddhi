@@ -148,7 +148,8 @@ const state = {
   allNews: [],
   adminAllArticles: [],
   adminInitialized: false,
-  lastRecommendedAlgorithm: 'algorithm_4_hybrid',
+  adminSubTab: 'workbench',
+  lastRecommendedAlgorithm: 'algorithm_6_proposed_hybrid',
   researchSandboxId: null,
   lastDemoArticle: null,
   _analyzeSeq: 0,
@@ -156,7 +157,7 @@ const state = {
   _demoSeq: 0,
   workbenchMode: 'live',
   selectedTarget: null,
-  selectedStrategy: 'algorithm_4_hybrid',
+  selectedStrategy: 'algorithm_6_proposed_hybrid',
   ws: null,
   uploadedFile: null
 };
@@ -180,10 +181,41 @@ async function initAdminDashboard(force = false) {
 // ==========================================================================
 // INITIALIZATION
 // ==========================================================================
+function initDomEventBindings() {
+  const drawer = document.getElementById('profileSettingsDrawer');
+  if (drawer && !drawer.dataset.bound) {
+    drawer.dataset.bound = '1';
+    drawer.addEventListener('click', (e) => e.stopPropagation());
+  }
+
+  const heroCard = document.getElementById('featuredHeroCard');
+  if (heroCard && !heroCard.dataset.bound) {
+    heroCard.dataset.bound = '1';
+    heroCard.addEventListener('click', () => openHeroModal());
+  }
+
+  const dropZone = document.getElementById('docDropZone');
+  if (dropZone && !dropZone.dataset.bound) {
+    dropZone.dataset.bound = '1';
+    dropZone.addEventListener('click', (e) => triggerFilePicker(e));
+    dropZone.addEventListener('dragover', (e) => handleDragOver(e));
+    dropZone.addEventListener('dragleave', (e) => handleDragLeave(e));
+    dropZone.addEventListener('drop', (e) => handleFileDrop(e));
+  }
+
+  document.querySelectorAll('.modal-backdrop[id]').forEach((backdrop) => {
+    if (!backdrop.dataset.bound) {
+      backdrop.dataset.bound = '1';
+      backdrop.addEventListener('click', (e) => closeModalOnBackdrop(e, backdrop.id));
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initDateDisplay();
   initUiLanguage();
+  initDomEventBindings();
   loadUserFromStorage();
   initWebSocket();
   loadPublishedNews();
@@ -333,7 +365,7 @@ function toggleProfileDrawer(e) {
   playPaperRustleSound('flip');
   const drawer = document.getElementById('profileSettingsDrawer');
   if (drawer) {
-    const isShown = drawer.style.display !== 'none';
+    const isShown = window.getComputedStyle(drawer).display !== 'none';
     drawer.style.display = isShown ? 'none' : 'flex';
   }
 }
@@ -525,7 +557,7 @@ function updateUserUI() {
   const placeholder = document.getElementById('scanPlaceholder');
   const citizenDisplay = document.getElementById('citizenScanResult');
   const adminDisplay = document.getElementById('resultDisplay');
-  const hasResult = (placeholder && placeholder.style.display === 'none');
+  const hasResult = Boolean(placeholder && window.getComputedStyle(placeholder).display === 'none');
 
   if (hasResult) {
     if (citizenDisplay) citizenDisplay.style.display = isAdmin ? 'none' : 'flex';
@@ -742,6 +774,28 @@ function switchTab(tabId) {
 
 function capitalize(s) {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function switchAdminSubTab(subTab = 'workbench') {
+  state.adminSubTab = subTab;
+  const mapping = {
+    workbench: { btn: 'adminSubTabBtnWorkbench', panel: 'adminPanelWorkbench' },
+    queues: { btn: 'adminSubTabBtnQueues', panel: 'adminPanelQueues' },
+    audit: { btn: 'adminSubTabBtnAudit', panel: 'adminPanelAudit' },
+    copilot: { btn: 'adminSubTabBtnCopilot', panel: 'adminPanelCopilot' },
+  };
+  Object.entries(mapping).forEach(([key, ids]) => {
+    const active = key === subTab;
+    const btn = document.getElementById(ids.btn);
+    const panel = document.getElementById(ids.panel);
+    if (btn) {
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    if (panel) {
+      panel.classList.toggle('active', active);
+    }
+  });
 }
 
 // Deduplication helper to prevent any duplicate articles or headlines across the UI
@@ -1831,7 +1885,7 @@ async function loadUserSubmissions() {
           <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
             📜 View Certificate
           </button>
-          <button class="btn btn-primary btn-xs" onclick="event.stopPropagation(); switchTab('admin'); const b = document.getElementById('ledgerTableBox'); if (b) b.scrollIntoView({behavior:'smooth'});">
+          <button class="btn btn-primary btn-xs" onclick="event.stopPropagation(); switchTab('admin'); switchAdminSubTab('audit'); const b = document.getElementById('ledgerTableBox'); if (b) b.scrollIntoView({behavior:'smooth'});">
             ⚡ Audit Ledger
           </button>
         `;
@@ -1876,12 +1930,14 @@ async function loadAdminQueue() {
     const blockedCountEl = document.getElementById('adminBlockedCount');
     const pendingCountEl = document.getElementById('adminPendingCount');
     const tabBadge = document.getElementById('adminPendingBadge');
+    const subTabQueueBadge = document.getElementById('subTabQueueBadge');
     const blockedQueueBadge = document.getElementById('blockedQueueBadge');
     const pendingQueueBadge = document.getElementById('pendingQueueBadge');
 
     if (blockedCountEl) blockedCountEl.innerText = blocked.length;
     if (pendingCountEl) pendingCountEl.innerText = pending.length;
     if (tabBadge) tabBadge.innerText = blocked.length + pending.length;
+    if (subTabQueueBadge) subTabQueueBadge.innerText = blocked.length + pending.length;
     if (blockedQueueBadge) blockedQueueBadge.innerText = `${blocked.length} Items`;
     if (pendingQueueBadge) pendingQueueBadge.innerText = `${pending.length} Items`;
 
@@ -2075,21 +2131,24 @@ function selectTargetArticle(sampleId, newsId, title, text, riskBand) {
 }
 
 async function executeDirectUnlearnById(newsId) {
+  switchAdminSubTab('workbench');
   await selectTargetArticleById(newsId);
-  executeSelectedUnlearning('all_benchmark');
+  executeSelectedUnlearning('AUTO_BEST');
 }
 
 async function executeDirectUnlearn(sampleId, newsId) {
+  switchAdminSubTab('workbench');
   if (newsId && state.adminBlockedMap && state.adminBlockedMap[newsId]) {
     await executeDirectUnlearnById(newsId);
   } else {
     selectTargetArticle(sampleId, newsId, '', '', 'HIGH_RISK_FAKE');
-    executeSelectedUnlearning('all_benchmark');
+    executeSelectedUnlearning('AUTO_BEST');
   }
 }
 
 async function sendToWorkbench(newsId, requestId = null) {
   switchTab('admin');
+  switchAdminSubTab('workbench');
   await selectTargetArticleById(newsId);
   if (!state.selectedTarget || state.selectedTarget.newsId !== newsId) {
     showToast(`Unable to load article "${newsId}" into Machine Unlearning Workbench.`, 'error');
@@ -2105,7 +2164,7 @@ async function sendToWorkbench(newsId, requestId = null) {
   }, 140);
 
   if (state.workbenchMode === 'research_demo') {
-    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." — duplicating & running all 5 models in Research Demo Mode.`, 'info');
+    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." — duplicating & running all 7 models in Research Demo Mode.`, 'info');
     await prepareResearchDemoFromTarget(true);
   } else {
     showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." into Live Production Unlearning Workbench.`, 'info');
@@ -3389,6 +3448,7 @@ function sendCurrentModalToWorkbench() {
     article.risk_band || 'HIGH_RISK_FAKE'
   );
   switchTab('admin');
+  switchAdminSubTab('workbench');
   switchWorkbenchMode('live');
   const wb = document.querySelector('.unlearning-workbench');
   if (wb) wb.scrollIntoView({ behavior: 'smooth' });
@@ -3407,6 +3467,7 @@ function sendCurrentModalToResearchDemo() {
     article.risk_band || 'LOW_RISK_FACTUAL'
   );
   switchTab('admin');
+  switchAdminSubTab('workbench');
   prepareResearchDemoFromTarget();
   const wb = document.querySelector('.unlearning-workbench');
   if (wb) wb.scrollIntoView({ behavior: 'smooth' });
@@ -3691,6 +3752,7 @@ function sendEditedToWorkbench() {
     status === 'BLOCKED_HIGH_RISK_FAKE' ? 'HIGH_RISK_FAKE' : (status === 'PENDING_ADMIN_REVIEW' ? 'MODERATE_RISK' : 'VERIFIED_REAL')
   );
   switchTab('admin');
+  switchAdminSubTab('workbench');
   const bench = document.getElementById('benchmarkTableBox');
   if (bench) bench.scrollIntoView({ behavior: 'smooth' });
   showToast(`Loaded edited story "${title.slice(0, 30)}..." into Machine Unlearning Workbench.`, 'info');

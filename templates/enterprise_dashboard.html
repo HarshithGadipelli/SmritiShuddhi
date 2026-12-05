@@ -4,14 +4,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1220">
   <title>SMRITI SHUDDHI (स्मृति शुद्धि) // Real-Time AI News &amp; Exact Machine Unlearning Platform</title>
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-weight='bold' font-size='34' fill='%23f59e0b'%3ES%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Vast+Shadow&family=Cinzel:wght@600;700;800;900&family=Cinzel+Decorative:wght@700;900&family=Playfair+Display+SC:wght@700;900&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Vast+Shadow&amp;family=Cinzel:wght@600;700;800;900&amp;family=Cinzel+Decorative:wght@700;900&amp;family=Playfair+Display+SC:wght@700;900&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="/static/dashboard.css">
 </head>
@@ -45,7 +44,7 @@
           <!-- SINGLE PROFILE & SETTINGS MENU BUTTON -->
           <div class="profile-settings-wrapper" id="profileSettingsWrapper">
             <button type="button" class="profile-settings-btn" id="btnProfileSettings"
-              onclick="toggleProfileDrawer(event)" title="Account, Reading Modes & Language Settings">
+              onclick="toggleProfileDrawer(event)" title="Account, Reading Modes &amp; Language Settings">
               <span class="user-avatar-mini" id="navAvatar">👤</span>
               <span class="user-name-label" id="navUserName">Sanjay</span>
               <span class="user-role-badge badge-green" id="navUserBadge">JOURNALIST</span>
@@ -53,8 +52,7 @@
             </button>
 
             <!-- ELEGANT BROADSHEET PROFILE & SETTINGS DRAWER -->
-            <div class="profile-settings-drawer" id="profileSettingsDrawer" style="display: none;"
-              onclick="event.stopPropagation()">
+            <div class="profile-settings-drawer ui-hidden" id="profileSettingsDrawer">
               <!-- USER IDENTITY CARD -->
               <div class="drawer-user-card">
                 <div class="drawer-avatar" id="drawerAvatar">👤</div>
@@ -127,8 +125,7 @@
                   onclick="openAuthModal('login'); closeProfileDrawer();" title="Switch User or Re-authenticate">
                   <span>🔄</span> Switch Account
                 </button>
-                <button type="button" class="btn btn-outline btn-xs" onclick="handleLogout(); closeProfileDrawer();"
-                  style="border-color: var(--accent-crimson); color: var(--accent-crimson);">
+                <button type="button" class="btn btn-outline btn-xs btn-crimson-outline" onclick="handleLogout(); closeProfileDrawer();">
                   <span>🚪</span> Sign Out
                 </button>
               </div>
@@ -225,8 +222,8 @@
       </div>
       <div class="breaking-news-content">
         <div class="breaking-news-marquee" id="breakingTickerMarquee">
-          <span class="breaking-item" onclick="openFeaturedLeadArticle()">🚨 <strong>PIB FACT CHECK:</strong> Viral
-            WhatsApp claim on currency demonetization is fake and unsubstantiated.</span>
+          <button type="button" class="breaking-item breaking-item-btn" onclick="openFeaturedLeadArticle()">🚨 <strong>PIB FACT CHECK:</strong> Viral
+            WhatsApp claim on currency demonetization is fake and unsubstantiated.</button>
           <span class="breaking-item">🛰️ <strong>ISRO ARCHIVE:</strong> Lunar elemental spectrometry repository
             released on ISSDC portal for global researchers.</span>
           <span class="breaking-item">🌡️ <strong>IMD WARNING:</strong> Severe heatwave advisory active across northern
@@ -243,8 +240,8 @@
           title="View live news &amp; fact-check API connections">
           <span>⚙️</span> <span>API Settings</span>
         </button>
-        <button type="button" class="live-sync-btn graph-visual-btn" onclick="openKnowledgeGraphModal()"
-          title="Explore Chronological Entity Knowledge Graph visually" style="color: var(--accent-cyan);">
+        <button type="button" class="live-sync-btn graph-visual-btn text-accent-cyan" onclick="openKnowledgeGraphModal()"
+          title="Explore Chronological Entity Knowledge Graph visually">
           <span>🕸️</span> <span>Knowledge Graph</span>
         </button>
       </div>
@@ -319,7 +316,7 @@
          ===================================================================== -->
     <section class="view-section active" id="viewWire">
       <!-- EDITORIAL WIRE BRIEFING & LIVE TOPIC DISCOVERY BAR -->
-      <div class="anime-anchor-broadcast-card" style="grid-template-columns: 1fr;">
+      <div class="anime-anchor-broadcast-card grid-1col">
         <div class="anchor-briefing-box">
           <div class="anchor-identity">
             <div class="anchor-name-row">
@@ -338,7 +335,7 @@
             feeds, Google Fact Check records, live Open-Meteo climate telemetry, and semantic knowledge stores — with
             transparent plain-English explanations and full Right-to-be-Forgotten correction controls.
           </div>
-          <div class="anchor-actions-bar" style="flex-wrap: wrap;">
+          <div class="anchor-actions-bar flex-gap-8-wrap">
             <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('ingest')">
               <span>✍️</span> <span id="anchorBtnSubmit">Verify Headline, Text, or URL</span>
             </button>
@@ -354,7 +351,7 @@
 
       <!-- PROMINENT FRONT-PAGE NEWS WIRE SEARCH & LIVE GOOGLE NEWS TOPIC SEARCH -->
       <div class="wire-search-bar-wrap">
-        <div class="wire-search-input-group" style="gap: 8px;">
+        <div class="wire-search-input-group gap-8">
           <span class="wire-search-icon">🔍</span>
           <input type="text" id="frontPageSearchInput" class="wire-search-input"
             aria-label="Search approved news wire or live topic"
@@ -365,8 +362,8 @@
             title="Search database + live Google News RSS for any topic">
             🌐 Live &amp; DB Search
           </button>
-          <button type="button" class="btn-clear-search" id="btnClearFrontSearch" onclick="clearFrontPageSearch()"
-            title="Clear search" style="display: none;">✕</button>
+          <button type="button" class="btn-clear-search ui-hidden" id="btnClearFrontSearch" onclick="clearFrontPageSearch()"
+            title="Clear search">✕</button>
         </div>
         <div class="wire-search-stats" id="wireSearchStats">
           <span class="search-badge" id="wireSearchCountBadge">Showing Verified Dispatches</span>
@@ -411,9 +408,9 @@
       <!-- NEWSPAPER WIRE HERO GRID -->
       <div class="newspaper-grid-layout">
         <!-- LEFT: FEATURED LEAD STORY -->
-        <article class="featured-hero-article" id="featuredHeroCard" onclick="openHeroModal()">
+        <article class="featured-hero-article hero-interactive" id="featuredHeroCard">
           <div class="hero-image-wrapper">
-            <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80"
+            <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&amp;fit=crop&amp;w=1200&amp;q=80"
               alt="Space Mission" id="heroImage" class="hero-image">
             <span class="verification-badge badge-verified" id="heroVerifiedBadge">
               <span class="badge-icon">✓</span> SMRITI SHUDDHI VERIFIED • 92% AUTHENTIC
@@ -435,14 +432,14 @@
               thermal readings.
             </p>
             <div class="hero-footer">
-              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <div class="flex-align-gap-10-wrap">
                 <span class="read-more-link">Read Full Report with Dual-Track Fact Certificate →</span>
                 <button class="btn btn-secondary btn-xs btn-listen-anchor" type="button"
-                  onclick="event.stopPropagation(); if (state.allNews && state.allNews.length) playArticleAnchor(state.allNews[0].news_id);"
+                  onclick="event.stopPropagation(); if (state.allNews &amp;&amp; state.allNews.length) playArticleAnchor(state.allNews[0].news_id);"
                   title="Listen to Lead Story read by AI News Anchor">
                   🎙️ Listen
                 </button>
-                <button type="button" class="admin-only-ui btn btn-secondary btn-xs" id="btnEditHeroStory" style="display: none;"
+                <button type="button" class="admin-only-ui btn btn-secondary btn-xs ui-hidden" id="btnEditHeroStory"
                   onclick="event.stopPropagation(); if (state.allNews &amp;&amp; state.allNews.length) openEditModal(state.allNews[0].news_id);"
                   title="Edit front-page lead story">
                   ✏️ Edit Lead Story
@@ -523,11 +520,11 @@
           </div>
 
           <!-- DOCUMENT UPLOAD DROP-ZONE (VISIBLE IN DOC MODE) -->
-          <div class="document-drop-zone" id="docDropZone" style="display: none;" onclick="triggerFilePicker(event)"
-            ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleFileDrop(event)">
+          <div class="document-drop-zone ui-hidden" id="docDropZone">
             <input type="file" id="filePicker" aria-label="Upload news document or screenshot file"
+              class="ui-hidden"
               accept=".txt,.md,.pdf,.docx,.csv,.tsv,.xlsx,.json,.xml,.html,.htm,.eml,.png,.jpg,.jpeg,.webp"
-              style="display: none;" onchange="handleFileSelected(event)">
+              onchange="handleFileSelected(event)">
             <div class="drop-icon">📁</div>
             <div class="drop-title">Drag &amp; Drop News Document, Semi-Structured File, or Screenshot Here</div>
             <div class="drop-subtitle">Supports .pdf, .docx, .png, .jpg, .webp, .html, .eml, .xlsx, .csv, .json, .txt
@@ -538,7 +535,7 @@
             </button>
 
             <!-- DOCUMENT PREVIEW CARD -->
-            <div class="parsed-file-badge" id="parsedFileBadge" style="display: none;">
+            <div class="parsed-file-badge ui-hidden" id="parsedFileBadge">
               <div class="file-info-icon">📄</div>
               <div class="file-info-meta">
                 <strong id="parsedFileName">document.txt</strong>
@@ -550,11 +547,11 @@
 
           <!-- FORM INPUTS -->
           <div class="input-form">
-            <div class="form-group" style="margin-bottom: 10px;">
+            <div class="form-group mb-10">
               <label for="articleUrlInput">Optional: Extract From Live News Article URL</label>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <div class="flex-gap-8-wrap">
                 <input type="url" id="articleUrlInput" placeholder="https://www.thehindu.com/..."
-                  style="flex: 1 1 200px; min-width: 0;">
+                  class="flex-1-min-200">
                 <button type="button" class="btn btn-secondary btn-sm" id="btnFetchUrl"
                   onclick="extractArticleFromUrl()">🌐 Fetch Article</button>
               </div>
@@ -618,7 +615,7 @@
           </div>
 
           <!-- USER-FACING CLEAN EDITORIAL RECEIPT (COMPLETE ABSTRACTION) -->
-          <div class="citizen-receipt-card user-only-ui" id="citizenScanResult" style="display: none;">
+          <div class="citizen-receipt-card user-only-ui ui-hidden" id="citizenScanResult">
             <div class="receipt-header">
               <div class="receipt-seal">✓</div>
               <div class="receipt-meta">
@@ -647,10 +644,8 @@
                 Your submitted story has successfully passed independent multi-source verification and is published
                 immediately to the public front-page wire!
               </p>
-              <ul id="citizenJustificationBullets"
-                style="margin: 10px 0 0 18px; font-size: 0.84rem; color: var(--text-main); line-height: 1.55;"></ul>
-              <div id="citizenSubclaimBox"
-                style="display: none; margin-top: 12px; padding: 10px 12px; border-radius: 6px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); font-size: 0.82rem;">
+              <ul id="citizenJustificationBullets" class="citizen-bullets-list"></ul>
+              <div id="citizenSubclaimBox" class="citizen-subclaim-box ui-hidden">
               </div>
             </div>
 
@@ -680,7 +675,7 @@
           </div>
 
           <!-- ADMIN-FACING DEEP ML DIAGNOSTIC HUD (FULL TECHNICAL TRANSPARENCY) -->
-          <div class="result-display admin-only-ui" id="resultDisplay" style="display: none;">
+          <div class="result-display admin-only-ui ui-hidden" id="resultDisplay">
             <div class="result-header">
               <div class="verdict-banner">
                 <span class="verdict-badge" id="verdictBadge">HIGH RISK FAKE</span>
@@ -697,13 +692,13 @@
               <div class="prob-row">
                 <div class="prob-label">Fake Probability: <strong id="fakeScoreText">92.4%</strong></div>
                 <div class="progress-track">
-                  <div class="progress-fill fill-fake" id="fakeBar" style="width: 92.4%;"></div>
+                  <div class="progress-fill fill-fake progress-fill-init-fake" id="fakeBar"></div>
                 </div>
               </div>
               <div class="prob-row">
                 <div class="prob-label">Authenticity Probability: <strong id="realScoreText">7.6%</strong></div>
                 <div class="progress-track">
-                  <div class="progress-fill fill-real" id="realBar" style="width: 7.6%;"></div>
+                  <div class="progress-fill fill-real progress-fill-init-real" id="realBar"></div>
                 </div>
               </div>
             </div>
@@ -752,16 +747,14 @@
             </div>
 
             <!-- EXTENDED PART 1 VERIFIER SIGNALS -->
-            <div class="xai-box" id="extendedSignalsPanel"
-              style="display: none; margin-top: 10px; border-left: 3px solid var(--accent-cyan);">
+            <div class="xai-box xai-extended-panel ui-hidden" id="extendedSignalsPanel">
               <div class="xai-header">🛡️ Extended Part 1 Neural &amp; External Verifier Signals</div>
-              <div id="extendedSignalsGrid"
-                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; margin-top: 8px; font-size: 0.8rem;">
+              <div id="extendedSignalsGrid" class="wb-metrics-grid-175-mt">
               </div>
             </div>
 
             <!-- LINGUISTIC DECEPTION HEATMAP -->
-            <div class="heatmap-panel" id="heatmapPanel" style="display: none;">
+            <div class="heatmap-panel ui-hidden" id="heatmapPanel">
               <div class="heatmap-header">
                 <span class="heatmap-title">🔬 Token-Level Deceptive Rhetoric Heatmap</span>
                 <span class="arousal-indicator">Arousal Index: <strong id="arousalScoreText">0.85</strong></span>
@@ -841,39 +834,512 @@
         </div>
       </div>
 
-      <div class="admin-split-grid">
-        <!-- LEFT: EDITORIAL QUEUES -->
-        <div class="admin-column">
-          <!-- QUEUE 1: HIGH RISK FAKE NEWS FOR UNLEARNING -->
+      <!-- ADMIN SUB-NAVIGATION PILLS (FULL-WIDTH WORKSPACE SWITCHER) -->
+      <div class="admin-subnav-bar" role="tablist" aria-label="Admin workspace sections">
+        <div class="admin-subnav-tabs">
+          <button type="button" role="tab" aria-selected="true" class="admin-subtab-btn active"
+            id="adminSubTabBtnWorkbench" onclick="switchAdminSubTab('workbench')">
+            <span>🛡️</span> <span>Unlearning Workbench &amp; Research Lab</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="admin-subtab-btn"
+            id="adminSubTabBtnQueues" onclick="switchAdminSubTab('queues')">
+            <span>📋</span> <span>Editorial &amp; Removal Queues</span>
+            <span class="nav-badge badge-crimson" id="subTabQueueBadge">0</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="admin-subtab-btn"
+            id="adminSubTabBtnAudit" onclick="switchAdminSubTab('audit')">
+            <span>🔬</span> <span>Shards, Probe, Ledger &amp; Telemetry</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="admin-subtab-btn"
+            id="adminSubTabBtnCopilot" onclick="switchAdminSubTab('copilot')">
+            <span>🤖</span> <span>Chief AI Copilot</span>
+          </button>
+        </div>
+        <div class="flex-align-gap-8-wrap">
+          <button type="button" class="btn btn-secondary btn-xs" onclick="switchAdminSubTab('queues')">
+            <span>📰</span> Browse Queues
+          </button>
+          <button type="button" class="btn btn-secondary btn-xs" onclick="switchAdminSubTab('audit')">
+            <span>📜</span> View Ledger &amp; DB
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 1: FULL-WIDTH EXACT MACHINE UNLEARNING WORKBENCH & 7-STRATEGY LAB -->
+      <div class="admin-subpanel active admin-full-workbench" id="adminPanelWorkbench">
+        <div class="admin-card unlearning-workbench" id="unlearningWorkbenchCard">
+          <div class="card-header header-green flex-between-center-wrap-10">
+            <div>
+              <h3>Exact Machine Unlearning Workbench (7-Strategy Suite)</h3>
+              <span class="badge-pill badge-green">Exact Removal Guarantee • Live &amp; Real-Time Capable</span>
+            </div>
+            <div class="flex-gap-8-wrap">
+              <button type="button" id="btnWorkbenchLiveMode" class="btn btn-primary btn-xs"
+                onclick="switchWorkbenchMode('live')">
+                🛡️ Live Production Unlearning
+              </button>
+              <button type="button" id="btnWorkbenchDemoMode" class="btn btn-secondary btn-xs"
+                onclick="switchWorkbenchMode('research_demo')">
+                🧪 Research Demo Mode (Isolated Clones)
+              </button>
+            </div>
+          </div>
+
+          <!-- LIVE END-TO-END ARCHITECTURE & UNLEARNING FLOW STRIP -->
+          <div class="pipeline-flow-ribbon">
+            <span class="flow-step-chip">1️⃣ 21+ Track Classifier &amp; XAI</span>
+            <span class="flow-arrow-sep">→</span>
+            <span class="flow-step-chip">2️⃣ Continuous Online ML Enrollment</span>
+            <span class="flow-arrow-sep">→</span>
+            <span class="flow-step-chip">3️⃣ Live Auto-Best / Research Clone Comparison</span>
+            <span class="flow-arrow-sep">→</span>
+            <span class="flow-step-chip">4️⃣ Cost • Size • Perf Audit &amp; 6-Store Zero-Trace Purge</span>
+          </div>
+
+          <!-- UNIFIED ANY-ARTICLE SELECTOR (REAL-TIME + SEEDED CORPUS) -->
+          <div class="wb-catalog-strip">
+            <div class="flex-between-center-wrap mb-8">
+              <strong class="fs-084-strong">📰 Choose Any Article (Real-Time Wire, User Submissions, or Seeded Archive)</strong>
+              <span class="fs-074-dim">Works identically for both Live Unlearning &amp; Research Demo Clones</span>
+            </div>
+            <div class="flex-align-gap-8-wrap">
+              <select id="adminArticleOriginFilter" onchange="loadAdminAllArticlesCatalog()"
+                aria-label="Filter articles by origin" title="Filter articles by origin" class="wb-select-compact">
+                <option value="ALL">All Origins (Live + Seeded)</option>
+                <option value="REALTIME_WIRE">Real-Time RSS Wire</option>
+                <option value="USER_SUBMISSION">Submitted Reports</option>
+                <option value="EXISTING_CORPUS">Existing Seeded Archive</option>
+              </select>
+              <input type="text" id="adminArticleSearchInput" placeholder="Search headline, topic, or ID..."
+                aria-label="Search catalog headline, topic, or ID"
+                oninput="filterAdminArticlesDropdown()"
+                class="wb-select-compact wb-search-input-flex">
+              <select id="adminAnyArticleSelect" onchange="onSelectAnyArticleFromCatalog()"
+                aria-label="Select any article to inspect XAI and unlearn" title="Select any article"
+                class="wb-select-compact wb-select-wide">
+                <option value="">-- Select any article to inspect XAI &amp; Unlearn --</option>
+              </select>
+              <button type="button" class="btn btn-amber btn-xs" onclick="analyzeSelectedArticleForUnlearning()">
+                🔍 Analyze XAI &amp; Best Algo
+              </button>
+            </div>
+          </div>
+
+          <!-- TARGET ARTICLE INSPECTOR -->
+          <div class="target-inspector">
+            <div class="target-meta">
+              <span class="target-id" id="targetSampleIdDisplay">TARGET SAMPLE: Select or Load Story</span>
+              <div class="flex-align-gap-8-wrap">
+                <span class="badge-pill badge-crimson" id="targetRiskTag">AWAITING_TARGET</span>
+                <button type="button" class="btn btn-secondary btn-xs" id="btnEditTargetArticle"
+                  onclick="openEditTargetArticle()" title="Edit or review this target article">
+                  <span>✏️</span> Edit Target Article
+                </button>
+              </div>
+            </div>
+            <h4 class="target-headline" id="targetTitleDisplay">
+              Select any real-time wire story, citizen report, blocked fake news, or seeded archive dispatch above
+            </h4>
+            <p class="target-excerpt" id="targetBodyDisplay">
+              Choose any article above or from Editorial Queues to inspect full 21-track XAI explanations, auto-select
+              the best unlearning algorithm, or test duplicate clones safely in Research Demo Mode.
+            </p>
+          </div>
+
+          <!-- MODE 1: LIVE PRODUCTION UNLEARNING -->
+          <div id="liveProductionUnlearningPanel">
+            <!-- XAI + AUTOMATIC BEST-ALGORITHM ANALYZER CARD -->
+            <div id="articleXaiAnalyzerCard" class="wb-xai-analyzer-card ui-hidden">
+              <div class="flex-between-center-wrap mb-10">
+                <div>
+                  <strong class="fs-090-cyan">🧠 Article XAI Forensics &amp; Automatic Best-Method Analyzer</strong>
+                  <div id="analyzerMetaSub" class="fs-075-dim"></div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btnExecuteAutoBest"
+                  onclick="executeAutoBestUnlearning()">
+                  ⚡ Execute Auto-Best Unlearning
+                </button>
+              </div>
+              <div id="analyzerXaiMetricsRow" class="wb-metrics-grid-135"></div>
+              <div id="analyzerXaiExplanation" class="wb-xai-expl-box"></div>
+              <div id="analyzerBestBanner" class="wb-best-banner"></div>
+              <div class="table-responsive">
+                <table class="benchmark-table wb-table-sm">
+                  <thead>
+                    <tr>
+                      <th>Candidate Method</th>
+                      <th>Suitability Score</th>
+                      <th>Pred Acc (B → A)</th>
+                      <th>Compute Cost</th>
+                      <th>State Size (KB)</th>
+                      <th>Latency</th>
+                      <th>L2 Parity</th>
+                      <th>MIA AUC</th>
+                      <th>Why Chosen / Trade-off</th>
+                    </tr>
+                  </thead>
+                  <tbody id="analyzerCandidatesBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- MANUAL STRATEGY SELECTOR & BATCH CONTROLS -->
+            <div class="unlearning-selector-box">
+              <div class="selector-header flex-gap-8-wrap">
+                <span class="selector-title">Or Manually Execute a Specific Algorithm / Batch Purge:</span>
+                <div class="flex-align-gap-8-wrap">
+                  <select id="adminActiveStrategySelect" aria-label="Select active unlearning algorithm"
+                    title="Select active unlearning algorithm" class="wb-select-compact wb-strategy-select">
+                    <option value="algorithm_6_proposed_hybrid">Algorithm 6: Proposed Unified v2 (Live Master)</option>
+                    <option value="algorithm_4_hybrid">Algorithm 4: Unified Hybrid</option>
+                    <option value="algorithm_5_dare_forest">Algorithm 5: DaRE-RF Exact Tree</option>
+                    <option value="algorithm_2_svm">Algorithm 2: Cholesky-524d / Woodbury</option>
+                    <option value="algorithm_1_sisa">Algorithm 1: S3T Micro-Slice SISA</option>
+                    <option value="algorithm_3_lora">Algorithm 3: SIFT-Mask LoRA</option>
+                    <option value="baseline_retrain">Baseline: Full Retrain</option>
+                  </select>
+                  <button type="button" class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top 3</button>
+                  <button type="button" class="btn btn-amber btn-xs" onclick="executeSelectedUnlearning('all_benchmark')">
+                    <span>📊</span> Compare All Models
+                  </button>
+                </div>
+              </div>
+
+              <div class="algorithm-cards-grid">
+                <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('baseline_retrain')">
+                  <div class="algo-family-tag tag-gray">REFERENCE BASELINE</div>
+                  <div class="algo-name">🔄 Full Retraining</div>
+                  <div class="algo-family">Exhaustive Optimization</div>
+                  <div class="algo-complexity">O(N • epochs) • 100% Weights</div>
+                  <div class="algo-desc">Gold reference retraining from scratch on D \ D_f.</div>
+                </button>
+
+                <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_1_sisa')">
+                  <div class="algo-family-tag tag-purple">FAMILY 1: PARTITIONING</div>
+                  <div class="algo-name">🛡️ SISA Sharding</div>
+                  <div class="algo-family">Data-Partitioning System</div>
+                  <div class="algo-complexity">O((N/K) • epochs) • K=5</div>
+                  <div class="algo-desc">Retrains only shard k containing D_f. Sibling shards untouched.</div>
+                </button>
+
+                <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_2_svm')">
+                  <div class="algo-family-tag tag-cyan">FAMILY 2: ALGEBRAIC</div>
+                  <div class="algo-name">⚡ Decremental SVM</div>
+                  <div class="algo-family">Closed-Form Matrix Updates</div>
+                  <div class="algo-complexity">O(d^2) • Gold L2 Parity</div>
+                  <div class="algo-desc">Sherman-Morrison rank-1 downdate on inverse Hessian matrix.</div>
+                </button>
+
+                <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_3_lora')">
+                  <div class="algo-family-tag tag-green">FAMILY 3: MODULAR PEFT</div>
+                  <div class="algo-name">🧩 Modular LoRA</div>
+                  <div class="algo-family">Domain Slice Deactivation</div>
+                  <div class="algo-complexity">O(1) Mask • W₀ Frozen</div>
+                  <div class="algo-desc">Targeted domain LoRA slice deactivation without touching base weights.</div>
+                </button>
+
+                <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
+                  <div class="algo-family-tag tag-amber">LEGACY HYBRID</div>
+                  <div class="algo-name">🚀 Hybrid Full-Stack</div>
+                  <div class="algo-family">SISA LoRA + H⁻¹ + Vector Purge</div>
+                  <div class="algo-complexity">Single &amp; Batch + Chained Proof</div>
+                  <div class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; pgvector.</div>
+                </button>
+
+                <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_5_dare_forest')">
+                  <div class="algo-family-tag tag-green">FAMILY 4: TREE PRUNING</div>
+                  <div class="algo-name">🌲 DaRE-RF Forest</div>
+                  <div class="algo-family">140d Forensic Tree Exact Purge</div>
+                  <div class="algo-complexity">O(log N) • L2 = 0.0</div>
+                  <div class="algo-desc">Cached split histograms prune only subtrees touched by x* (&lt;2.5 ms).</div>
+                </button>
+
+                <button type="button" class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_6_proposed_hybrid')">
+                  <div class="algo-family-tag tag-amber">PROPOSED LIVE MASTER</div>
+                  <div class="algo-name">🏛️ Proposed Unified v2</div>
+                  <div class="algo-family">Cholesky/Woodbury + DaRE + S3T + Merkle</div>
+                  <div class="algo-complexity">L2 &lt; 10⁻¹⁴ + DPDP Merkle Proof</div>
+                  <div class="algo-desc">Live Master Protocol: ERASE Qdrant, 524d Cholesky/Woodbury, DaRE-RF &amp; 2% S3T SIFT-LoRA.</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- SYSTEM BEFORE VS AFTER PERFORMANCE PROOF CARD -->
+            <div id="liveSystemBeforeAfterCard" class="wb-before-after-card ui-hidden">
+              <div class="flex-between-center-wrap mb-10">
+                <strong class="fs-090-purple">📈 System Performance Proof: Before vs After Live Unlearning</strong>
+                <span class="badge-pill badge-green" id="liveBeforeAfterBadge">PERFORMANCE EQUIVALENT</span>
+              </div>
+              <div id="liveBeforeAfterMetrics" class="wb-metrics-grid-165"></div>
+            </div>
+
+            <!-- 6-LAYER ZERO-TRACE COMPLETE DELETION PROOF MATRIX -->
+            <div id="zeroTraceProofCard" class="wb-zero-trace-card ui-hidden">
+              <div class="flex-between-center-wrap mb-10">
+                <strong class="fs-090-green">🛡️ 6-Store Zero-Trace Deletion Audit (DB • Shards • SVM • Vectors • Graph • Cache)</strong>
+                <span class="badge-pill badge-green" id="zeroTraceProofBadge">0/6 RESIDUAL TRACES FOUND</span>
+              </div>
+              <div id="zeroTraceProofGrid" class="wb-metrics-grid-175"></div>
+            </div>
+
+            <!-- SYSTEM BEHAVIOUR & EVALUATION METRICS TABLE -->
+            <div class="benchmark-results-box" id="benchmarkTableBox">
+              <div class="results-header">
+                <h4>Empirical Multi-Model Evaluation (Real Sklearn Precision / Recall / F1 / MIA / L2 Parity)</h4>
+                <span class="badge-pill badge-green" id="benchmarkBatchBadge">Active Strategy: Proposed v2 Master</span>
+              </div>
+
+              <div class="recommended-model-banner" id="recommendedModelBanner">
+                <div class="rec-banner-badge">⭐ ACTIVE PRODUCTION PROTOCOL</div>
+                <div class="rec-banner-content">
+                  <div class="rec-banner-title" id="recModelTitle">Algorithm 6: Proposed Unified v2 Master Hybrid
+                    (Cholesky/Woodbury + DaRE-RF + S3T SIFT-LoRA + Merkle)</div>
+                  <div class="rec-banner-desc" id="recModelDesc">Combines 524d Cholesky/Woodbury exact downdate,
+                    DaRE-RF subtree pruning, 2% S3T tail micro-slice SIFT-LoRA merging, ERASE Qdrant purge &amp; Merkle exclusion receipts.</div>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="benchmark-table">
+                  <thead>
+                    <tr>
+                      <th>Algorithm</th>
+                      <th>Latency</th>
+                      <th>Cost / Speedup</th>
+                      <th>Size Mod / Freed</th>
+                      <th>Retain Acc (B/A)</th>
+                      <th>Precision (B/A)</th>
+                      <th>Recall (B/A)</th>
+                      <th>F1 (B/A)</th>
+                      <th>MIA AUC</th>
+                      <th>L2 Parity</th>
+                    </tr>
+                  </thead>
+                  <tbody id="benchmarkTableBody">
+                    <!-- Rendered Dynamically -->
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- 4-PILLAR EMPIRICAL EVIDENCE & MERKLE AUDIT CARD -->
+              <div id="fourPillarEvidenceCard" class="wb-four-pillar-card">
+                <div class="flex-between-center-wrap mb-10">
+                  <strong class="fs-090-cyan">📜 4-Pillar Empirical Evidence &amp; Cryptographic Audit Suite</strong>
+                  <button type="button" class="btn btn-secondary btn-xs" onclick="loadFourPillarEvaluationSuite()">📊 Load Held-Out Pillar 1 Scorecard</button>
+                </div>
+                <div id="pillar1MetricsGrid" class="wb-metrics-grid-145-mb"></div>
+                <div id="pillar23ParityGrid" class="wb-metrics-grid-150-mb"></div>
+                <pre id="pillar4MerkleJsonBox" class="wb-merkle-json-pre ui-hidden"></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE 2: RESEARCH DEMO SANDBOX (ISOLATED DUPLICATE CLONES) -->
+          <div id="researchDemoWorkbenchPanel" class="ui-hidden p-14-16">
+            <div class="wb-research-banner">
+              <div class="flex-between-center-wrap-10">
+                <div>
+                  <strong class="fs-095-amber">🧪 Research Demo Mode — Isolated Duplicate-Clone Lab</strong>
+                  <div class="wb-research-subtext">
+                    Tests each unlearning algorithm <strong>separately</strong> on independent duplicate clones of your chosen article. Proves system accuracy/utility stays invariant Before vs After unlearning while keeping the live article &amp; database 100% untouched.
+                  </div>
+                </div>
+                <div class="flex-gap-8-wrap">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="prepareResearchDemoFromTarget()">
+                    🧬 Spawn 7 Duplicate Clones
+                  </button>
+                  <button type="button" class="btn btn-amber btn-sm" id="btnRunAllDemoClones" onclick="runResearchDemoAlgorithm(null, true)" disabled>
+                    📊 Run All 7 Algorithms Separately
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- RESEARCH DEMO BASELINE & LIVE SAFETY BANNER -->
+            <div id="researchDemoBaselineBox" class="wb-research-baseline-box ui-hidden">
+              <div class="flex-between-center-wrap mb-8">
+                <strong id="researchDemoSandboxTitle" class="fs-088-strong">Sandbox Ready</strong>
+                <span class="badge-pill badge-green" id="researchDemoLiveIntactBadge">✓ LIVE ARTICLE &amp; DB 100% UNTOUCHED</span>
+              </div>
+              <div id="researchDemoBaselineMetrics" class="wb-metrics-grid-145"></div>
+            </div>
+
+            <!-- 7 SEPARATE CLONE TEST BUTTONS + MULTI-SELECT COMPARE -->
+            <div id="researchDemoCloneControls" class="ui-hidden mb-14">
+              <div class="flex-between-center-wrap mb-8">
+                <div class="fs-080-bold-dim">
+                  Select Specific Algorithms to Compare (Or Run Any Clone Individually):
+                </div>
+                <button type="button" class="btn btn-primary btn-xs" id="btnRunSelectedDemoClones" onclick="runSelectedResearchAlgorithms()">
+                  ⚖️ Compare Checked Algorithms
+                </button>
+              </div>
+              <div class="algo-multiselect-row" id="researchDemoSelectRow">
+                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="baseline_retrain" checked> 🔄 Baseline Retrain</label>
+                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" checked> 🛡️ S3T SISA</label>
+                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" checked> ⚡ Cholesky / Woodbury</label>
+                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" checked> 🧩 SIFT-LoRA</label>
+                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" checked> 🚀 Hybrid v1</label>
+                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_5_dare_forest" checked> 🌲 DaRE-RF Tree</label>
+                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_6_proposed_hybrid" checked> 🏛️ Proposed v2 Master</label>
+              </div>
+              <div class="wb-metrics-grid-175">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('baseline_retrain', false)">
+                  Clone 1: 🔄 Baseline Full Retrain
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_1_sisa', false)">
+                  Clone 2: 🛡️ Algo 1 (S3T SISA)
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_2_svm', false)">
+                  Clone 3: ⚡ Algo 2 (Cholesky/Woodbury)
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_3_lora', false)">
+                  Clone 4: 🧩 Algo 3 (SIFT-LoRA)
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_4_hybrid', false)">
+                  Clone 5: 🚀 Algo 4 (Hybrid v1)
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_5_dare_forest', false)">
+                  Clone 6: 🌲 Algo 5 (DaRE-RF 140d)
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_6_proposed_hybrid', false)">
+                  Clone 7: 🏛️ Algo 6 (Proposed v2 Master)
+                </button>
+              </div>
+            </div>
+
+            <!-- RESEARCH DEMO RESULTS, COST/SIZE/PERF CHARTS & DIFFERENCES TABLE -->
+            <div id="researchDemoResultsBox" class="ui-hidden">
+              <div class="research-charts-grid" id="researchDemoChartsBox"></div>
+              <div class="table-responsive mb-12">
+                <table class="benchmark-table wb-table-md">
+                  <thead>
+                    <tr>
+                      <th>Algorithm &amp; Duplicate Clone</th>
+                      <th>Latency / Cost</th>
+                      <th>Size (Mod / Freed)</th>
+                      <th>System Acc (Before → After)</th>
+                      <th>F1 (Before → After)</th>
+                      <th>Target Clone Prob (B → A)</th>
+                      <th>L2 / Gold Parity</th>
+                      <th>MIA AUC</th>
+                      <th>Efficiency &amp; Equivalence Verdict</th>
+                    </tr>
+                  </thead>
+                  <tbody id="researchDemoTableBody"></tbody>
+                </table>
+              </div>
+              <div id="researchDemoObservationsBox" class="wb-research-obs-box"></div>
+            </div>
+          </div>
+
+          <!-- VERIFIED UNLEARNING CLEARANCE CERTIFICATE & NOTIFICATION -->
+          <div id="unlearningClearanceBanner" class="wb-clearance-card ui-hidden">
+            <div class="flex-between-center-wrap-10 mb-8">
+              <strong class="fs-092-green">✓ SYSTEM-WIDE UNLEARNING CLEARANCE NOTIFICATION</strong>
+              <span class="badge-pill badge-green" id="clearanceStatusBadge">DB + MODEL + VECTOR PURGED</span>
+            </div>
+            <div id="clearanceSummaryText" class="wb-clearance-summary"></div>
+            <div id="clearanceSystemPills" class="wb-clearance-pills"></div>
+            <div id="clearanceMetaLine" class="wb-clearance-meta"></div>
+          </div>
+
+          <!-- 6-STEP PHYSICAL PURGE ANIMATION STEPPER -->
+          <div class="purge-stepper-box">
+            <div class="stepper-header">
+              <h4>6-Step Hardware &amp; Cache Purge Verification Sequence</h4>
+              <span class="badge-pill badge-amber">Physical Disk &amp; Memory Eviction</span>
+            </div>
+
+            <div class="stepper-grid" id="stepperContainer">
+              <div class="step-card" id="step1Card">
+                <div class="step-badge">1</div>
+                <div class="step-info">
+                  <div class="step-title">Metadata Shard Routing</div>
+                  <div class="step-desc" id="step1Desc">Locates shard containing sample x*</div>
+                </div>
+                <div class="step-time" id="step1Time">--</div>
+              </div>
+
+              <div class="step-card" id="step2Card">
+                <div class="step-badge">2</div>
+                <div class="step-info">
+                  <div class="step-title">Database Permanent Purge</div>
+                  <div class="step-desc" id="step2Desc">Drops x* permanently from partition D_X</div>
+                </div>
+                <div class="step-time" id="step2Time">--</div>
+              </div>
+
+              <div class="step-card" id="step3Card">
+                <div class="step-badge">3</div>
+                <div class="step-info">
+                  <div class="step-title">Disk Weight Eviction</div>
+                  <div class="step-desc" id="step3Desc">Purges shard adapter weights &amp; deactivates LoRA slice</div>
+                </div>
+                <div class="step-time" id="step3Time">--</div>
+              </div>
+
+              <div class="step-card" id="step4Card">
+                <div class="step-badge">4</div>
+                <div class="step-info">
+                  <div class="step-title">Cache &amp; Vector Purge</div>
+                  <div class="step-desc" id="step4Desc">Evicts SHA-256 cache, Qdrant &amp; pgvector anchors</div>
+                </div>
+                <div class="step-time" id="step4Time">--</div>
+              </div>
+
+              <div class="step-card" id="step5Card">
+                <div class="step-badge">5</div>
+                <div class="step-info">
+                  <div class="step-title">Micro-Retraining Core</div>
+                  <div class="step-desc" id="step5Desc">Retrains shard LoRA &amp; downdates H⁻¹ (W₀ frozen)</div>
+                </div>
+                <div class="step-time" id="step5Time">--</div>
+              </div>
+
+              <div class="step-card" id="step6Card">
+                <div class="step-badge">6</div>
+                <div class="step-info">
+                  <div class="step-title">Post-Unlearning Audit</div>
+                  <div class="step-desc" id="step6Desc">Verifies retain F1, MIA ROC-AUC &amp; L2 weight parity</div>
+                </div>
+                <div class="step-time" id="step6Time">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 2: FULL-WIDTH 2x2 EDITORIAL & REMOVAL QUEUES -->
+      <div class="admin-subpanel" id="adminPanelQueues">
+        <div class="admin-queues-2col-grid">
           <div class="admin-card">
             <div class="card-header header-crimson">
               <h3>🚨 Quarantined Fake News (Target for Machine Unlearning)</h3>
               <span class="badge-pill badge-crimson" id="blockedQueueBadge">2 Items</span>
             </div>
             <p class="card-caption">
-              These articles have been mathematically identified as fraudulent. Click an item to load it into the
-              Unlearning Workbench.
+              These articles have been mathematically identified as fraudulent. Click an item or "Send to Workbench" to
+              inspect XAI and unlearn cleanly.
             </p>
             <div class="queue-items-container" id="adminBlockedList">
               <!-- Rendered Dynamically -->
             </div>
           </div>
 
-          <!-- QUEUE 2: MODERATE RISK REVIEW -->
           <div class="admin-card">
             <div class="card-header header-amber">
               <h3>⚖️ Ambiguous &amp; Moderate-Risk Queue (Editorial Approval)</h3>
               <span class="badge-pill badge-amber" id="pendingQueueBadge">1 Item</span>
             </div>
             <p class="card-caption">
-              Review nuanced or regional dispatches. Approve to publish immediately or reject to purge.
+              Review nuanced or regional dispatches. Approve to publish immediately or reject / send to workbench.
             </p>
             <div class="queue-items-container" id="adminPendingList">
               <!-- Rendered Dynamically -->
             </div>
           </div>
 
-          <!-- QUEUE 3: LIVE VERIFIED DISPATCHES (CITIZEN & WIRE OVERSIGHT) -->
           <div class="admin-card">
             <div class="card-header header-green">
               <h3>✓ Verified Submissions Oversight (Real Dispatches)</h3>
@@ -887,10 +1353,8 @@
             </div>
           </div>
 
-          <!-- QUEUE 4: OUTDATED NEWS & CITIZEN REMOVAL REQUESTS (RIGHT TO BE FORGOTTEN) -->
           <div class="admin-card">
-            <div class="card-header header-amber"
-              style="background: rgba(245, 158, 11, 0.08); border-left: 4px solid var(--accent-amber);">
+            <div class="card-header header-amber bg-header-amber-soft">
               <h3>🚩 Outdated &amp; Removal Requests (Right to be Forgotten)</h3>
               <span class="badge-pill badge-amber" id="removalQueueBadge">0 Requests</span>
             </div>
@@ -903,685 +1367,200 @@
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- RIGHT: 3-FAMILY MACHINE UNLEARNING WORKBENCH -->
-        <div class="admin-column">
-          <!-- ADMIN AI COPILOT & EDITORIAL ASSISTANT -->
-          <div class="admin-card copilot-card"
-            style="margin-bottom: 20px; border: 1px solid rgba(139, 92, 246, 0.35); background: linear-gradient(135deg, rgba(139, 92, 246, 0.05) 0%, rgba(2, 132, 199, 0.05) 100%);">
-            <div class="card-header" style="border-bottom: 1px solid rgba(139, 92, 246, 0.2);">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 1.25rem;">🤖</span>
-                <h3 style="margin: 0; font-size: 1.05rem;">Chief Fact-Checker AI Copilot</h3>
-                <span class="pulse-indicator"
-                  style="width: 8px; height: 8px; background: var(--accent-green); border-radius: 50%; display: inline-block;"></span>
+      <!-- SUB-PANEL 3: FULL-WIDTH SHARDS, PROBE, LEDGER & DB TELEMETRY -->
+      <div class="admin-subpanel" id="adminPanelAudit">
+        <div class="admin-audit-stack">
+          <div class="shards-visualizer-box">
+            <div class="shards-header">
+              <div class="flex-align-gap-8">
+                <span class="shards-title">🧩 SISA Shard Partition Architecture (K=5 Independent Ensembles)</span>
+                <span class="badge-pill badge-purple">Base W₀ Frozen • LoRA r=8 Cards</span>
               </div>
-              <span class="badge-pill badge-purple">ML Assistant Active</span>
+              <span class="fs-072-mono-dim">Isolated Stochastic Boundaries</span>
             </div>
-            <div class="copilot-body" style="padding: 14px 16px;">
-              <!-- QUICK SHORTCUT CHIPS -->
-              <div class="copilot-chips-row" style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
-                <button class="btn btn-secondary btn-xs" type="button"
-                  onclick="sendCopilotShortcut('recommend_model')">⭐
-                  Recommend Best Model</button>
-                <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('analyze_mia')">🛡️
-                  Analyze MIA Risk</button>
-                <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('queue_summary')">📊
-                  Queue Summary</button>
-                <button class="btn btn-amber btn-xs" type="button" onclick="sendCopilotShortcut('unlearn_top')">⚡
-                  Unlearn Top Story</button>
-                <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('inspect_db')">🔍
-                  Inspect DB &amp; Cache</button>
+            <div class="shards-grid">
+              <div class="shard-node-card" id="shardNode0">
+                <div class="shard-node-top">
+                  <span class="shard-name">Shard 0 (D₀)</span>
+                  <span class="shard-status-tag tag-green" id="shardStatus0">✓ Active</span>
+                </div>
+                <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount0">-- Samples</strong></div>
+                <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_0/adapter_model.pt</code></div>
+                <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green" id="shardSize0">--</strong></div>
               </div>
-              <!-- CONVERSATION / RESPONSE BOX -->
-              <div id="copilotResponseBox"
-                style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px 14px; font-size: 0.86rem; line-height: 1.55; color: var(--text-main); min-height: 70px; max-height: 240px; overflow-y: auto;">
-                👋 <strong>Hello, Chief Editor!</strong> I am your AI Copilot. Ask me to recommend the best unlearning
-                algorithm, audit MIA resilience, summarize editorial queues, or execute one-click unlearning on
-                quarantined stories.
+              <div class="shard-node-card" id="shardNode1">
+                <div class="shard-node-top">
+                  <span class="shard-name">Shard 1 (D₁)</span>
+                  <span class="shard-status-tag tag-green" id="shardStatus1">✓ Active</span>
+                </div>
+                <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount1">-- Samples</strong></div>
+                <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_1/adapter_model.pt</code></div>
+                <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green" id="shardSize1">--</strong></div>
               </div>
-              <!-- PROMPT INPUT ROW -->
-              <form onsubmit="handleCopilotSubmit(event)"
-                style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
-                <input type="text" id="copilotQueryInput" aria-label="Ask Chief Fact-Checker AI Copilot"
-                  placeholder="Ask Copilot about models, queues, MIA risk, or database state..."
-                  style="flex: 1 1 200px; min-width: 0; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main); font-size: 0.84rem;">
-                <button type="submit" class="btn btn-primary btn-sm" id="btnCopilotSend">
-                  <span>Send</span> ⚡
-                </button>
-              </form>
+              <div class="shard-node-card" id="shardNode2">
+                <div class="shard-node-top">
+                  <span class="shard-name">Shard 2 (D₂)</span>
+                  <span class="shard-status-tag tag-green" id="shardStatus2">✓ Active</span>
+                </div>
+                <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount2">-- Samples</strong></div>
+                <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_2/adapter_model.pt</code></div>
+                <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green" id="shardSize2">--</strong></div>
+              </div>
+              <div class="shard-node-card" id="shardNode3">
+                <div class="shard-node-top">
+                  <span class="shard-name">Shard 3 (D₃)</span>
+                  <span class="shard-status-tag tag-green" id="shardStatus3">✓ Active</span>
+                </div>
+                <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount3">-- Samples</strong></div>
+                <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_3/adapter_model.pt</code></div>
+                <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green" id="shardSize3">--</strong></div>
+              </div>
+              <div class="shard-node-card" id="shardNode4">
+                <div class="shard-node-top">
+                  <span class="shard-name">Shard 4 (D₄)</span>
+                  <span class="shard-status-tag tag-green" id="shardStatus4">✓ Active</span>
+                </div>
+                <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount4">-- Samples</strong></div>
+                <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_4/adapter_model.pt</code></div>
+                <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green" id="shardSize4">--</strong></div>
+              </div>
             </div>
           </div>
 
-          <div class="admin-card unlearning-workbench" id="unlearningWorkbenchCard">
-            <div class="card-header header-green" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div class="probe-tester-box">
+            <div class="probe-header">
+              <div class="flex-align-gap-8">
+                <span class="probe-title">🔬 Interactive Model Residual Memory Probe</span>
+                <span class="badge-pill badge-cyan">Zero-Presence Empirical Proof</span>
+              </div>
+              <span class="fs-072-mono-dim">Direct Weight Matrix Evaluator</span>
+            </div>
+            <p class="fs-078-muted-mb10">
+              Enter any headline or claim to evaluate whether unlearned text still exerts any mathematical gradient,
+              margin influence, or active memory in the model parameters.
+            </p>
+            <div class="probe-input-row">
+              <input type="text" id="probeQueryInput" aria-label="Enter headline or claim to probe model memory"
+                placeholder="Enter headline or claim to probe model parameters..."
+                value="VIRAL ALERT: RBI Invaliding All 500 Rupee Currency Notes Tonight">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="probeModelMemory()">
+                <span>⚡</span> Probe Model Memory
+              </button>
+            </div>
+            <div class="probe-result-card ui-hidden" id="probeResultCard">
+              <div class="probe-metric-grid">
+                <div class="probe-metric">
+                  <span class="metric-label">Memory Status</span>
+                  <strong class="accent-green" id="probeStatus">ZERO_RESIDUAL_MEMORIZATION</strong>
+                </div>
+                <div class="probe-metric">
+                  <span class="metric-label">Residual Influence</span>
+                  <strong class="accent-green" id="probeInfluence">0.0000%</strong>
+                </div>
+                <div class="probe-metric">
+                  <span class="metric-label">SVM Margin (w·x)</span>
+                  <strong class="accent-cyan" id="probeMargin">0.0000</strong>
+                </div>
+                <div class="probe-metric">
+                  <span class="metric-label">Empirical Prediction</span>
+                  <strong class="accent-purple" id="probePrediction">OUT_OF_DISTRIBUTION_UNSEEN</strong>
+                </div>
+              </div>
+              <div class="probe-guarantee-text" id="probeDetail">
+                Verified: 0.00% presence in Gram matrix, Hessian inverse, and active LoRA adapters.
+              </div>
+            </div>
+          </div>
+
+          <div class="ledger-box" id="ledgerTableBox">
+            <div class="ledger-header">
+              <h4>📜 Persistent Unlearning Audit Ledger</h4>
+              <button type="button" class="btn btn-secondary btn-xs" onclick="loadUnlearningLedger()">Refresh Ledger</button>
+            </div>
+            <div class="ledger-table-wrapper">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Sample ID</th>
+                    <th>Headline</th>
+                    <th>Algorithm</th>
+                    <th>L2 / Residual</th>
+                    <th>Proof Hash</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="ledgerTableBody">
+                  <tr>
+                    <td colspan="7" class="ledger-empty-td">No unlearning operations executed yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="admin-card telemetry-card-explorer">
+            <div class="card-header header-cyan flex-between-center-wrap">
               <div>
-                <h3>Exact Machine Unlearning Workbench (7-Strategy Suite)</h3>
-                <span class="badge-pill badge-green">Exact Removal Guarantee • Live &amp; Real-Time Capable</span>
+                <h3>🔍 Live Database &amp; System Telemetry Explorer</h3>
+                <span id="telemetryLastUpdated" class="fs-072-mono-dim">Waiting for telemetry...</span>
               </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" id="btnWorkbenchLiveMode" class="btn btn-primary btn-xs" onclick="switchWorkbenchMode('live')">
-                  🛡️ Live Production Unlearning
-                </button>
-                <button type="button" id="btnWorkbenchDemoMode" class="btn btn-secondary btn-xs" onclick="switchWorkbenchMode('research_demo')">
-                  🧪 Research Demo Mode (Isolated Clones)
-                </button>
+              <button class="btn btn-secondary btn-xs" type="button" onclick="refreshDbExplorerTelemetry()">
+                <span>🔄</span> Refresh Telemetry
+              </button>
+            </div>
+            <p class="card-caption p-0-16-mt-8">
+              Inspect real-time state across Supabase PostgreSQL &amp; pgvector tables, Redis cache signatures, Qdrant
+              truth vectors, and SISA shard physical disk adapters.
+            </p>
+            <div class="p-12-16-16">
+              <div class="db-telemetry-grid wb-db-explorer-grid" id="dbExplorerGrid">
+                <!-- Rendered Dynamically -->
               </div>
             </div>
+          </div>
+        </div>
+      </div>
 
-            <!-- LIVE END-TO-END ARCHITECTURE & UNLEARNING FLOW STRIP -->
-            <div class="pipeline-flow-ribbon">
-              <span class="flow-step-chip">1️⃣ 21+ Track Classifier &amp; XAI</span>
-              <span class="flow-arrow-sep">→</span>
-              <span class="flow-step-chip">2️⃣ Continuous Online ML Enrollment</span>
-              <span class="flow-arrow-sep">→</span>
-              <span class="flow-step-chip">3️⃣ Live Auto-Best / Research Clone Comparison</span>
-              <span class="flow-arrow-sep">→</span>
-              <span class="flow-step-chip">4️⃣ Cost • Size • Perf Audit &amp; 6-Store Zero-Trace Purge</span>
+      <!-- SUB-PANEL 4: CHIEF FACT-CHECKER AI COPILOT STUDIO -->
+      <div class="admin-subpanel" id="adminPanelCopilot">
+        <div class="admin-card copilot-card copilot-card-panel">
+          <div class="card-header copilot-card-header">
+            <div class="flex-align-gap-8">
+              <span class="fs-125-icon">🤖</span>
+              <h3 class="fs-105-nomargin">Chief Fact-Checker AI Copilot</h3>
+              <span class="pulse-indicator copilot-pulse-dot"></span>
             </div>
-
-            <!-- UNIFIED ANY-ARTICLE SELECTOR (REAL-TIME + SEEDED CORPUS) -->
-            <div style="padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); background: rgba(148, 163, 184, 0.05);">
-              <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                <strong style="font-size:0.84rem; color:var(--text-main);">📰 Choose Any Article (Real-Time Wire, User Submissions, or Seeded Archive)</strong>
-                <span style="font-size:0.74rem; color:var(--text-dim);">Works identically for both Live Unlearning &amp; Research Demo Clones</span>
-              </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <select id="adminArticleOriginFilter" onchange="loadAdminAllArticlesCatalog()"
-                  aria-label="Filter articles by origin" title="Filter articles by origin"
-                  style="padding:6px 10px; border-radius:6px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-subtle); font-size:0.8rem;">
-                  <option value="ALL">All Origins (Live + Seeded)</option>
-                  <option value="REALTIME_WIRE">Real-Time RSS Wire</option>
-                  <option value="USER_SUBMISSION">Submitted Reports</option>
-                  <option value="EXISTING_CORPUS">Existing Seeded Archive</option>
-                </select>
-                <input type="text" id="adminArticleSearchInput" placeholder="Search headline, topic, or ID..."
-                  aria-label="Search catalog headline, topic, or ID"
-                  oninput="filterAdminArticlesDropdown()"
-                  style="flex:1 1 180px; min-width:140px; padding:6px 10px; border-radius:6px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-subtle); font-size:0.8rem;" />
-                <select id="adminAnyArticleSelect" onchange="onSelectAnyArticleFromCatalog()"
-                  aria-label="Select any article to inspect XAI and unlearn" title="Select any article"
-                  style="flex:2 1 280px; min-width:200px; padding:6px 10px; border-radius:6px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-subtle); font-size:0.8rem;">
-                  <option value="">-- Select any article to inspect XAI &amp; Unlearn --</option>
-                </select>
-                <button type="button" class="btn btn-amber btn-xs" onclick="analyzeSelectedArticleForUnlearning()">
-                  🔍 Analyze XAI &amp; Best Algo
-                </button>
-              </div>
+            <span class="badge-pill badge-purple">ML Assistant Active</span>
+          </div>
+          <div class="copilot-body p-14-16">
+            <div class="copilot-chips-row">
+              <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('recommend_model')">⭐
+                Recommend Best Model</button>
+              <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('analyze_mia')">🛡️
+                Analyze MIA Risk</button>
+              <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('queue_summary')">📊
+                Queue Summary</button>
+              <button class="btn btn-amber btn-xs" type="button" onclick="sendCopilotShortcut('unlearn_top')">⚡
+                Unlearn Top Story</button>
+              <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('inspect_db')">🔍
+                Inspect DB &amp; Cache</button>
             </div>
-
-            <!-- TARGET ARTICLE INSPECTOR -->
-            <div class="target-inspector">
-              <div class="target-meta">
-                <span class="target-id" id="targetSampleIdDisplay">TARGET SAMPLE: Select or Load Story</span>
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <span class="badge-pill badge-crimson" id="targetRiskTag">AWAITING_TARGET</span>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btnEditTargetArticle" onclick="openEditTargetArticle()"
-                    title="Edit or review this target article">
-                    <span>✏️</span> Edit Target Article
-                  </button>
-                </div>
-              </div>
-              <h4 class="target-headline" id="targetTitleDisplay">
-                Select any real-time wire story, citizen report, blocked fake news, or seeded archive dispatch above
-              </h4>
-              <p class="target-excerpt" id="targetBodyDisplay">
-                Choose any article above or from Editorial Queues to inspect full 21-track XAI explanations, auto-select the best unlearning algorithm, or test duplicate clones safely in Research Demo Mode.
-              </p>
+            <div id="copilotResponseBox" class="copilot-response-box">
+              👋 <strong>Hello, Chief Editor!</strong> I am your AI Copilot. Ask me to recommend the best unlearning
+              algorithm, audit MIA resilience, summarize editorial queues, or execute one-click unlearning on
+              quarantined stories.
             </div>
-
-            <!-- MODE 1: LIVE PRODUCTION UNLEARNING -->
-            <div id="liveProductionUnlearningPanel">
-              <!-- XAI + AUTOMATIC BEST-ALGORITHM ANALYZER CARD -->
-              <div id="articleXaiAnalyzerCard" style="display:none; margin: 12px 16px; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.40); background: rgba(56, 189, 248, 0.05);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                  <div>
-                    <strong style="font-size:0.9rem; color:var(--accent-cyan);">🧠 Article XAI Forensics &amp; Automatic Best-Method Analyzer</strong>
-                    <div id="analyzerMetaSub" style="font-size:0.75rem; color:var(--text-dim);"></div>
-                  </div>
-                  <button type="button" class="btn btn-primary btn-sm" id="btnExecuteAutoBest" onclick="executeAutoBestUnlearning()">
-                    ⚡ Execute Auto-Best Unlearning
-                  </button>
-                </div>
-                <div id="analyzerXaiMetricsRow" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-bottom:10px;"></div>
-                <div id="analyzerXaiExplanation" style="font-size:0.8rem; color:var(--text-main); line-height:1.45; margin-bottom:10px; padding:8px 10px; border-radius:6px; background:var(--bg-card); border:1px solid var(--border-subtle);"></div>
-                <div id="analyzerBestBanner" style="padding:10px 12px; border-radius:8px; border:1px solid rgba(16, 185, 129, 0.45); background:rgba(16, 185, 129, 0.08); margin-bottom:10px;"></div>
-                <div class="table-responsive">
-                  <table class="benchmark-table" style="font-size:0.76rem;">
-                    <thead>
-                      <tr>
-                        <th>Candidate Method</th>
-                        <th>Suitability Score</th>
-                        <th>Pred Acc (B → A)</th>
-                        <th>Compute Cost</th>
-                        <th>State Size (KB)</th>
-                        <th>Latency</th>
-                        <th>L2 Parity</th>
-                        <th>MIA AUC</th>
-                        <th>Why Chosen / Trade-off</th>
-                      </tr>
-                    </thead>
-                    <tbody id="analyzerCandidatesBody"></tbody>
-                  </table>
-                </div>
-              </div>
-
-              <!-- MANUAL STRATEGY SELECTOR & BATCH CONTROLS -->
-              <div class="unlearning-selector-box">
-                <div class="selector-header" style="flex-wrap: wrap; gap: 8px;">
-                  <span class="selector-title">Or Manually Execute a Specific Algorithm / Batch Purge:</span>
-                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <select id="adminActiveStrategySelect" aria-label="Select active unlearning algorithm"
-                      title="Select active unlearning algorithm"
-                      style="padding: 5px 10px; border-radius: 6px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle); font-size: 0.8rem;">
-                      <option value="algorithm_6_proposed_hybrid">Algorithm 6: Proposed Unified v2 (Live Master)</option>
-                      <option value="algorithm_4_hybrid">Algorithm 4: Unified Hybrid</option>
-                      <option value="algorithm_5_dare_forest">Algorithm 5: DaRE-RF Exact Tree</option>
-                      <option value="algorithm_2_svm">Algorithm 2: Cholesky-524d / Woodbury</option>
-                      <option value="algorithm_1_sisa">Algorithm 1: S3T Micro-Slice SISA</option>
-                      <option value="algorithm_3_lora">Algorithm 3: SIFT-Mask LoRA</option>
-                      <option value="baseline_retrain">Baseline: Full Retrain</option>
-                    </select>
-                    <button type="button" class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top 3</button>
-                    <button type="button" class="btn btn-amber btn-xs" onclick="executeSelectedUnlearning('all_benchmark')">
-                      <span>📊</span> Compare All Models
-                    </button>
-                  </div>
-                </div>
-
-                <div class="algorithm-cards-grid">
-                  <!-- BASELINE RETRAIN -->
-                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('baseline_retrain')">
-                    <div class="algo-family-tag tag-gray">REFERENCE BASELINE</div>
-                    <div class="algo-name">🔄 Full Retraining</div>
-                    <div class="algo-family">Exhaustive Optimization</div>
-                    <div class="algo-complexity">O(N • epochs) • 100% Weights</div>
-                    <div class="algo-desc">Gold reference retraining from scratch on D \ D_f.</div>
-                  </button>
-
-                  <!-- ALGORITHM 1: SISA -->
-                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_1_sisa')">
-                    <div class="algo-family-tag tag-purple">FAMILY 1: PARTITIONING</div>
-                    <div class="algo-name">🛡️ SISA Sharding</div>
-                    <div class="algo-family">Data-Partitioning System</div>
-                    <div class="algo-complexity">O((N/K) • epochs) • K=5</div>
-                    <div class="algo-desc">Retrains only shard k containing D_f. Sibling shards untouched.</div>
-                  </button>
-
-                  <!-- ALGORITHM 2: DECREMENTAL SVM -->
-                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_2_svm')">
-                    <div class="algo-family-tag tag-cyan">FAMILY 2: ALGEBRAIC</div>
-                    <div class="algo-name">⚡ Decremental SVM</div>
-                    <div class="algo-family">Closed-Form Matrix Updates</div>
-                    <div class="algo-complexity">O(d^2) • Gold L2 Parity</div>
-                    <div class="algo-desc">Sherman-Morrison rank-1 downdate on inverse Hessian matrix.</div>
-                  </button>
-
-                  <!-- ALGORITHM 3: MODULAR LORA -->
-                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_3_lora')">
-                    <div class="algo-family-tag tag-green">FAMILY 3: MODULAR PEFT</div>
-                    <div class="algo-name">🧩 Modular LoRA</div>
-                    <div class="algo-family">Domain Slice Deactivation</div>
-                    <div class="algo-complexity">O(1) Mask • W₀ Frozen</div>
-                    <div class="algo-desc">Targeted domain LoRA slice deactivation without touching base weights.</div>
-                  </button>
-
-                  <!-- ALGORITHM 4: UNIFIED HYBRID -->
-                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
-                    <div class="algo-family-tag tag-amber">LEGACY HYBRID</div>
-                    <div class="algo-name">🚀 Hybrid Full-Stack</div>
-                    <div class="algo-family">SISA LoRA + H⁻¹ + Vector Purge</div>
-                    <div class="algo-complexity">Single &amp; Batch + Chained Proof</div>
-                    <div class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; pgvector.</div>
-                  </button>
-
-                  <!-- ALGORITHM 5: DARE-RF FOREST -->
-                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_5_dare_forest')">
-                    <div class="algo-family-tag tag-green">FAMILY 4: TREE PRUNING</div>
-                    <div class="algo-name">🌲 DaRE-RF Forest</div>
-                    <div class="algo-family">140d Forensic Tree Exact Purge</div>
-                    <div class="algo-complexity">O(log N) • L2 = 0.0</div>
-                    <div class="algo-desc">Cached split histograms prune only subtrees touched by x* (&lt;2.5 ms).</div>
-                  </button>
-
-                  <!-- ALGORITHM 6: PROPOSED UNIFIED V2 MASTER -->
-                  <button type="button" class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_6_proposed_hybrid')">
-                    <div class="algo-family-tag tag-amber">PROPOSED LIVE MASTER</div>
-                    <div class="algo-name">🏛️ Proposed Unified v2</div>
-                    <div class="algo-family">Cholesky/Woodbury + DaRE + S3T + Merkle</div>
-                    <div class="algo-complexity">L2 &lt; 10⁻¹⁴ + DPDP Merkle Proof</div>
-                    <div class="algo-desc">Live Master Protocol: ERASE Qdrant, 524d Cholesky/Woodbury, DaRE-RF &amp; 2% S3T SIFT-LoRA.</div>
-                  </button>
-                </div>
-              </div>
-
-              <!-- SYSTEM BEFORE VS AFTER PERFORMANCE PROOF CARD -->
-              <div id="liveSystemBeforeAfterCard" style="display:none; margin: 12px 16px; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(168, 85, 247, 0.40); background: rgba(168, 85, 247, 0.06);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                  <strong style="font-size:0.9rem; color:var(--accent-purple);">📈 System Performance Proof: Before vs After Live Unlearning</strong>
-                  <span class="badge-pill badge-green" id="liveBeforeAfterBadge">PERFORMANCE EQUIVALENT</span>
-                </div>
-                <div id="liveBeforeAfterMetrics" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;"></div>
-              </div>
-
-              <!-- 6-LAYER ZERO-TRACE COMPLETE DELETION PROOF MATRIX -->
-              <div id="zeroTraceProofCard" style="display:none; margin: 12px 16px; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.50); background: rgba(16, 185, 129, 0.08);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                  <strong style="font-size:0.9rem; color:var(--accent-green);">🛡️ 6-Store Zero-Trace Deletion Audit (DB • Shards • SVM • Vectors • Graph • Cache)</strong>
-                  <span class="badge-pill badge-green" id="zeroTraceProofBadge">0/6 RESIDUAL TRACES FOUND</span>
-                </div>
-                <div id="zeroTraceProofGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px;"></div>
-              </div>
-
-              <!-- SYSTEM BEHAVIOUR & EVALUATION METRICS TABLE -->
-              <div class="benchmark-results-box" id="benchmarkTableBox">
-                <div class="results-header">
-                  <h4>Empirical Multi-Model Evaluation (Real Sklearn Precision / Recall / F1 / MIA / L2 Parity)</h4>
-                  <span class="badge-pill badge-green" id="benchmarkBatchBadge">Active Strategy: Hybrid</span>
-                </div>
-
-                <div class="recommended-model-banner" id="recommendedModelBanner">
-                  <div class="rec-banner-badge">⭐ ACTIVE PRODUCTION PROTOCOL</div>
-                  <div class="rec-banner-content">
-                    <div class="rec-banner-title" id="recModelTitle">Algorithm 6: Proposed Unified v2 Master Hybrid
-                      (Cholesky/Woodbury + DaRE-RF + S3T SIFT-LoRA + Merkle)</div>
-                    <div class="rec-banner-desc" id="recModelDesc">Combines 524d Cholesky/Woodbury exact downdate,
-                      DaRE-RF subtree pruning, 2% S3T tail micro-slice SIFT-LoRA merging, ERASE Qdrant purge &amp; Merkle exclusion receipts.</div>
-                  </div>
-                </div>
-
-                <div class="table-responsive">
-                  <table class="benchmark-table">
-                    <thead>
-                      <tr>
-                        <th>Algorithm</th>
-                        <th>Latency</th>
-                        <th>Cost / Speedup</th>
-                        <th>Size Mod / Freed</th>
-                        <th>Retain Acc (B/A)</th>
-                        <th>Precision (B/A)</th>
-                        <th>Recall (B/A)</th>
-                        <th>F1 (B/A)</th>
-                        <th>MIA AUC</th>
-                        <th>L2 Parity</th>
-                      </tr>
-                    </thead>
-                    <tbody id="benchmarkTableBody">
-                      <!-- Rendered Dynamically -->
-                    </tbody>
-                  </table>
-                </div>
-
-                <!-- 4-PILLAR EMPIRICAL EVIDENCE & MERKLE AUDIT CARD -->
-                <div id="fourPillarEvidenceCard" style="margin-top: 14px; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.05);">
-                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                    <strong style="font-size:0.9rem; color:var(--accent-cyan);">📜 4-Pillar Empirical Evidence &amp; Cryptographic Audit Suite</strong>
-                    <button type="button" class="btn btn-secondary btn-xs" onclick="loadFourPillarEvaluationSuite()">📊 Load Held-Out Pillar 1 Scorecard</button>
-                  </div>
-                  <div id="pillar1MetricsGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:8px; margin-bottom:10px;"></div>
-                  <div id="pillar23ParityGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; margin-bottom:10px;"></div>
-                  <pre id="pillar4MerkleJsonBox" style="display:none; max-height:175px; overflow:auto; font-size:0.7rem; padding:10px; border-radius:8px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); white-space:pre-wrap;"></pre>
-                </div>
-              </div>
-            </div>
-
-            <!-- MODE 2: RESEARCH DEMO SANDBOX (ISOLATED DUPLICATE CLONES) -->
-            <div id="researchDemoWorkbenchPanel" style="display:none; padding: 14px 16px;">
-              <div style="padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); margin-bottom: 14px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                  <div>
-                    <strong style="font-size:0.95rem; color:var(--accent-amber);">🧪 Research Demo Mode — Isolated Duplicate-Clone Lab</strong>
-                    <div style="font-size:0.8rem; color:var(--text-main); margin-top:3px;">
-                      Tests each unlearning algorithm <strong>separately</strong> on independent duplicate clones of your chosen article. Proves system accuracy/utility stays invariant Before vs After unlearning while keeping the live article &amp; database 100% untouched.
-                    </div>
-                  </div>
-                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="prepareResearchDemoFromTarget()">
-                      🧬 Spawn 7 Duplicate Clones
-                    </button>
-                    <button type="button" class="btn btn-amber btn-sm" id="btnRunAllDemoClones" onclick="runResearchDemoAlgorithm(null, true)" disabled>
-                      📊 Run All 7 Algorithms Separately
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- RESEARCH DEMO BASELINE & LIVE SAFETY BANNER -->
-              <div id="researchDemoBaselineBox" style="display:none; margin-bottom: 14px; padding: 12px 14px; border-radius: 8px; background: var(--bg-card); border: 1px solid var(--border-subtle);">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                  <strong id="researchDemoSandboxTitle" style="font-size:0.88rem;">Sandbox Ready</strong>
-                  <span class="badge-pill badge-green" id="researchDemoLiveIntactBadge">✓ LIVE ARTICLE &amp; DB 100% UNTOUCHED</span>
-                </div>
-                <div id="researchDemoBaselineMetrics" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:8px;"></div>
-              </div>
-
-              <!-- 5 SEPARATE CLONE TEST BUTTONS + MULTI-SELECT COMPARE -->
-              <div id="researchDemoCloneControls" style="display:none; margin-bottom: 14px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                  <div style="font-size:0.8rem; font-weight:700; color:var(--text-dim); text-transform:uppercase;">
-                    Select Specific Algorithms to Compare (Or Run Any Clone Individually):
-                  </div>
-                  <button type="button" class="btn btn-primary btn-xs" id="btnRunSelectedDemoClones" onclick="runSelectedResearchAlgorithms()">
-                    ⚖️ Compare Checked Algorithms
-                  </button>
-                </div>
-                <div class="algo-multiselect-row" id="researchDemoSelectRow">
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="baseline_retrain" checked> 🔄 Baseline Retrain</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" checked> 🛡️ S3T SISA</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" checked> ⚡ Cholesky / Woodbury</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" checked> 🧩 SIFT-LoRA</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" checked> 🚀 Hybrid v1</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_5_dare_forest" checked> 🌲 DaRE-RF Tree</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_6_proposed_hybrid" checked> 🏛️ Proposed v2 Master</label>
-                </div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px;">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('baseline_retrain', false)">
-                    Clone 1: 🔄 Baseline Full Retrain
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_1_sisa', false)">
-                    Clone 2: 🛡️ Algo 1 (S3T SISA)
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_2_svm', false)">
-                    Clone 3: ⚡ Algo 2 (Cholesky/Woodbury)
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_3_lora', false)">
-                    Clone 4: 🧩 Algo 3 (SIFT-LoRA)
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_4_hybrid', false)">
-                    Clone 5: 🚀 Algo 4 (Hybrid v1)
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_5_dare_forest', false)">
-                    Clone 6: 🌲 Algo 5 (DaRE-RF 140d)
-                  </button>
-                  <button type="button" class="btn btn-primary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_6_proposed_hybrid', false)">
-                    Clone 7: 🏛️ Algo 6 (Proposed v2 Master)
-                  </button>
-                </div>
-              </div>
-
-              <!-- RESEARCH DEMO RESULTS, COST/SIZE/PERF CHARTS & DIFFERENCES TABLE -->
-              <div id="researchDemoResultsBox" style="display:none;">
-                <div class="research-charts-grid" id="researchDemoChartsBox"></div>
-                <div class="table-responsive" style="margin-bottom: 12px;">
-                  <table class="benchmark-table" style="font-size:0.78rem;">
-                    <thead>
-                      <tr>
-                        <th>Algorithm &amp; Duplicate Clone</th>
-                        <th>Latency / Cost</th>
-                        <th>Size (Mod / Freed)</th>
-                        <th>System Acc (Before → After)</th>
-                        <th>F1 (Before → After)</th>
-                        <th>Target Clone Prob (B → A)</th>
-                        <th>L2 / Gold Parity</th>
-                        <th>MIA AUC</th>
-                        <th>Efficiency &amp; Equivalence Verdict</th>
-                      </tr>
-                    </thead>
-                    <tbody id="researchDemoTableBody"></tbody>
-                  </table>
-                </div>
-                <div id="researchDemoObservationsBox" style="padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.40); background: rgba(16, 185, 129, 0.07);"></div>
-              </div>
-            </div>
-
-            <!-- VERIFIED UNLEARNING CLEARANCE CERTIFICATE & NOTIFICATION -->
-            <div id="unlearningClearanceBanner"
-              style="display: none; margin: 14px 0; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(16, 185, 129, 0.45); background: linear-gradient(135deg, rgba(16, 185, 129, 0.10) 0%, rgba(6, 182, 212, 0.06) 100%);">
-              <div
-                style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
-                <strong style="color: var(--accent-green); font-size: 0.92rem;">✓ SYSTEM-WIDE UNLEARNING CLEARANCE
-                  NOTIFICATION</strong>
-                <span class="badge-pill badge-green" id="clearanceStatusBadge">DB + MODEL + VECTOR PURGED</span>
-              </div>
-              <div id="clearanceSummaryText"
-                style="font-size: 0.84rem; color: var(--text-main); line-height: 1.5; margin-bottom: 10px;"></div>
-              <div id="clearanceSystemPills" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
-              </div>
-              <div id="clearanceMetaLine"
-                style="font-size: 0.76rem; color: var(--text-dim); font-family: var(--font-mono);"></div>
-            </div>
-
-            <!-- 6-STEP PHYSICAL PURGE ANIMATION STEPPER -->
-            <div class="purge-stepper-box">
-              <div class="stepper-header">
-                <h4>6-Step Hardware &amp; Cache Purge Verification Sequence</h4>
-                <span class="badge-pill badge-amber">Physical Disk &amp; Memory Eviction</span>
-              </div>
-
-              <div class="stepper-grid" id="stepperContainer">
-                <div class="step-card" id="step1Card">
-                  <div class="step-badge">1</div>
-                  <div class="step-info">
-                    <div class="step-title">Metadata Shard Routing</div>
-                    <div class="step-desc" id="step1Desc">Locates shard containing sample x*</div>
-                  </div>
-                  <div class="step-time" id="step1Time">--</div>
-                </div>
-
-                <div class="step-card" id="step2Card">
-                  <div class="step-badge">2</div>
-                  <div class="step-info">
-                    <div class="step-title">Database Permanent Purge</div>
-                    <div class="step-desc" id="step2Desc">Drops x* permanently from partition D_X</div>
-                  </div>
-                  <div class="step-time" id="step2Time">--</div>
-                </div>
-
-                <div class="step-card" id="step3Card">
-                  <div class="step-badge">3</div>
-                  <div class="step-info">
-                    <div class="step-title">Disk Weight Eviction</div>
-                    <div class="step-desc" id="step3Desc">Purges shard adapter weights &amp; deactivates LoRA slice
-                    </div>
-                  </div>
-                  <div class="step-time" id="step3Time">--</div>
-                </div>
-
-                <div class="step-card" id="step4Card">
-                  <div class="step-badge">4</div>
-                  <div class="step-info">
-                    <div class="step-title">Cache &amp; Vector Purge</div>
-                    <div class="step-desc" id="step4Desc">Evicts SHA-256 cache, Qdrant &amp; pgvector anchors</div>
-                  </div>
-                  <div class="step-time" id="step4Time">--</div>
-                </div>
-
-                <div class="step-card" id="step5Card">
-                  <div class="step-badge">5</div>
-                  <div class="step-info">
-                    <div class="step-title">Micro-Retraining Core</div>
-                    <div class="step-desc" id="step5Desc">Retrains shard LoRA &amp; downdates H⁻¹ (W₀ frozen)</div>
-                  </div>
-                  <div class="step-time" id="step5Time">--</div>
-                </div>
-
-                <div class="step-card" id="step6Card">
-                  <div class="step-badge">6</div>
-                  <div class="step-info">
-                    <div class="step-title">Post-Unlearning Audit</div>
-                    <div class="step-desc" id="step6Desc">Verifies retain F1, MIA ROC-AUC &amp; L2 weight parity</div>
-                  </div>
-                  <div class="step-time" id="step6Time">--</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- SISA 5-SHARD PARTITION ARCHITECTURE VISUALIZER -->
-            <div class="shards-visualizer-box">
-              <div class="shards-header">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <span class="shards-title">🧩 SISA Shard Partition Architecture (K=5 Independent Ensembles)</span>
-                  <span class="badge-pill badge-purple">Base W₀ Frozen • LoRA r=8 Cards</span>
-                </div>
-                <span style="font-size: 0.72rem; color: var(--text-dim); font-family: var(--font-mono);">Isolated
-                  Stochastic Boundaries</span>
-              </div>
-              <div class="shards-grid">
-                <div class="shard-node-card" id="shardNode0">
-                  <div class="shard-node-top">
-                    <span class="shard-name">Shard 0 (D₀)</span>
-                    <span class="shard-status-tag tag-green" id="shardStatus0">✓ Active</span>
-                  </div>
-                  <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount0">-- Samples</strong>
-                  </div>
-                  <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_0/adapter_model.pt</code></div>
-                  <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green"
-                      id="shardSize0">--</strong>
-                  </div>
-                </div>
-                <div class="shard-node-card" id="shardNode1">
-                  <div class="shard-node-top">
-                    <span class="shard-name">Shard 1 (D₁)</span>
-                    <span class="shard-status-tag tag-green" id="shardStatus1">✓ Active</span>
-                  </div>
-                  <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount1">-- Samples</strong>
-                  </div>
-                  <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_1/adapter_model.pt</code></div>
-                  <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green"
-                      id="shardSize1">--</strong>
-                  </div>
-                </div>
-                <div class="shard-node-card" id="shardNode2">
-                  <div class="shard-node-top">
-                    <span class="shard-name">Shard 2 (D₂)</span>
-                    <span class="shard-status-tag tag-green" id="shardStatus2">✓ Active</span>
-                  </div>
-                  <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount2">-- Samples</strong>
-                  </div>
-                  <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_2/adapter_model.pt</code></div>
-                  <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green"
-                      id="shardSize2">--</strong>
-                  </div>
-                </div>
-                <div class="shard-node-card" id="shardNode3">
-                  <div class="shard-node-top">
-                    <span class="shard-name">Shard 3 (D₃)</span>
-                    <span class="shard-status-tag tag-green" id="shardStatus3">✓ Active</span>
-                  </div>
-                  <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount3">-- Samples</strong>
-                  </div>
-                  <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_3/adapter_model.pt</code></div>
-                  <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green"
-                      id="shardSize3">--</strong>
-                  </div>
-                </div>
-                <div class="shard-node-card" id="shardNode4">
-                  <div class="shard-node-top">
-                    <span class="shard-name">Shard 4 (D₄)</span>
-                    <span class="shard-status-tag tag-green" id="shardStatus4">✓ Active</span>
-                  </div>
-                  <div class="shard-stat-line"><span>Partition:</span> <strong id="shardCount4">-- Samples</strong>
-                  </div>
-                  <div class="shard-stat-line"><span>LoRA Card:</span> <code>shard_4/adapter_model.pt</code></div>
-                  <div class="shard-stat-line"><span>Size:</span> <strong class="accent-green"
-                      id="shardSize4">--</strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- INTERACTIVE MODEL RESIDUAL MEMORY PROBE -->
-            <div class="probe-tester-box">
-              <div class="probe-header">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <span class="probe-title">🔬 Interactive Model Residual Memory Probe</span>
-                  <span class="badge-pill badge-cyan">Zero-Presence Empirical Proof</span>
-                </div>
-                <span style="font-size: 0.72rem; color: var(--text-dim); font-family: var(--font-mono);">Direct Weight
-                  Matrix Evaluator</span>
-              </div>
-              <p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 10px;">
-                Enter any headline or claim to evaluate whether unlearned text still exerts any mathematical gradient,
-                margin influence, or active memory in the model parameters.
-              </p>
-              <div class="probe-input-row">
-                <input type="text" id="probeQueryInput" aria-label="Enter headline or claim to probe model memory"
-                  placeholder="Enter headline or claim to probe model parameters..."
-                  value="VIRAL ALERT: RBI Invaliding All 500 Rupee Currency Notes Tonight">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="probeModelMemory()">
-                  <span>⚡</span> Probe Model Memory
-                </button>
-              </div>
-              <div class="probe-result-card" id="probeResultCard" style="display: none;">
-                <div class="probe-metric-grid">
-                  <div class="probe-metric">
-                    <span class="metric-label">Memory Status</span>
-                    <strong class="accent-green" id="probeStatus">ZERO_RESIDUAL_MEMORIZATION</strong>
-                  </div>
-                  <div class="probe-metric">
-                    <span class="metric-label">Residual Influence</span>
-                    <strong class="accent-green" id="probeInfluence">0.0000%</strong>
-                  </div>
-                  <div class="probe-metric">
-                    <span class="metric-label">SVM Margin (w·x)</span>
-                    <strong class="accent-cyan" id="probeMargin">0.0000</strong>
-                  </div>
-                  <div class="probe-metric">
-                    <span class="metric-label">Empirical Prediction</span>
-                    <strong class="accent-purple" id="probePrediction">OUT_OF_DISTRIBUTION_UNSEEN</strong>
-                  </div>
-                </div>
-                <div class="probe-guarantee-text" id="probeDetail">
-                  Verified: 0.00% presence in Gram matrix, Hessian inverse, and active LoRA adapters.
-                </div>
-              </div>
-            </div>
-
-            <!-- PERSISTENT UNLEARNING AUDIT LEDGER -->
-            <div class="ledger-box" id="ledgerTableBox">
-              <div class="ledger-header">
-                <h4>📜 Persistent Unlearning Audit Ledger</h4>
-                <button type="button" class="btn btn-secondary btn-xs" onclick="loadUnlearningLedger()">Refresh Ledger</button>
-              </div>
-              <div class="ledger-table-wrapper">
-                <table class="ledger-table">
-                  <thead>
-                    <tr>
-                      <th>Timestamp</th>
-                      <th>Sample ID</th>
-                      <th>Headline</th>
-                      <th>Algorithm</th>
-                      <th>L2 / Residual</th>
-                      <th>Proof Hash</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody id="ledgerTableBody">
-                    <tr>
-                      <td colspan="7" style="text-align: center; color: var(--text-dim);">No unlearning operations
-                        executed yet.</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- LIVE DATABASE & SYSTEM TELEMETRY EXPLORER -->
-            <div class="admin-card" style="margin-top: 24px; border: 1px solid var(--border-subtle);">
-              <div class="card-header header-cyan"
-                style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                <div>
-                  <h3>🔍 Live Database &amp; System Telemetry Explorer</h3>
-                  <span id="telemetryLastUpdated"
-                    style="font-size: 0.72rem; color: var(--text-dim); font-family: var(--font-mono);">Waiting for
-                    telemetry...</span>
-                </div>
-                <button class="btn btn-secondary btn-xs" type="button" onclick="refreshDbExplorerTelemetry()">
-                  <span>🔄</span> Refresh Telemetry
-                </button>
-              </div>
-              <p class="card-caption" style="padding: 0 16px; margin-top: 8px;">
-                Inspect real-time state across Supabase PostgreSQL &amp; pgvector tables, Redis cache signatures, Qdrant
-                truth vectors, and SISA shard physical disk adapters.
-              </p>
-              <div style="padding: 12px 16px 16px;">
-                <div class="db-telemetry-grid"
-                  style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;"
-                  id="dbExplorerGrid">
-                  <!-- Rendered Dynamically -->
-                </div>
-              </div>
-            </div>
+            <form onsubmit="handleCopilotSubmit(event)" class="copilot-input-row">
+              <input type="text" id="copilotQueryInput" aria-label="Ask Chief Fact-Checker AI Copilot"
+                placeholder="Ask Copilot about models, queues, MIA risk, or database state..."
+                class="copilot-text-input">
+              <button type="submit" class="btn btn-primary btn-sm" id="btnCopilotSend">
+                <span>Send</span> ⚡
+              </button>
+            </form>
           </div>
         </div>
       </div>
@@ -1611,11 +1590,10 @@
   <!-- =====================================================================
        FULL ARTICLE READER MODAL (WITH FACT-CHECK CERTIFICATE)
        ===================================================================== -->
-  <div class="modal-backdrop" id="articleModal" style="display: none;"
-    onclick="closeModalOnBackdrop(event, 'articleModal')">
+  <div class="modal-backdrop ui-hidden" id="articleModal">
     <div class="article-modal-card broadsheet-modal-card">
       <!-- STICKY CLOSE BUTTON — always visible at top right as the user scrolls -->
-      <button type="button" class="modal-close-btn" onclick="closeArticleModal()" title="Close" aria-label="Close article modal" style="position: absolute; top: 14px; right: 14px; z-index: 100; flex-shrink: 0;">×</button>
+      <button type="button" class="modal-close-btn modal-close-floating" onclick="closeArticleModal()" title="Close" aria-label="Close article modal">×</button>
 
       <!-- AUTHENTIC BROADSHEET MASTHEAD BANNER -->
       <div class="broadsheet-paper-header">
@@ -1630,21 +1608,21 @@
           <span class="modal-date" id="modalDate">November 3, 2026</span> •
           <span class="modal-reading-time" id="modalReadingTime">3 min read</span>
         </div>
-        <h1 class="modal-title broadsheet-headline" id="modalTitle">Article Headline Here</h1>
+        <h2 class="modal-title broadsheet-headline" id="modalTitle">Article Headline Here</h2>
         <div class="modal-author-row">
           <span class="author-badge">BYLINE: <strong id="modalAuthor">Dr. S. Nair</strong>, Staff Correspondent</span> •
           <span class="source-badge">REGISTRY: <strong id="modalSource">ISRO Press Office</strong></span>
         </div>
 
         <!-- PROMINENT DISPATCH UTILITY & UNLEARNING ACTION BAR -->
-        <div class="dispatch-toolbar-bar" id="modalTopActionBar" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 12px 0; padding: 10px 14px; background: rgba(0,0,0,0.18); border-radius: 8px; border: 1px solid var(--border-subtle);">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <button class="btn btn-unlearn-glow btn-sm" type="button" onclick="openRemovalRequestModal()" style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%); color: #ffffff; border: 1px solid #f59e0b; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 10px rgba(217,119,6,0.35); cursor: pointer;" title="Request machine unlearning or removal under Right to be Forgotten">
-              <span>🚩</span> <span style="letter-spacing: 0.02em;">Request for Unlearn</span>
+        <div class="dispatch-toolbar-bar modal-toolbar-bar" id="modalTopActionBar">
+          <div class="flex-align-gap-8-wrap">
+            <button class="btn btn-unlearn-glow btn-sm btn-unlearn-cta" type="button" onclick="openRemovalRequestModal()" title="Request machine unlearning or removal under Right to be Forgotten">
+              <span>🚩</span> <span class="btn-unlearn-cta-label">Request for Unlearn</span>
             </button>
-            <span class="toolbar-sub-pill" style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); padding: 3px 8px; background: rgba(255,255,255,0.05); border-radius: 4px;">Right to be Forgotten Protocol</span>
+            <span class="toolbar-sub-pill toolbar-sub-pill-tag">Right to be Forgotten Protocol</span>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div class="flex-align-gap-8-wrap">
             <button class="btn btn-secondary btn-sm" type="button" onclick="exportDossierReport()">
               <span>📥</span> <span id="btnExportText">Export Fact Dossier</span>
             </button>
@@ -1736,15 +1714,14 @@
           Verified against official public registries and wire services. Confirmed authentic factual reporting with zero
           evidence of synthetic deception.
         </div>
-        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+        <div class="flex-gap-8-wrap mt-12">
           <button class="btn btn-listen-anchor btn-xs" type="button" onclick="playCurrentModalAnchor()">
             <span>🎙️</span> Listen to Dispatch
           </button>
           <button class="btn btn-secondary btn-xs" type="button" onclick="shareCurrentModalArticle()">
             <span>🔗</span> Share Dispatch
           </button>
-          <button class="btn btn-outline btn-xs" type="button" onclick="openRemovalRequestModal()"
-            style="border-color: var(--accent-amber); color: var(--accent-amber);">
+          <button class="btn btn-outline btn-xs btn-amber-outline" type="button" onclick="openRemovalRequestModal()">
             <span>🚩</span> Request Removal / Outdated Story
           </button>
         </div>
@@ -1789,17 +1766,15 @@
           Verified against official governmental and scientific registries. Zero indicators of deceptive intent
           detected.
         </div>
-        <div class="modal-xai-breakdown-box" id="modalXaiBreakdown"
-          style="display: none; margin-top: 10px; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 14px; font-size: 0.8rem; line-height: 1.5;">
+        <div class="modal-xai-breakdown-box modal-xai-breakdown ui-hidden" id="modalXaiBreakdown">
           <!-- Dynamically populated if anomalies or evidence matches occur -->
         </div>
-        <div class="admin-modal-actions" style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <div class="admin-modal-actions admin-modal-actions-row">
           <button class="btn btn-listen-anchor btn-sm" type="button" onclick="playCurrentModalAnchor()"
             title="Listen to this broadsheet dispatch read by the AI anchor">
             <span>🎙️</span> Listen to Dispatch
           </button>
-          <button class="btn btn-outline btn-sm" type="button" onclick="openRemovalRequestModal()"
-            style="border-color: var(--accent-amber); color: var(--accent-amber);"
+          <button class="btn btn-outline btn-sm btn-amber-outline" type="button" onclick="openRemovalRequestModal()"
             title="Flag outdated or request removal under Right to be Forgotten">
             <span>🚩</span> Request Removal
           </button>
@@ -1823,63 +1798,53 @@
   <!-- =====================================================================
        ADMIN EDITORIAL ARTICLE REVIEW & EDIT MODAL
        ===================================================================== -->
-  <div class="modal-backdrop" id="editArticleModal" style="display: none;"
-    onclick="closeModalOnBackdrop(event, 'editArticleModal')">
-    <div class="auth-modal-card editorial-edit-modal-card" style="max-width: 680px; width: 92%;">
+  <div class="modal-backdrop ui-hidden" id="editArticleModal">
+    <div class="auth-modal-card editorial-edit-modal-card modal-card-680">
       <button type="button" class="modal-close-btn" onclick="closeEditModal()" aria-label="Close edit modal">×</button>
 
       <div class="auth-header">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px;">
-          <h2 style="font-size: 1.35rem; margin: 0;">📰 Editorial Review &amp; Article Editor</h2>
+        <div class="modal-title-row">
+          <h2 class="fs-135-title">📰 Editorial Review &amp; Article Editor</h2>
           <span class="badge-pill badge-green" id="editArticleStatusBadge">PUBLISHED</span>
         </div>
-        <p class="auth-sub" style="margin: 0;">
+        <p class="auth-sub m-0">
           Review story text, adjust editorial attribution, update publication status, or load into exact machine
           unlearning.
         </p>
       </div>
 
-      <form id="editArticleForm" onsubmit="handleSaveArticleEdit(event)"
-        style="display: flex; flex-direction: column; gap: 14px; margin-top: 14px;">
+      <form id="editArticleForm" onsubmit="handleSaveArticleEdit(event)" class="flex-col-gap-14">
         <input type="hidden" id="editArticleId">
         <input type="hidden" id="editArticleSampleId">
 
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <div style="flex: 1; min-width: 180px;" class="form-group">
-            <label for="editArticleIdDisplay"
-              style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
+        <div class="flex-gap-10-wrap">
+          <div class="form-group flex-1-min-180">
+            <label for="editArticleIdDisplay" class="form-label-upper-76">
               Article ID
             </label>
-            <input type="text" id="editArticleIdDisplay" readonly
-              style="background: var(--bg-surface); opacity: 0.85; font-family: var(--font-mono); font-size: 0.8rem; cursor: not-allowed;">
+            <input type="text" id="editArticleIdDisplay" readonly class="form-input-readonly">
           </div>
-          <div style="flex: 1; min-width: 180px;" class="form-group">
-            <label for="editArticleSampleIdDisplay"
-              style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
+          <div class="form-group flex-1-min-180">
+            <label for="editArticleSampleIdDisplay" class="form-label-upper-76">
               Sample ID (Partition Hash)
             </label>
-            <input type="text" id="editArticleSampleIdDisplay" readonly
-              style="background: var(--bg-surface); opacity: 0.85; font-family: var(--font-mono); font-size: 0.8rem; cursor: not-allowed;">
+            <input type="text" id="editArticleSampleIdDisplay" readonly class="form-input-readonly">
           </div>
         </div>
 
         <div class="form-group">
-          <label for="editArticleTitleInput"
-            style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
+          <label for="editArticleTitleInput" class="form-label-upper-78">
             Article Headline / Title
           </label>
-          <input type="text" id="editArticleTitleInput" required
-            style="width: 100%; font-size: 1rem; font-weight: 700; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-headline);">
+          <input type="text" id="editArticleTitleInput" required class="form-input-headline">
         </div>
 
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <div style="flex: 1; min-width: 150px;" class="form-group">
-            <label for="editArticleCategorySelect"
-              style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
+        <div class="flex-gap-10-wrap">
+          <div class="form-group flex-1-min-150">
+            <label for="editArticleCategorySelect" class="form-label-upper-76">
               Category / Wire Desk
             </label>
-            <select id="editArticleCategorySelect"
-              style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main);">
+            <select id="editArticleCategorySelect" class="form-control-styled">
               <option value="Politics">Politics &amp; Governance</option>
               <option value="Economy">Economy &amp; Business</option>
               <option value="Technology">Technology &amp; AI</option>
@@ -1889,23 +1854,18 @@
             </select>
           </div>
 
-          <div style="flex: 1; min-width: 150px;" class="form-group">
-            <label for="editArticleAuthorInput"
-              style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
+          <div class="form-group flex-1-min-150">
+            <label for="editArticleAuthorInput" class="form-label-upper-76">
               Author / Byline
             </label>
-            <input type="text" id="editArticleAuthorInput"
-              style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main);">
+            <input type="text" id="editArticleAuthorInput" class="form-control-styled">
           </div>
 
-          <div style="flex: 1; min-width: 180px;" class="form-group">
-            <label for="editArticleStatusSelect"
-              style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
+          <div class="form-group flex-1-min-180">
+            <label for="editArticleStatusSelect" class="form-label-upper-76">
               Editorial Review Status
             </label>
-            <select id="editArticleStatusSelect"
-              style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main);"
-              onchange="handleEditStatusChange()">
+            <select id="editArticleStatusSelect" class="form-control-styled" onchange="handleEditStatusChange()">
               <option value="PUBLISHED">✓ PUBLISHED (Live on Wire)</option>
               <option value="PENDING_ADMIN_REVIEW">⚖️ PENDING_ADMIN_REVIEW (Ambiguous)</option>
               <option value="BLOCKED_HIGH_RISK_FAKE">🚨 BLOCKED_HIGH_RISK_FAKE (Quarantined)</option>
@@ -1914,33 +1874,27 @@
         </div>
 
         <div class="form-group">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <label for="editArticleTextInput"
-              style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim);">
+          <div class="flex-between-center-wrap mb-4">
+            <label for="editArticleTextInput" class="form-label-upper-inline">
               Article Body / Content
             </label>
-            <span id="editArticleCharCount"
-              style="font-size: 0.72rem; color: var(--text-dim); font-family: var(--font-mono);">0 words</span>
+            <span id="editArticleCharCount" class="fs-072-mono-dim">0 words</span>
           </div>
-          <textarea id="editArticleTextInput" rows="8" required
-            style="width: 100%; padding: 12px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main); font-family: var(--font-editorial); font-size: 0.95rem; line-height: 1.5; resize: vertical;"
+          <textarea id="editArticleTextInput" rows="8" required class="form-textarea-editorial"
             oninput="updateEditCharCount()"></textarea>
         </div>
 
-        <div
-          style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(2, 132, 199, 0.06); border: 1px solid rgba(2, 132, 199, 0.2); border-radius: 6px;">
-          <input type="checkbox" id="editReverifyCheck" checked style="width: 16px; height: 16px; cursor: pointer;">
-          <label for="editReverifyCheck"
-            style="font-size: 0.82rem; color: var(--text-main); cursor: pointer; margin: 0;">
+        <div class="form-check-banner">
+          <input type="checkbox" id="editReverifyCheck" checked class="form-check-box">
+          <label for="editReverifyCheck" class="form-check-label">
             <strong>Re-evaluate with Dual-Track AI:</strong> Automatically calculate new DeBERTa-v3 stylometry +
             BGE-small neural factual consistency scores upon save.
           </label>
         </div>
 
         <!-- ACTION BUTTONS ROW -->
-        <div
-          style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap;">
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <div class="form-actions-between">
+          <div class="flex-gap-8-wrap">
             <button type="submit" class="btn btn-primary" id="btnSaveArticleEdit">
               <span>💾</span> Save &amp; Update Article
             </button>
@@ -1948,7 +1902,7 @@
               <span>⚡</span> Send to Unlearning Workbench
             </button>
           </div>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <div class="flex-gap-8-wrap">
             <button type="button" class="btn btn-crimson" onclick="deleteArticleFromEditor()">
               <span>🗑️</span> Purge Story
             </button>
@@ -1964,7 +1918,7 @@
   <!-- =====================================================================
        LOGIN / REGISTER MODAL
        ===================================================================== -->
-  <div class="modal-backdrop" id="authModal" style="display: none;" onclick="closeModalOnBackdrop(event, 'authModal')">
+  <div class="modal-backdrop ui-hidden" id="authModal">
     <div class="auth-modal-card">
       <button type="button" class="modal-close-btn" onclick="closeAuthModal()" aria-label="Close authentication modal">×</button>
 
@@ -1995,12 +1949,12 @@
 
       <!-- LOGIN / REGISTER FORM -->
       <form id="loginForm" onsubmit="handleAuthSubmit(event)">
-        <div class="form-group" id="groupName" style="display: none;">
+        <div class="form-group ui-hidden" id="groupName">
           <label for="authNameInput">Full Name</label>
-          <input type="text" id="authNameInput" placeholder="Priya Sharma">
+          <input type="text" id="authNameInput" autocomplete="name" placeholder="Priya Sharma">
         </div>
 
-        <div class="form-group" id="groupRole" style="display: none;">
+        <div class="form-group ui-hidden" id="groupRole">
           <label for="authRoleSelect">Account Type / Platform Role</label>
           <select id="authRoleSelect">
             <option value="JOURNALIST">Citizen Journalist / Reader (Standard News Platform)</option>
@@ -2010,12 +1964,12 @@
 
         <div class="form-group">
           <label for="authEmailInput">Email Address</label>
-          <input type="email" id="authEmailInput" placeholder="reporter@times.com" required value="reporter@times.com">
+          <input type="email" id="authEmailInput" autocomplete="email" placeholder="reporter@times.com" required value="reporter@times.com">
         </div>
 
         <div class="form-group">
           <label for="authPasswordInput">Password</label>
-          <input type="password" id="authPasswordInput" placeholder="••••••••" required value="user123">
+          <input type="password" id="authPasswordInput" autocomplete="current-password" placeholder="••••••••" required value="user123">
         </div>
 
         <button type="submit" class="btn btn-primary btn-block" id="authSubmitBtn">
@@ -2028,47 +1982,37 @@
   <!-- =====================================================================
        CHRONOLOGICAL KNOWLEDGE GRAPH VISUALIZER MODAL
        ===================================================================== -->
-  <div class="modal-backdrop" id="knowledgeGraphModal" style="display: none;"
-    onclick="closeModalOnBackdrop(event, 'knowledgeGraphModal')">
-    <div class="auth-modal-card" style="max-width: 900px; width: 95%;">
+  <div class="modal-backdrop ui-hidden" id="knowledgeGraphModal">
+    <div class="auth-modal-card modal-card-900">
       <button type="button" class="modal-close-btn" onclick="closeKnowledgeGraphModal()" aria-label="Close knowledge graph modal">×</button>
       <div class="auth-header">
-        <div
-          style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
+        <div class="flex-between-start-wrap">
           <div>
             <h2>🕸️ Chronological Entity Knowledge Graph</h2>
             <p class="auth-sub">Interactive visual network of historical anchors, sovereign entities, verified events,
               and debunked hoaxes.</p>
           </div>
-          <div
-            style="font-size: 0.75rem; background: rgba(2, 132, 199, 0.12); border: 1px solid var(--accent-cyan); padding: 4px 10px; border-radius: 4px; color: var(--accent-cyan);"
-            id="graphBackendBadge">
+          <div class="graph-backend-pill" id="graphBackendBadge">
             Backend: Embedded NetworkX Engine
           </div>
         </div>
       </div>
 
-      <div style="display: flex; gap: 12px; margin-bottom: 12px; font-size: 0.78rem; flex-wrap: wrap;">
-        <span style="display: inline-flex; align-items: center; gap: 5px;"><span
-            style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #00e5ff;"></span>
+      <div class="graph-legend-row">
+        <span class="legend-pill-item"><span class="legend-dot-circle dot-cyan"></span>
           Sovereign Entities</span>
-        <span style="display: inline-flex; align-items: center; gap: 5px;"><span
-            style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #00e676;"></span>
+        <span class="legend-pill-item"><span class="legend-dot-circle dot-green"></span>
           Verified Historical Milestones</span>
-        <span style="display: inline-flex; align-items: center; gap: 5px;"><span
-            style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ff1744;"></span>
+        <span class="legend-pill-item"><span class="legend-dot-circle dot-crimson"></span>
           Fabricated Hoax Records</span>
       </div>
 
-      <div id="graphCanvasContainer"
-        style="background: rgba(10, 15, 25, 0.95); border: 1px solid var(--border-subtle); border-radius: 8px; height: 420px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;">
-        <svg id="graphSvg" width="100%" height="100%" viewBox="0 0 850 420" style="display: block;"></svg>
-        <div id="graphLoadingNotice" style="position: absolute; color: var(--text-dim); font-size: 0.9rem;">Loading
-          Knowledge Graph...</div>
+      <div id="graphCanvasContainer" class="graph-canvas-wrap">
+        <svg id="graphSvg" width="100%" height="100%" viewBox="0 0 850 420" class="graph-svg-canvas"></svg>
+        <div id="graphLoadingNotice" class="graph-loading-notice">Loading Knowledge Graph...</div>
       </div>
 
-      <div id="graphNodeInspector"
-        style="margin-top: 14px; padding: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: 6px; font-size: 0.82rem; min-height: 48px; display: flex; align-items: center; justify-content: space-between;">
+      <div id="graphNodeInspector" class="graph-node-inspector">
         <div id="inspectorDetails"><em>Click any node in the graph above to inspect its chronological anchor details and
             verification status.</em></div>
         <button type="button" class="btn btn-secondary btn-xs" onclick="fetchAndRenderKnowledgeGraph()">🔄 Redraw Graph</button>
@@ -2079,9 +2023,8 @@
   <!-- =====================================================================
        LIVE NEWS API CONFIGURATION MODAL
        ===================================================================== -->
-  <div class="modal-backdrop" id="apiConfigModal" style="display: none;"
-    onclick="closeModalOnBackdrop(event, 'apiConfigModal')">
-    <div class="auth-modal-card" style="max-width: 520px;">
+  <div class="modal-backdrop ui-hidden" id="apiConfigModal">
+    <div class="auth-modal-card modal-card-520">
       <button type="button" class="modal-close-btn" onclick="closeApiConfigModal()" aria-label="Close API configuration modal">×</button>
       <div class="auth-header">
         <h2>📡 Live News Wire &amp; Fact-Check API Status</h2>
@@ -2089,13 +2032,12 @@
           Wikidata, Open-Meteo).</p>
       </div>
 
-      <div id="apiStatusBadges" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;">
+      <div id="apiStatusBadges" class="api-badges-row">
         <span class="badge-pill badge-green">✓ Public RSS Feeds Active</span>
         <span class="badge-pill badge-cyan">Checking API status...</span>
       </div>
 
-      <div
-        style="background: rgba(2, 132, 199, 0.08); border-left: 3px solid var(--accent-cyan); padding: 12px; border-radius: 4px; margin-bottom: 16px; font-size: 0.84rem; line-height: 1.5;">
+      <div class="api-info-banner">
         <strong>💡 Active Live Feed &amp; Verification Stack:</strong><br>
         • Zero-key real-time ingestion polls The Hindu, Times of India, Indian Express, NDTV, BBC Hindi/Telugu/World,
         Reuters India, PIB India, Google News Topic RSS, Wikidata &amp; Open-Meteo.<br>
@@ -2110,31 +2052,31 @@
             autocomplete="off">
         </div>
 
-        <div class="form-group" style="margin-top: 10px;">
+        <div class="form-group mt-10">
           <label for="cfgTheNewsApiToken">TheNewsAPI Token (Optional)</label>
           <input type="text" id="cfgTheNewsApiToken" placeholder="Leave blank to preserve configured token"
             autocomplete="off">
         </div>
 
-        <div class="form-group" style="margin-top: 10px;">
+        <div class="form-group mt-10">
           <label for="cfgFactCheckApiKey">Google Fact Check Tools API Key (Optional)</label>
           <input type="text" id="cfgFactCheckApiKey" placeholder="Leave blank to preserve configured key"
             autocomplete="off">
         </div>
 
-        <div class="form-group" style="margin-top: 10px;">
+        <div class="form-group mt-10">
           <label for="cfgNewsApiKey">NewsAPI.org Key (Optional)</label>
           <input type="text" id="cfgNewsApiKey" placeholder="e.g. 8a34bc1234567890abcdef..." autocomplete="off">
         </div>
 
-        <div class="form-group" style="margin-top: 10px;">
+        <div class="form-group mt-10">
           <label for="cfgGnewsApiKey">GNews.io Token (Optional)</label>
           <input type="text" id="cfgGnewsApiKey" placeholder="e.g. d41d8cd98f00b204e9800998ecf8427e..."
             autocomplete="off">
         </div>
 
-        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px;">
-          <button type="submit" class="btn btn-primary" style="flex: 1 1 200px;">
+        <div class="flex-gap-10-wrap mt-18">
+          <button type="submit" class="btn btn-primary flex-1-min-200">
             Save &amp; Sync Live Wire Now
           </button>
           <button type="button" class="btn btn-secondary" onclick="closeApiConfigModal()">
@@ -2148,7 +2090,7 @@
   <!-- =====================================================================
        REAL-TIME NEWS READER AUDIO ANCHOR (BROADSHEET TTS)
        ===================================================================== -->
-  <div id="newsReaderAnchorBar" class="news-reader-anchor-bar" style="display: none;">
+  <div id="newsReaderAnchorBar" class="news-reader-anchor-bar ui-hidden">
     <div class="anchor-profile">
       <div class="anchor-avatar-pulse">
         <span class="anchor-icon">🎙️</span>
@@ -2190,66 +2132,52 @@
   <!-- =====================================================================
        CITIZEN OUTDATED / REMOVAL REQUEST MODAL (RIGHT TO BE FORGOTTEN)
        ===================================================================== -->
-  <div class="modal-backdrop" id="removalRequestModal" style="display: none;"
-    onclick="closeModalOnBackdrop(event, 'removalRequestModal')">
-    <div class="auth-modal-card" style="max-width: 540px; width: 92%;">
+  <div class="modal-backdrop ui-hidden" id="removalRequestModal">
+    <div class="auth-modal-card modal-card-540">
       <button type="button" class="modal-close-btn" onclick="closeRemovalRequestModal()" aria-label="Close removal request modal">×</button>
       <div class="auth-header">
-        <h2 style="font-size: 1.35rem; margin: 0;">🚩 Request News Retraction / Removal</h2>
-        <p class="auth-sub" style="margin-top: 4px;">
+        <h2 class="fs-135-title">🚩 Request News Retraction / Removal</h2>
+        <p class="auth-sub mt-4">
           Exercise your Right to be Forgotten. Submit this story to the Chief Fact-Checking Editor for machine
           unlearning review.
         </p>
       </div>
-      <form id="removalRequestForm" onsubmit="handleRemovalRequestSubmit(event)"
-        style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px;">
+      <form id="removalRequestForm" onsubmit="handleRemovalRequestSubmit(event)" class="flex-col-gap-12">
         <input type="hidden" id="removalModalNewsId">
         <div class="form-group">
-          <label for="removalModalTitle"
-            style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
+          <label for="removalModalTitle" class="form-label-upper-78">
             Target Article
           </label>
-          <input type="text" id="removalModalTitle" readonly
-            style="background: var(--bg-surface); opacity: 0.85; font-size: 0.86rem; cursor: not-allowed;">
+          <input type="text" id="removalModalTitle" readonly class="form-control-styled form-input-readonly-sm">
         </div>
         <div class="form-group">
-          <label for="removalReasonSelect"
-            style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
+          <label for="removalReasonSelect" class="form-label-upper-78">
             Removal Grounds / Mandate
           </label>
-          <select id="removalReasonSelect"
-            style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main);">
+          <select id="removalReasonSelect" class="form-control-styled">
             <option value="OUTDATED_INFO">Outdated or Superseded Information</option>
             <option value="DEFAMATORY_RETRACTED">Retracted / Disputed Factual Allegation</option>
             <option value="PRIVACY_REQUEST">Privacy Request (Right to be Forgotten)</option>
             <option value="CITIZEN_CONTEST">Citizen Factual Contest / Correction</option>
           </select>
         </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <div style="flex: 1 1 180px; min-width: 0;" class="form-group">
-            <label for="removalRequesterName"
-              style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">Your
-              Name / Alias</label>
-            <input type="text" id="removalRequesterName" placeholder="Concerned Reader"
-              style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main);">
+        <div class="flex-gap-10-wrap">
+          <div class="form-group flex-1-min-180">
+            <label for="removalRequesterName" class="form-label-upper-78">Your Name / Alias</label>
+            <input type="text" id="removalRequesterName" placeholder="Concerned Reader" class="form-control-styled">
           </div>
-          <div style="flex: 1 1 180px; min-width: 0;" class="form-group">
-            <label for="removalRequesterEmail"
-              style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">Email
-              (For Audit Receipt)</label>
-            <input type="email" id="removalRequesterEmail" placeholder="reader@domain.com"
-              style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main);">
+          <div class="form-group flex-1-min-180">
+            <label for="removalRequesterEmail" class="form-label-upper-78">Email (For Audit Receipt)</label>
+            <input type="email" id="removalRequesterEmail" placeholder="reader@domain.com" class="form-control-styled">
           </div>
         </div>
         <div class="form-group">
-          <label for="removalDetailsInput"
-            style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">Additional
-            Context or Evidence</label>
+          <label for="removalDetailsInput" class="form-label-upper-78">Additional Context or Evidence</label>
           <textarea id="removalDetailsInput" rows="3"
             placeholder="Explain why this article is outdated, retracted, or infringes privacy..."
-            style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main); font-family: inherit; font-size: 0.85rem;"></textarea>
+            class="form-control-styled form-textarea-clean"></textarea>
         </div>
-        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px;">
+        <div class="flex-end-gap-8">
           <button type="button" class="btn btn-secondary" onclick="closeRemovalRequestModal()">Cancel</button>
           <button type="submit" class="btn btn-amber" id="btnSubmitRemoval">
             <span>🚩</span> Submit Removal Request
