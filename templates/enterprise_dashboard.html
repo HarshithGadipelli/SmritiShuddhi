@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0b1220">
-  <title>SMRITI SHUDDHI (स्मृति शुद्धि) // Real-Time AI News & Exact Machine Unlearning Platform</title>
+  <title>SMRITI SHUDDHI (स्मृति शुद्धि) // Real-Time AI News &amp; Exact Machine Unlearning Platform</title>
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-weight='bold' font-size='34' fill='%23f59e0b'%3ES%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -78,7 +78,7 @@
                     <span class="mode-icon">📜</span>
                     <span class="mode-info">
                       <strong>Realistic Paper Mode</strong>
-                      <small>Unbleached newsprint & ink grain</small>
+                      <small>Unbleached newsprint &amp; ink grain</small>
                     </span>
                     <span class="mode-check" id="checkModePaper">✓</span>
                   </button>
@@ -105,7 +105,7 @@
 
               <!-- MULTILINGUAL WIRE LANGUAGE -->
               <div class="drawer-section">
-                <div class="drawer-section-title">🌐 Wire & Interface Language:</div>
+                <div class="drawer-section-title">🌐 Wire &amp; Interface Language:</div>
                 <div class="drawer-lang-grid">
                   <button type="button" class="drawer-lang-btn active" id="btnLangEn" onclick="setUiLanguage('en')">
                     <span>🇮🇳 English</span>
@@ -136,7 +136,6 @@
           </div>
         </div>
       </div>
-      <template></template>
       <div class="masthead-main">
         <!-- ILLUSTRATIVE BRAIN EMBLEM (SMRITI: NEURAL MEMORY & COGNITIVE KNOWLEDGE) -->
         <div class="masthead-seal left-seal"
@@ -232,19 +231,19 @@
             released on ISSDC portal for global researchers.</span>
           <span class="breaking-item">🌡️ <strong>IMD WARNING:</strong> Severe heatwave advisory active across northern
             states; public urged to take precautions.</span>
-          <span class="breaking-item">⚡ <strong>MACHINE UNLEARNING:</strong> 5 strategies active: Baseline Retrain, SISA
-            Partitioning, Decremental SVM, Modular LoRA & Unified Hybrid.</span>
+          <span class="breaking-item">⚡ <strong>MACHINE UNLEARNING:</strong> 7 strategies active: Baseline Retrain, S3T
+            SISA Partitioning, Cholesky / Woodbury SVM, SIFT-Mask LoRA, Hybrid v1, DaRE-RF &amp; Proposed v2 Master.</span>
         </div>
       </div>
       <div class="breaking-actions-group">
-        <button class="live-sync-btn" onclick="syncLiveNews()" title="Fetch live real-time RSS news wire">
+        <button type="button" class="live-sync-btn" onclick="syncLiveNews()" title="Fetch live real-time RSS news wire">
           <span id="syncIcon">🔄</span> <span id="syncBtnText">Sync Live Wire</span>
         </button>
-        <button class="live-sync-btn api-settings-btn" onclick="openApiConfigModal()"
-          title="View live news & fact-check API connections">
+        <button type="button" class="live-sync-btn api-settings-btn" onclick="openApiConfigModal()"
+          title="View live news &amp; fact-check API connections">
           <span>⚙️</span> <span>API Settings</span>
         </button>
-        <button class="live-sync-btn graph-visual-btn" onclick="openKnowledgeGraphModal()"
+        <button type="button" class="live-sync-btn graph-visual-btn" onclick="openKnowledgeGraphModal()"
           title="Explore Chronological Entity Knowledge Graph visually" style="color: var(--accent-cyan);">
           <span>🕸️</span> <span>Knowledge Graph</span>
         </button>
@@ -256,21 +255,21 @@
          ===================================================================== -->
     <nav class="newspaper-nav-bar">
       <div class="nav-links">
-        <button class="nav-tab active" id="tabWireBtn" onclick="switchTab('wire')">
+        <button type="button" class="nav-tab active" id="tabWireBtn" onclick="switchTab('wire')">
           <span class="tab-icon">📰</span> <span id="tabWireText">Front Page Wire</span>
         </button>
-        <button class="nav-tab" id="tabIngestBtn" onclick="switchTab('ingest')">
-          <span class="tab-icon">✍️</span> <span id="tabIngestText">Submit News & Scan</span>
+        <button type="button" class="nav-tab" id="tabIngestBtn" onclick="switchTab('ingest')">
+          <span class="tab-icon">✍️</span> <span id="tabIngestText">Submit News &amp; Scan</span>
         </button>
-        <button class="nav-tab" id="tabSubmissionsBtn" onclick="switchTab('submissions')">
+        <button type="button" class="nav-tab" id="tabSubmissionsBtn" onclick="switchTab('submissions')">
           <span class="tab-icon">📂</span> <span id="tabSubmissionsText">My Submissions</span>
           <span class="nav-badge" id="mySubmissionsCount">0</span>
         </button>
-        <button class="nav-tab admin-only-tab" id="tabAdminBtn" onclick="switchTab('admin')">
+        <button type="button" class="nav-tab admin-only-tab" id="tabAdminBtn" onclick="switchTab('admin')">
           <span class="tab-icon">🛡️</span> <span id="tabAdminText">Admin Research Lab &amp; Unlearning</span>
           <span class="nav-badge badge-crimson" id="adminPendingBadge">0</span>
         </button>
-        <button class="nav-tab admin-only-tab" id="tabAuditBtn" onclick="switchTab('audit')">
+        <button type="button" class="nav-tab admin-only-tab" id="tabAuditBtn" onclick="switchTab('audit')">
           <span class="tab-icon">📡</span> <span id="tabAuditText">System Telemetry Stream</span>
         </button>
       </div>
@@ -278,8 +277,8 @@
       <!-- LIVE SEARCH BAR -->
       <div class="nav-search-box">
         <span class="search-icon">🔍</span>
-        <input type="text" id="newsSearchInput" placeholder="Search dispatches & topics..."
-          oninput="handleNewsSearch(event)">
+        <input type="text" id="newsSearchInput" placeholder="Search dispatches &amp; topics..."
+          aria-label="Search dispatches and topics" oninput="handleNewsSearch(event)">
       </div>
 
       <!-- Live Pipeline Health Meters -->
@@ -294,7 +293,7 @@
         </div>
         <div class="meter-chip">
           <span class="meter-label">UNLEARN:</span>
-          <span class="meter-val accent-cyan">5-Strategy Hybrid</span>
+          <span class="meter-val accent-cyan">7-Strategy Proposed v2</span>
         </div>
       </div>
 
@@ -340,13 +339,13 @@
             transparent plain-English explanations and full Right-to-be-Forgotten correction controls.
           </div>
           <div class="anchor-actions-bar" style="flex-wrap: wrap;">
-            <button class="btn btn-primary btn-sm" onclick="switchTab('ingest')">
+            <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('ingest')">
               <span>✍️</span> <span id="anchorBtnSubmit">Verify Headline, Text, or URL</span>
             </button>
-            <button class="btn btn-secondary btn-sm" onclick="syncLiveNews()">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="syncLiveNews()">
               <span>🔄</span> <span id="anchorBtnSync">Refresh Live News Feeds</span>
             </button>
-            <button class="btn btn-amber btn-sm admin-only-ui" onclick="switchTab('admin')">
+            <button type="button" class="btn btn-amber btn-sm admin-only-ui" onclick="switchTab('admin')">
               <span>🛡️</span> <span id="anchorBtnUnlearn">Open Admin Unlearning Lab</span>
             </button>
           </div>
@@ -358,7 +357,8 @@
         <div class="wire-search-input-group" style="gap: 8px;">
           <span class="wire-search-icon">🔍</span>
           <input type="text" id="frontPageSearchInput" class="wire-search-input"
-            placeholder="Search approved wire & local DB OR press Enter / 'Live Topic Search' for any keyword (e.g., 'Dodla', 'Nadergul', 'AI News', 'Hyderabad')..."
+            aria-label="Search approved news wire or live topic"
+            placeholder="Search approved wire &amp; local DB OR press Enter / 'Live Topic Search' for any keyword (e.g., 'Dodla', 'Nadergul', 'AI News', 'Hyderabad')..."
             oninput="handleFrontPageSearch(event)" onkeydown="if(event.key==='Enter'){searchLiveTopic(this.value);}">
           <button type="button" class="btn btn-primary btn-xs"
             onclick="searchLiveTopic(document.getElementById('frontPageSearchInput').value)"
@@ -386,25 +386,25 @@
         <!-- CATEGORY FILTER PILLS -->
         <div class="category-filters-bar">
           <span class="filter-label" id="lblSectionsFilter">Sections:</span>
-          <button class="cat-pill active" onclick="filterCategory('All')">All Stories</button>
-          <button class="cat-pill" onclick="filterCategory('Governance & Policy')">India &amp; Policy</button>
-          <button class="cat-pill" onclick="filterCategory('World News')">World &amp; Geopolitics</button>
-          <button class="cat-pill" onclick="filterCategory('Technology & AI')">Technology &amp; AI</button>
-          <button class="cat-pill" onclick="filterCategory('Banking & Economy')">Finance &amp; Business</button>
-          <button class="cat-pill" onclick="filterCategory('Entertainment & Cinema')">Film &amp; Cinema</button>
-          <button class="cat-pill" onclick="filterCategory('Sports')">Sports</button>
-          <button class="cat-pill" onclick="filterCategory('Science & Space')">Science &amp; Space</button>
-          <button class="cat-pill" onclick="filterCategory('Weather & Safety')">Weather</button>
-          <button class="cat-pill" onclick="filterCategory('BOOKMARKS')">🔖 Saved</button>
+          <button type="button" class="cat-pill active" onclick="filterCategory('All')">All Stories</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Governance &amp; Policy')">India &amp; Policy</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('World News')">World &amp; Geopolitics</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Technology &amp; AI')">Technology &amp; AI</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Banking &amp; Economy')">Finance &amp; Business</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Entertainment &amp; Cinema')">Film &amp; Cinema</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Sports')">Sports</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Science &amp; Space')">Science &amp; Space</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Weather &amp; Safety')">Weather</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('BOOKMARKS')">🔖 Saved</button>
         </div>
 
         <!-- LANGUAGE FILTER PILLS -->
         <div class="language-filters-bar">
           <span class="filter-label" id="lblLangFilter">Language:</span>
-          <button class="lang-pill active" id="langAllBtn" onclick="filterLanguage('All')">🌐 All</button>
-          <button class="lang-pill" id="langEnBtn" onclick="filterLanguage('English')">🇮🇳 English</button>
-          <button class="lang-pill" id="langHiBtn" onclick="filterLanguage('Hindi')">🇮🇳 हिंदी (Hindi)</button>
-          <button class="lang-pill" id="langTeBtn" onclick="filterLanguage('Telugu')">🇮🇳 తెలుగు (Telugu)</button>
+          <button type="button" class="lang-pill active" id="langAllBtn" onclick="filterLanguage('All')">🌐 All</button>
+          <button type="button" class="lang-pill" id="langEnBtn" onclick="filterLanguage('English')">🇮🇳 English</button>
+          <button type="button" class="lang-pill" id="langHiBtn" onclick="filterLanguage('Hindi')">🇮🇳 हिंदी (Hindi)</button>
+          <button type="button" class="lang-pill" id="langTeBtn" onclick="filterLanguage('Telugu')">🇮🇳 తెలుగు (Telugu)</button>
         </div>
       </div>
 
@@ -418,7 +418,7 @@
             <span class="verification-badge badge-verified" id="heroVerifiedBadge">
               <span class="badge-icon">✓</span> SMRITI SHUDDHI VERIFIED • 92% AUTHENTIC
             </span>
-            <span class="hero-category-tag" id="heroCategory">Science & Space</span>
+            <span class="hero-category-tag" id="heroCategory">Science &amp; Space</span>
           </div>
           <div class="hero-content">
             <div class="hero-byline">
@@ -442,8 +442,8 @@
                   title="Listen to Lead Story read by AI News Anchor">
                   🎙️ Listen
                 </button>
-                <button class="admin-only-ui btn btn-secondary btn-xs" id="btnEditHeroStory" style="display: none;"
-                  onclick="event.stopPropagation(); if (state.allNews && state.allNews.length) openEditModal(state.allNews[0].news_id);"
+                <button type="button" class="admin-only-ui btn btn-secondary btn-xs" id="btnEditHeroStory" style="display: none;"
+                  onclick="event.stopPropagation(); if (state.allNews &amp;&amp; state.allNews.length) openEditModal(state.allNews[0].news_id);"
                   title="Edit front-page lead story">
                   ✏️ Edit Lead Story
                 </button>
@@ -467,7 +467,7 @@
 
       <!-- MAIN STORIES 3-COLUMN GRID -->
       <div class="section-divider">
-        <h3 class="section-divider-title">Dispatches & Verified Investigations</h3>
+        <h3 class="section-divider-title">Dispatches &amp; Verified Investigations</h3>
         <span class="section-divider-line"></span>
       </div>
 
@@ -484,7 +484,7 @@
         <!-- LEFT: INPUT FORM & DOCUMENT UPLOAD -->
         <div class="ingest-panel">
           <div class="panel-header">
-            <h2>Citizen & Journalist Submission Gateway</h2>
+            <h2>Citizen &amp; Journalist Submission Gateway</h2>
             <span class="panel-tag tag-blue">Cognitive Integrity Gate</span>
           </div>
           <p class="panel-desc">
@@ -496,10 +496,10 @@
 
           <!-- UPLOAD MODE TOGGLE -->
           <div class="upload-mode-toggle">
-            <button class="mode-btn active" id="btnModeText" onclick="setIngestMode('text')">
+            <button type="button" class="mode-btn active" id="btnModeText" onclick="setIngestMode('text')">
               <span>✍️</span> Direct Text Input
             </button>
-            <button class="mode-btn" id="btnModeDoc" onclick="setIngestMode('document')">
+            <button type="button" class="mode-btn" id="btnModeDoc" onclick="setIngestMode('document')">
               <span>📄</span> Upload Document / Image (.pdf, .docx, .png, .json)
             </button>
           </div>
@@ -507,29 +507,29 @@
           <!-- QUICK TEST SAMPLES -->
           <div class="quick-samples">
             <span class="samples-label">Quick Test Scenarios:</span>
-            <button class="sample-btn btn-sample-real" onclick="loadSample('isro_chandrayaan')">Verified: ISRO
+            <button type="button" class="sample-btn btn-sample-real" onclick="loadSample('isro_chandrayaan')">Verified: ISRO
               Release</button>
-            <button class="sample-btn btn-sample-real" onclick="loadSample('imd_heatwave')">Verified: Weather
+            <button type="button" class="sample-btn btn-sample-real" onclick="loadSample('imd_heatwave')">Verified: Weather
               Alert</button>
-            <button class="sample-btn btn-sample-mod" onclick="loadSample('geopolitics_halftruth')">Half-Truth:
+            <button type="button" class="sample-btn btn-sample-mod" onclick="loadSample('geopolitics_halftruth')">Half-Truth:
               Geopolitical</button>
-            <button class="sample-btn btn-sample-mod" onclick="loadSample('transport_fare')">Moderate: Bus
+            <button type="button" class="sample-btn btn-sample-mod" onclick="loadSample('transport_fare')">Moderate: Bus
               Tariff</button>
-            <button class="sample-btn btn-sample-fake" onclick="loadSample('film_hoax')">Fake: Film &amp; OTT
+            <button type="button" class="sample-btn btn-sample-fake" onclick="loadSample('film_hoax')">Fake: Film &amp; OTT
               Hoax</button>
-            <button class="sample-btn btn-sample-fake" onclick="loadSample('global_weather_anomaly')">Fake: 62°C
+            <button type="button" class="sample-btn btn-sample-fake" onclick="loadSample('global_weather_anomaly')">Fake: 62°C
               Weather Anomaly</button>
-            <button class="sample-btn btn-sample-fake" onclick="loadSample('rbi_500')">Fake: RBI 500 Ban</button>
+            <button type="button" class="sample-btn btn-sample-fake" onclick="loadSample('rbi_500')">Fake: RBI 500 Ban</button>
           </div>
 
           <!-- DOCUMENT UPLOAD DROP-ZONE (VISIBLE IN DOC MODE) -->
           <div class="document-drop-zone" id="docDropZone" style="display: none;" onclick="triggerFilePicker(event)"
             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleFileDrop(event)">
-            <input type="file" id="filePicker"
+            <input type="file" id="filePicker" aria-label="Upload news document or screenshot file"
               accept=".txt,.md,.pdf,.docx,.csv,.tsv,.xlsx,.json,.xml,.html,.htm,.eml,.png,.jpg,.jpeg,.webp"
               style="display: none;" onchange="handleFileSelected(event)">
             <div class="drop-icon">📁</div>
-            <div class="drop-title">Drag & Drop News Document, Semi-Structured File, or Screenshot Here</div>
+            <div class="drop-title">Drag &amp; Drop News Document, Semi-Structured File, or Screenshot Here</div>
             <div class="drop-subtitle">Supports .pdf, .docx, .png, .jpg, .webp, .html, .eml, .xlsx, .csv, .json, .txt
               (Max 10MB)</div>
             <button type="button" class="btn btn-secondary btn-sm"
@@ -600,7 +600,7 @@
             </div>
 
             <div class="form-actions">
-              <button class="btn btn-primary" id="publishBtn" onclick="submitAndVerifyNews()">
+              <button type="button" class="btn btn-primary" id="publishBtn" onclick="submitAndVerifyNews()">
                 <span class="btn-icon">⚡</span> Run Cognitive Integrity Scan &amp; Verify
               </button>
               <label class="cache-bypass-label">
@@ -657,7 +657,7 @@
             <div class="citizen-checks-row">
               <div class="check-chip">
                 <span class="check-icon">✓</span>
-                <span>Government & Wire Cross-Check</span>
+                <span>Government &amp; Wire Cross-Check</span>
               </div>
               <div class="check-chip">
                 <span class="check-icon">✓</span>
@@ -670,10 +670,10 @@
             </div>
 
             <div class="citizen-receipt-actions">
-              <button class="btn btn-primary btn-sm" onclick="switchTab('wire')">
+              <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('wire')">
                 <span>📰</span> View Front Page Wire
               </button>
-              <button class="btn btn-secondary btn-sm" onclick="switchTab('submissions')">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('submissions')">
                 <span>📂</span> View My Submissions
               </button>
             </div>
@@ -754,7 +754,7 @@
             <!-- EXTENDED PART 1 VERIFIER SIGNALS -->
             <div class="xai-box" id="extendedSignalsPanel"
               style="display: none; margin-top: 10px; border-left: 3px solid var(--accent-cyan);">
-              <div class="xai-header">🛡️ Extended Part 1 Neural & External Verifier Signals</div>
+              <div class="xai-header">🛡️ Extended Part 1 Neural &amp; External Verifier Signals</div>
               <div id="extendedSignalsGrid"
                 style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; margin-top: 8px; font-size: 0.8rem;">
               </div>
@@ -801,11 +801,11 @@
     <section class="view-section" id="viewSubmissions">
       <div class="submissions-header">
         <div>
-          <h2>My Submitted Articles & Live Status</h2>
+          <h2>My Submitted Articles &amp; Live Status</h2>
           <p class="section-desc">Track real-time publishing status, verification certificates, and review decisions for
             articles you uploaded.</p>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="switchTab('ingest')">
+        <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('ingest')">
           <span>✍️</span> Submit New Story
         </button>
       </div>
@@ -823,7 +823,7 @@
       <div class="admin-top-banner">
         <div>
           <span class="admin-badge">🛡️ CHIEF FACT-CHECKER CONTROL CENTER</span>
-          <h2>Editorial Review & Exact Machine Unlearning Engine</h2>
+          <h2>Editorial Review &amp; Exact Machine Unlearning Engine</h2>
         </div>
         <div class="admin-quick-stats">
           <div class="stat-mini">
@@ -862,7 +862,7 @@
           <!-- QUEUE 2: MODERATE RISK REVIEW -->
           <div class="admin-card">
             <div class="card-header header-amber">
-              <h3>⚖️ Ambiguous & Moderate-Risk Queue (Editorial Approval)</h3>
+              <h3>⚖️ Ambiguous &amp; Moderate-Risk Queue (Editorial Approval)</h3>
               <span class="badge-pill badge-amber" id="pendingQueueBadge">1 Item</span>
             </div>
             <p class="card-caption">
@@ -891,7 +891,7 @@
           <div class="admin-card">
             <div class="card-header header-amber"
               style="background: rgba(245, 158, 11, 0.08); border-left: 4px solid var(--accent-amber);">
-              <h3>🚩 Outdated & Removal Requests (Right to be Forgotten)</h3>
+              <h3>🚩 Outdated &amp; Removal Requests (Right to be Forgotten)</h3>
               <span class="badge-pill badge-amber" id="removalQueueBadge">0 Requests</span>
             </div>
             <p class="card-caption">
@@ -931,7 +931,7 @@
                 <button class="btn btn-amber btn-xs" type="button" onclick="sendCopilotShortcut('unlearn_top')">⚡
                   Unlearn Top Story</button>
                 <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('inspect_db')">🔍
-                  Inspect DB & Cache</button>
+                  Inspect DB &amp; Cache</button>
               </div>
               <!-- CONVERSATION / RESPONSE BOX -->
               <div id="copilotResponseBox"
@@ -943,7 +943,7 @@
               <!-- PROMPT INPUT ROW -->
               <form onsubmit="handleCopilotSubmit(event)"
                 style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
-                <input type="text" id="copilotQueryInput"
+                <input type="text" id="copilotQueryInput" aria-label="Ask Chief Fact-Checker AI Copilot"
                   placeholder="Ask Copilot about models, queues, MIA risk, or database state..."
                   style="flex: 1 1 200px; min-width: 0; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main); font-size: 0.84rem;">
                 <button type="submit" class="btn btn-primary btn-sm" id="btnCopilotSend">
@@ -956,7 +956,7 @@
           <div class="admin-card unlearning-workbench" id="unlearningWorkbenchCard">
             <div class="card-header header-green" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
               <div>
-                <h3>Exact Machine Unlearning Workbench (5-Strategy Suite)</h3>
+                <h3>Exact Machine Unlearning Workbench (7-Strategy Suite)</h3>
                 <span class="badge-pill badge-green">Exact Removal Guarantee • Live &amp; Real-Time Capable</span>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -988,6 +988,7 @@
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 <select id="adminArticleOriginFilter" onchange="loadAdminAllArticlesCatalog()"
+                  aria-label="Filter articles by origin" title="Filter articles by origin"
                   style="padding:6px 10px; border-radius:6px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-subtle); font-size:0.8rem;">
                   <option value="ALL">All Origins (Live + Seeded)</option>
                   <option value="REALTIME_WIRE">Real-Time RSS Wire</option>
@@ -995,9 +996,11 @@
                   <option value="EXISTING_CORPUS">Existing Seeded Archive</option>
                 </select>
                 <input type="text" id="adminArticleSearchInput" placeholder="Search headline, topic, or ID..."
+                  aria-label="Search catalog headline, topic, or ID"
                   oninput="filterAdminArticlesDropdown()"
                   style="flex:1 1 180px; min-width:140px; padding:6px 10px; border-radius:6px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-subtle); font-size:0.8rem;" />
                 <select id="adminAnyArticleSelect" onchange="onSelectAnyArticleFromCatalog()"
+                  aria-label="Select any article to inspect XAI and unlearn" title="Select any article"
                   style="flex:2 1 280px; min-width:200px; padding:6px 10px; border-radius:6px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-subtle); font-size:0.8rem;">
                   <option value="">-- Select any article to inspect XAI &amp; Unlearn --</option>
                 </select>
@@ -1013,7 +1016,7 @@
                 <span class="target-id" id="targetSampleIdDisplay">TARGET SAMPLE: Select or Load Story</span>
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                   <span class="badge-pill badge-crimson" id="targetRiskTag">AWAITING_TARGET</span>
-                  <button class="btn btn-secondary btn-xs" id="btnEditTargetArticle" onclick="openEditTargetArticle()"
+                  <button type="button" class="btn btn-secondary btn-xs" id="btnEditTargetArticle" onclick="openEditTargetArticle()"
                     title="Edit or review this target article">
                     <span>✏️</span> Edit Target Article
                   </button>
@@ -1068,7 +1071,8 @@
                 <div class="selector-header" style="flex-wrap: wrap; gap: 8px;">
                   <span class="selector-title">Or Manually Execute a Specific Algorithm / Batch Purge:</span>
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <select id="adminActiveStrategySelect"
+                    <select id="adminActiveStrategySelect" aria-label="Select active unlearning algorithm"
+                      title="Select active unlearning algorithm"
                       style="padding: 5px 10px; border-radius: 6px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle); font-size: 0.8rem;">
                       <option value="algorithm_6_proposed_hybrid">Algorithm 6: Proposed Unified v2 (Live Master)</option>
                       <option value="algorithm_4_hybrid">Algorithm 4: Unified Hybrid</option>
@@ -1078,8 +1082,8 @@
                       <option value="algorithm_3_lora">Algorithm 3: SIFT-Mask LoRA</option>
                       <option value="baseline_retrain">Baseline: Full Retrain</option>
                     </select>
-                    <button class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top 3</button>
-                    <button class="btn btn-amber btn-xs" onclick="executeSelectedUnlearning('all_benchmark')">
+                    <button type="button" class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top 3</button>
+                    <button type="button" class="btn btn-amber btn-xs" onclick="executeSelectedUnlearning('all_benchmark')">
                       <span>📊</span> Compare All Models
                     </button>
                   </div>
@@ -1087,7 +1091,7 @@
 
                 <div class="algorithm-cards-grid">
                   <!-- BASELINE RETRAIN -->
-                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('baseline_retrain')">
+                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('baseline_retrain')">
                     <div class="algo-family-tag tag-gray">REFERENCE BASELINE</div>
                     <div class="algo-name">🔄 Full Retraining</div>
                     <div class="algo-family">Exhaustive Optimization</div>
@@ -1096,7 +1100,7 @@
                   </button>
 
                   <!-- ALGORITHM 1: SISA -->
-                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_1_sisa')">
+                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_1_sisa')">
                     <div class="algo-family-tag tag-purple">FAMILY 1: PARTITIONING</div>
                     <div class="algo-name">🛡️ SISA Sharding</div>
                     <div class="algo-family">Data-Partitioning System</div>
@@ -1105,7 +1109,7 @@
                   </button>
 
                   <!-- ALGORITHM 2: DECREMENTAL SVM -->
-                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_2_svm')">
+                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_2_svm')">
                     <div class="algo-family-tag tag-cyan">FAMILY 2: ALGEBRAIC</div>
                     <div class="algo-name">⚡ Decremental SVM</div>
                     <div class="algo-family">Closed-Form Matrix Updates</div>
@@ -1114,7 +1118,7 @@
                   </button>
 
                   <!-- ALGORITHM 3: MODULAR LORA -->
-                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_3_lora')">
+                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_3_lora')">
                     <div class="algo-family-tag tag-green">FAMILY 3: MODULAR PEFT</div>
                     <div class="algo-name">🧩 Modular LoRA</div>
                     <div class="algo-family">Domain Slice Deactivation</div>
@@ -1123,7 +1127,7 @@
                   </button>
 
                   <!-- ALGORITHM 4: UNIFIED HYBRID -->
-                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
+                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
                     <div class="algo-family-tag tag-amber">LEGACY HYBRID</div>
                     <div class="algo-name">🚀 Hybrid Full-Stack</div>
                     <div class="algo-family">SISA LoRA + H⁻¹ + Vector Purge</div>
@@ -1132,7 +1136,7 @@
                   </button>
 
                   <!-- ALGORITHM 5: DARE-RF FOREST -->
-                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_5_dare_forest')">
+                  <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_5_dare_forest')">
                     <div class="algo-family-tag tag-green">FAMILY 4: TREE PRUNING</div>
                     <div class="algo-name">🌲 DaRE-RF Forest</div>
                     <div class="algo-family">140d Forensic Tree Exact Purge</div>
@@ -1141,7 +1145,7 @@
                   </button>
 
                   <!-- ALGORITHM 6: PROPOSED UNIFIED V2 MASTER -->
-                  <button class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_6_proposed_hybrid')">
+                  <button type="button" class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_6_proposed_hybrid')">
                     <div class="algo-family-tag tag-amber">PROPOSED LIVE MASTER</div>
                     <div class="algo-name">🏛️ Proposed Unified v2</div>
                     <div class="algo-family">Cholesky/Woodbury + DaRE + S3T + Merkle</div>
@@ -1179,11 +1183,10 @@
                 <div class="recommended-model-banner" id="recommendedModelBanner">
                   <div class="rec-banner-badge">⭐ ACTIVE PRODUCTION PROTOCOL</div>
                   <div class="rec-banner-content">
-                    <div class="rec-banner-title" id="recModelTitle">Algorithm 4: Unified Hybrid Engine (SISA LoRA + H⁻¹ +
-                      pgvector Purge)</div>
-                    <div class="rec-banner-desc" id="recModelDesc">Combines isolated PyTorch Rank-8 SISA retraining,
-                      Sherman-Morrison algebraic Hessian downdate, and vector/cache purge with chained SHA-256 ledger
-                      proofs.</div>
+                    <div class="rec-banner-title" id="recModelTitle">Algorithm 6: Proposed Unified v2 Master Hybrid
+                      (Cholesky/Woodbury + DaRE-RF + S3T SIFT-LoRA + Merkle)</div>
+                    <div class="rec-banner-desc" id="recModelDesc">Combines 524d Cholesky/Woodbury exact downdate,
+                      DaRE-RF subtree pruning, 2% S3T tail micro-slice SIFT-LoRA merging, ERASE Qdrant purge &amp; Merkle exclusion receipts.</div>
                   </div>
                 </div>
 
@@ -1234,10 +1237,10 @@
                   </div>
                   <div style="display:flex; gap:8px; flex-wrap:wrap;">
                     <button type="button" class="btn btn-primary btn-sm" onclick="prepareResearchDemoFromTarget()">
-                      🧬 Spawn 5 Duplicate Clones
+                      🧬 Spawn 7 Duplicate Clones
                     </button>
                     <button type="button" class="btn btn-amber btn-sm" id="btnRunAllDemoClones" onclick="runResearchDemoAlgorithm(null, true)" disabled>
-                      📊 Run All 5 Algorithms Separately
+                      📊 Run All 7 Algorithms Separately
                     </button>
                   </div>
                 </div>
@@ -1341,8 +1344,8 @@
             <!-- 6-STEP PHYSICAL PURGE ANIMATION STEPPER -->
             <div class="purge-stepper-box">
               <div class="stepper-header">
-                <h4>6-Step Hardware & Cache Purge Verification Sequence</h4>
-                <span class="badge-pill badge-amber">Physical Disk & Memory Eviction</span>
+                <h4>6-Step Hardware &amp; Cache Purge Verification Sequence</h4>
+                <span class="badge-pill badge-amber">Physical Disk &amp; Memory Eviction</span>
               </div>
 
               <div class="stepper-grid" id="stepperContainer">
@@ -1492,10 +1495,10 @@
                 margin influence, or active memory in the model parameters.
               </p>
               <div class="probe-input-row">
-                <input type="text" id="probeQueryInput"
+                <input type="text" id="probeQueryInput" aria-label="Enter headline or claim to probe model memory"
                   placeholder="Enter headline or claim to probe model parameters..."
                   value="VIRAL ALERT: RBI Invaliding All 500 Rupee Currency Notes Tonight">
-                <button class="btn btn-secondary btn-sm" onclick="probeModelMemory()">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="probeModelMemory()">
                   <span>⚡</span> Probe Model Memory
                 </button>
               </div>
@@ -1528,7 +1531,7 @@
             <div class="ledger-box" id="ledgerTableBox">
               <div class="ledger-header">
                 <h4>📜 Persistent Unlearning Audit Ledger</h4>
-                <button class="btn btn-secondary btn-xs" onclick="loadUnlearningLedger()">Refresh Ledger</button>
+                <button type="button" class="btn btn-secondary btn-xs" onclick="loadUnlearningLedger()">Refresh Ledger</button>
               </div>
               <div class="ledger-table-wrapper">
                 <table class="ledger-table">
@@ -1599,7 +1602,7 @@
         </p>
         <div class="terminal-window" id="auditTerminal">
           <div class="terminal-line"><span class="term-time">[System]</span> <span class="term-ev">SYSTEM_BOOT</span>:
-            Enterprise Dual-Track & Multi-Model Unlearning Server Online.</div>
+            Enterprise Dual-Track &amp; Multi-Model Unlearning Server Online.</div>
         </div>
       </div>
     </section>
@@ -1612,7 +1615,7 @@
     onclick="closeModalOnBackdrop(event, 'articleModal')">
     <div class="article-modal-card broadsheet-modal-card">
       <!-- STICKY CLOSE BUTTON — always visible at top right as the user scrolls -->
-      <button class="modal-close-btn" onclick="closeArticleModal()" title="Close" style="position: absolute; top: 14px; right: 14px; z-index: 100; flex-shrink: 0;">×</button>
+      <button type="button" class="modal-close-btn" onclick="closeArticleModal()" title="Close" aria-label="Close article modal" style="position: absolute; top: 14px; right: 14px; z-index: 100; flex-shrink: 0;">×</button>
 
       <!-- AUTHENTIC BROADSHEET MASTHEAD BANNER -->
       <div class="broadsheet-paper-header">
@@ -1623,7 +1626,7 @@
 
       <div class="modal-article-header">
         <div class="modal-meta-row">
-          <span class="modal-category" id="modalCategory">Science & Space</span> •
+          <span class="modal-category" id="modalCategory">Science &amp; Space</span> •
           <span class="modal-date" id="modalDate">November 3, 2026</span> •
           <span class="modal-reading-time" id="modalReadingTime">3 min read</span>
         </div>
@@ -1663,17 +1666,17 @@
             </div>
             <div class="audio-speed-group">
               <span class="speed-label" id="lblSpeedLabel">Speed:</span>
-              <button class="speed-btn active" data-speed="1.0" onclick="setAudioPlaybackSpeed(1.0, this)">1.0x</button>
-              <button class="speed-btn" data-speed="1.25" onclick="setAudioPlaybackSpeed(1.25, this)">1.25x</button>
-              <button class="speed-btn" data-speed="1.5" onclick="setAudioPlaybackSpeed(1.5, this)">1.5x</button>
+              <button type="button" class="speed-btn active" data-speed="1.0" onclick="setAudioPlaybackSpeed(1.0, this)">1.0x</button>
+              <button type="button" class="speed-btn" data-speed="1.25" onclick="setAudioPlaybackSpeed(1.25, this)">1.25x</button>
+              <button type="button" class="speed-btn" data-speed="1.5" onclick="setAudioPlaybackSpeed(1.5, this)">1.5x</button>
             </div>
           </div>
           <div class="audio-console-controls">
             <div class="audio-btn-cluster">
-              <button class="btn btn-audio-play" id="btnAudioSpeak" onclick="speakArticle()">
+              <button type="button" class="btn btn-audio-play" id="btnAudioSpeak" onclick="speakArticle()">
                 <span id="audioIcon">🔊</span> <span id="audioBtnText">Read Aloud</span>
               </button>
-              <button class="btn btn-audio-stop" id="btnAudioStop" onclick="stopAudioNarration()"
+              <button type="button" class="btn btn-audio-stop" id="btnAudioStop" onclick="stopAudioNarration()"
                 title="Stop narration">
                 <span>⏹</span> <span id="audioStopBtnText">Stop</span>
               </button>
@@ -1694,7 +1697,7 @@
       </div>
 
       <div class="modal-image-wrapper" id="modalImageWrapper">
-        <img src="" alt="Article Banner" id="modalImage" class="modal-banner-image">
+        <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Article Banner" id="modalImage" class="modal-banner-image">
       </div>
 
       <div class="modal-body-content broadsheet-body-content" id="modalBody">
@@ -1707,7 +1710,7 @@
           <div class="cert-seal">✓</div>
           <div>
             <h3 id="certHeadingText">SMRITI SHUDDHI EDITORIAL GUILD AUTHENTICITY CERTIFICATE</h3>
-            <span class="cert-subtext" id="certSubText">Verified Against Official Indian & International Public
+            <span class="cert-subtext" id="certSubText">Verified Against Official Indian &amp; International Public
               Registries</span>
           </div>
         </div>
@@ -1800,17 +1803,17 @@
             title="Flag outdated or request removal under Right to be Forgotten">
             <span>🚩</span> Request Removal
           </button>
-          <button class="btn btn-primary btn-sm" onclick="openEditModalFromReader()">
-            <span>✏️</span> Edit & Review Article
+          <button type="button" class="btn btn-primary btn-sm" onclick="openEditModalFromReader()">
+            <span>✏️</span> Edit &amp; Review Article
           </button>
-          <button class="btn btn-amber btn-sm" id="btnModalSendWorkbench" onclick="sendCurrentModalToWorkbench()">
+          <button type="button" class="btn btn-amber btn-sm" id="btnModalSendWorkbench" onclick="sendCurrentModalToWorkbench()">
             <span>⚡</span> Load into Unlearning Workbench
           </button>
-          <button class="btn btn-secondary btn-sm" onclick="sendCurrentModalToResearchDemo()">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="sendCurrentModalToResearchDemo()">
             <span>🧪</span> Test in Research Demo
           </button>
-          <button class="btn btn-crimson btn-sm" onclick="directPurgeCurrentModalArticle()">
-            <span>🗑️</span> Direct Purge & Delete
+          <button type="button" class="btn btn-crimson btn-sm" onclick="directPurgeCurrentModalArticle()">
+            <span>🗑️</span> Direct Purge &amp; Delete
           </button>
         </div>
       </div>
@@ -1823,11 +1826,11 @@
   <div class="modal-backdrop" id="editArticleModal" style="display: none;"
     onclick="closeModalOnBackdrop(event, 'editArticleModal')">
     <div class="auth-modal-card editorial-edit-modal-card" style="max-width: 680px; width: 92%;">
-      <button class="modal-close-btn" onclick="closeEditModal()">×</button>
+      <button type="button" class="modal-close-btn" onclick="closeEditModal()" aria-label="Close edit modal">×</button>
 
       <div class="auth-header">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px;">
-          <h2 style="font-size: 1.35rem; margin: 0;">📰 Editorial Review & Article Editor</h2>
+          <h2 style="font-size: 1.35rem; margin: 0;">📰 Editorial Review &amp; Article Editor</h2>
           <span class="badge-pill badge-green" id="editArticleStatusBadge">PUBLISHED</span>
         </div>
         <p class="auth-sub" style="margin: 0;">
@@ -1843,7 +1846,7 @@
 
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <div style="flex: 1; min-width: 180px;" class="form-group">
-            <label
+            <label for="editArticleIdDisplay"
               style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
               Article ID
             </label>
@@ -1851,7 +1854,7 @@
               style="background: var(--bg-surface); opacity: 0.85; font-family: var(--font-mono); font-size: 0.8rem; cursor: not-allowed;">
           </div>
           <div style="flex: 1; min-width: 180px;" class="form-group">
-            <label
+            <label for="editArticleSampleIdDisplay"
               style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
               Sample ID (Partition Hash)
             </label>
@@ -1877,11 +1880,11 @@
             </label>
             <select id="editArticleCategorySelect"
               style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text-main);">
-              <option value="Politics">Politics & Governance</option>
-              <option value="Economy">Economy & Business</option>
-              <option value="Technology">Technology & AI</option>
-              <option value="Science">Science & Space</option>
-              <option value="Health">Health & Medicine</option>
+              <option value="Politics">Politics &amp; Governance</option>
+              <option value="Economy">Economy &amp; Business</option>
+              <option value="Technology">Technology &amp; AI</option>
+              <option value="Science">Science &amp; Space</option>
+              <option value="Health">Health &amp; Medicine</option>
               <option value="General">General Wire</option>
             </select>
           </div>
@@ -1939,7 +1942,7 @@
           style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap;">
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button type="submit" class="btn btn-primary" id="btnSaveArticleEdit">
-              <span>💾</span> Save & Update Article
+              <span>💾</span> Save &amp; Update Article
             </button>
             <button type="button" class="btn btn-amber" onclick="sendEditedToWorkbench()">
               <span>⚡</span> Send to Unlearning Workbench
@@ -1963,7 +1966,7 @@
        ===================================================================== -->
   <div class="modal-backdrop" id="authModal" style="display: none;" onclick="closeModalOnBackdrop(event, 'authModal')">
     <div class="auth-modal-card">
-      <button class="modal-close-btn" onclick="closeAuthModal()">×</button>
+      <button type="button" class="modal-close-btn" onclick="closeAuthModal()" aria-label="Close authentication modal">×</button>
 
       <div class="auth-header">
         <h2 id="authTitle">Sign In to Smriti Shuddhi News Wire</h2>
@@ -1973,18 +1976,18 @@
 
       <!-- AUTH TABS -->
       <div class="auth-tabs">
-        <button class="auth-tab-btn active" id="tabSignIn" onclick="setAuthTab('login')">Sign In</button>
-        <button class="auth-tab-btn" id="tabSignUp" onclick="setAuthTab('register')">Register Account</button>
+        <button type="button" class="auth-tab-btn active" id="tabSignIn" onclick="setAuthTab('login')">Sign In</button>
+        <button type="button" class="auth-tab-btn" id="tabSignUp" onclick="setAuthTab('register')">Register Account</button>
       </div>
 
       <!-- QUICK 1-CLICK DEMO LOGIN BUTTONS -->
       <div class="demo-login-box">
         <span class="demo-title">Quick 1-Click Role Switch:</span>
         <div class="demo-buttons">
-          <button class="demo-btn demo-journalist" onclick="quickLogin('journalist')">
+          <button type="button" class="demo-btn demo-journalist" onclick="quickLogin('journalist')">
             <span>👤</span> Citizen Journalist (Sanjay)
           </button>
-          <button class="demo-btn demo-admin" onclick="quickLogin('admin')">
+          <button type="button" class="demo-btn demo-admin" onclick="quickLogin('admin')">
             <span>🛡️</span> Chief Fact-Checker (Krishna)
           </button>
         </div>
@@ -2001,7 +2004,7 @@
           <label for="authRoleSelect">Account Type / Platform Role</label>
           <select id="authRoleSelect">
             <option value="JOURNALIST">Citizen Journalist / Reader (Standard News Platform)</option>
-            <option value="ADMIN">Chief Fact-Checker (Admin ML & Machine Unlearning Engine)</option>
+            <option value="ADMIN">Chief Fact-Checker (Admin ML &amp; Machine Unlearning Engine)</option>
           </select>
         </div>
 
@@ -2028,7 +2031,7 @@
   <div class="modal-backdrop" id="knowledgeGraphModal" style="display: none;"
     onclick="closeModalOnBackdrop(event, 'knowledgeGraphModal')">
     <div class="auth-modal-card" style="max-width: 900px; width: 95%;">
-      <button class="modal-close-btn" onclick="closeKnowledgeGraphModal()">×</button>
+      <button type="button" class="modal-close-btn" onclick="closeKnowledgeGraphModal()" aria-label="Close knowledge graph modal">×</button>
       <div class="auth-header">
         <div
           style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
@@ -2068,7 +2071,7 @@
         style="margin-top: 14px; padding: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-subtle); border-radius: 6px; font-size: 0.82rem; min-height: 48px; display: flex; align-items: center; justify-content: space-between;">
         <div id="inspectorDetails"><em>Click any node in the graph above to inspect its chronological anchor details and
             verification status.</em></div>
-        <button class="btn btn-secondary btn-xs" onclick="fetchAndRenderKnowledgeGraph()">🔄 Redraw Graph</button>
+        <button type="button" class="btn btn-secondary btn-xs" onclick="fetchAndRenderKnowledgeGraph()">🔄 Redraw Graph</button>
       </div>
     </div>
   </div>
@@ -2079,9 +2082,9 @@
   <div class="modal-backdrop" id="apiConfigModal" style="display: none;"
     onclick="closeModalOnBackdrop(event, 'apiConfigModal')">
     <div class="auth-modal-card" style="max-width: 520px;">
-      <button class="modal-close-btn" onclick="closeApiConfigModal()">×</button>
+      <button type="button" class="modal-close-btn" onclick="closeApiConfigModal()" aria-label="Close API configuration modal">×</button>
       <div class="auth-header">
-        <h2>📡 Live News Wire & Fact-Check API Status</h2>
+        <h2>📡 Live News Wire &amp; Fact-Check API Status</h2>
         <p class="auth-sub">Configure real-time wire APIs or monitor active zero-key aggregators (RSS, Google News, PIB,
           Wikidata, Open-Meteo).</p>
       </div>
@@ -2093,9 +2096,9 @@
 
       <div
         style="background: rgba(2, 132, 199, 0.08); border-left: 3px solid var(--accent-cyan); padding: 12px; border-radius: 4px; margin-bottom: 16px; font-size: 0.84rem; line-height: 1.5;">
-        <strong>💡 Active Live Feed & Verification Stack:</strong><br>
+        <strong>💡 Active Live Feed &amp; Verification Stack:</strong><br>
         • Zero-key real-time ingestion polls The Hindu, Times of India, Indian Express, NDTV, BBC Hindi/Telugu/World,
-        Reuters India, PIB India, Google News Topic RSS, Wikidata & Open-Meteo.<br>
+        Reuters India, PIB India, Google News Topic RSS, Wikidata &amp; Open-Meteo.<br>
         • Optional API tokens below unlock higher rate limits and direct REST synthesis (existing configured server
         tokens stay active unless overwritten).
       </div>
@@ -2132,7 +2135,7 @@
 
         <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px;">
           <button type="submit" class="btn btn-primary" style="flex: 1 1 200px;">
-            Save & Sync Live Wire Now
+            Save &amp; Sync Live Wire Now
           </button>
           <button type="button" class="btn btn-secondary" onclick="closeApiConfigModal()">
             Cancel
@@ -2173,7 +2176,7 @@
       </button>
       <div class="anchor-rate-selector">
         <span class="rate-label">Speed:</span>
-        <select id="anchorSpeedSelect" onchange="changeAnchorSpeed(this.value)">
+        <select id="anchorSpeedSelect" aria-label="Audio anchor playback speed" title="Audio anchor playback speed" onchange="changeAnchorSpeed(this.value)">
           <option value="0.85">0.85x</option>
           <option value="1.0" selected>1.0x (Normal)</option>
           <option value="1.15">1.15x (Brisk)</option>
@@ -2190,7 +2193,7 @@
   <div class="modal-backdrop" id="removalRequestModal" style="display: none;"
     onclick="closeModalOnBackdrop(event, 'removalRequestModal')">
     <div class="auth-modal-card" style="max-width: 540px; width: 92%;">
-      <button class="modal-close-btn" onclick="closeRemovalRequestModal()">×</button>
+      <button type="button" class="modal-close-btn" onclick="closeRemovalRequestModal()" aria-label="Close removal request modal">×</button>
       <div class="auth-header">
         <h2 style="font-size: 1.35rem; margin: 0;">🚩 Request News Retraction / Removal</h2>
         <p class="auth-sub" style="margin-top: 4px;">
@@ -2202,7 +2205,7 @@
         style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px;">
         <input type="hidden" id="removalModalNewsId">
         <div class="form-group">
-          <label
+          <label for="removalModalTitle"
             style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-dim); display: block; margin-bottom: 4px;">
             Target Article
           </label>
