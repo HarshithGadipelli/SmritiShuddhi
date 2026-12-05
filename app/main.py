@@ -144,6 +144,11 @@ class ResearchDemoRunRequest(BaseModel):
     sandbox_id: str
     algorithm_id: Optional[str] = None
     run_all: Optional[bool] = False
+    news_id: Optional[str] = None
+    sample_id: Optional[str] = None
+    title: Optional[str] = None
+    text: Optional[str] = None
+    category: Optional[str] = None
 
 
 class BatchUnlearningRequest(BaseModel):
@@ -408,6 +413,7 @@ _CACHE_LOCK = threading.Lock()
 _WIRE_CACHE: Dict[str, Any] = {"ts": 0.0, "news": None}
 _EXPLORER_CACHE: Dict[str, Any] = {"ts": 0.0, "payload": None}
 _LEDGER_CACHE: Dict[str, Any] = {"ts": 0.0, "ledger": None}
+_BENCHMARK_CACHE: Dict[str, Any] = {"ts": 0.0, "payload": None}
 _LAST_RSS_SYNC_TS: float = 0.0
 
 FEED_PROJECTION = {
@@ -432,6 +438,8 @@ def _invalidate_api_caches():
         _EXPLORER_CACHE["payload"] = None
         _LEDGER_CACHE["ts"] = 0.0
         _LEDGER_CACHE["ledger"] = None
+        _BENCHMARK_CACHE["ts"] = 0.0
+        _BENCHMARK_CACHE["payload"] = None
 
 
 def _compact_xai_for_db(xai: Any) -> Dict[str, Any]:
@@ -2523,11 +2531,29 @@ def prepare_research_demo(payload: ResearchDemoPrepareRequest):
 def run_research_demo_experiment(payload: ResearchDemoRunRequest):
     """Executes either one chosen unlearning algorithm OR all 5 separately on isolated duplicate clones."""
     _ensure_ml_ready()
+    fallback_doc = None
+    if payload.news_id or payload.sample_id:
+        conds = []
+        if payload.news_id:
+            conds.append({"news_id": payload.news_id})
+        if payload.sample_id:
+            conds.append({"sample_id": payload.sample_id})
+        if conds:
+            fallback_doc = news_col.find_one({"$or": conds} if len(conds) > 1 else conds[0])
+    if not fallback_doc and (payload.title or payload.text or payload.news_id):
+        fallback_doc = {
+            "news_id": payload.news_id or payload.sandbox_id,
+            "sample_id": payload.sample_id or f"SYN_{payload.news_id or payload.sandbox_id}",
+            "title": payload.title or "Research Demo Target Dispatch",
+            "text": payload.text or payload.title or "Isolated duplicate clone unlearning verification dispatch.",
+            "category": payload.category or "General",
+            "fake_probability": 0.55,
+        }
     try:
         if payload.run_all or not payload.algorithm_id:
-            sb = research_demo_manager.run_all_separately(payload.sandbox_id)
+            sb = research_demo_manager.run_all_separately(payload.sandbox_id, fallback_article=fallback_doc)
         else:
-            sb = research_demo_manager.run_clone_algorithm(payload.sandbox_id, payload.algorithm_id)
+            sb = research_demo_manager.run_clone_algorithm(payload.sandbox_id, payload.algorithm_id, fallback_article=fallback_doc)
         return {"success": True, "sandbox": sb}
     except KeyError as ke:
         raise HTTPException(status_code=404, detail=str(ke))
@@ -2663,6 +2689,10 @@ def execute_batch_unlearning(payload: BatchUnlearningRequest, background_tasks: 
 def get_all_unlearning_benchmark(forget_count: int = 1):
     """Runs live comparative evaluation across all 5 unlearning models on 1 or multiple real samples."""
     _ensure_ml_ready()
+    if forget_count == 1:
+        with _CACHE_LOCK:
+            if _BENCHMARK_CACHE["payload"] is not None and (time.time() - _BENCHMARK_CACHE["ts"]) < 60.0:
+                return _BENCHMARK_CACHE["payload"]
     train_path = config.PROCESSED_DIR / "train.csv"
     sample_ids = ["SYN_BENCH_CALIB"]
     sample_title = "Smriti Shuddhi Multi-Model Unlearning Calibration"
@@ -2672,13 +2702,18 @@ def get_all_unlearning_benchmark(forget_count: int = 1):
     if multi_model_suite.svm_engine.sample_ids:
         n = max(1, min(int(forget_count), 10, len(multi_model_suite.svm_engine.sample_ids)))
         sample_ids = list(multi_model_suite.svm_engine.sample_ids[:n])
-    return multi_model_suite.run_all_benchmark(
+    res = multi_model_suite.run_all_benchmark(
         sample_id=sample_ids[0],
         sample_title=sample_title,
         sample_text=sample_text,
         executed_strategy=multi_model_suite.active_strategy,
         sample_ids=sample_ids,
     )
+    if forget_count == 1:
+        with _CACHE_LOCK:
+            _BENCHMARK_CACHE["payload"] = res
+            _BENCHMARK_CACHE["ts"] = time.time()
+    return res
 
 
 @app.get("/api/v1/admin/unlearning-ledger")

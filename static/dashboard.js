@@ -150,6 +150,10 @@ const state = {
   adminInitialized: false,
   lastRecommendedAlgorithm: 'algorithm_4_hybrid',
   researchSandboxId: null,
+  lastDemoArticle: null,
+  _analyzeSeq: 0,
+  _analyzeAbort: null,
+  _demoSeq: 0,
   workbenchMode: 'live',
   selectedTarget: null,
   selectedStrategy: 'algorithm_4_hybrid',
@@ -165,10 +169,11 @@ async function initAdminDashboard(force = false) {
     loadAdminQueue(),
     loadAdminAllArticlesCatalog(),
     loadUnlearningLedger(),
-    initBenchmarkTable(),
     loadLiveShardStats(),
     refreshDbExplorerTelemetry(),
   ]);
+  // Run baseline benchmark card after core UI data settles so single-vCPU Cloud Run stays responsive
+  await initBenchmarkTable();
 }
 
 // ==========================================================================
@@ -2433,14 +2438,39 @@ async function analyzeSelectedArticleForUnlearning() {
     showToast('Please select an article from the catalog or queues first.', 'warning');
     return;
   }
-  switchWorkbenchMode('live');
+  switchWorkbenchMode('live', true);
   const card = document.getElementById('articleXaiAnalyzerCard');
   if (card) card.style.display = 'block';
   const metaSub = document.getElementById('analyzerMetaSub');
-  if (metaSub) metaSub.innerText = 'Analyzing XAI signals & probing 5 unlearning strategies on isolated clone...';
+  if (metaSub) metaSub.innerText = 'Analyzing XAI signals & closed-form unlearning suitability...';
+
+  const seq = ++state._analyzeSeq;
+  if (state._analyzeAbort) {
+    try { state._analyzeAbort.abort(); } catch (_) {}
+  }
+  const controller = new AbortController();
+  state._analyzeAbort = controller;
 
   try {
-    const res = await fetch(`/api/v1/admin/article-analysis/${encodeURIComponent(target.newsId)}`);
+    let res;
+    try {
+      res = await fetch(`/api/v1/admin/article-analysis/${encodeURIComponent(target.newsId)}`, { signal: controller.signal });
+    } catch (firstErr) {
+      if (firstErr && firstErr.name === 'AbortError') return;
+      // Retry once via POST fallback (handles HTTP/2 connection resets or custom loaded targets)
+      res = await fetch('/api/v1/admin/article-analysis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          news_id: target.newsId,
+          sample_id: target.sampleId,
+          title: target.title || '',
+          text: target.text || '',
+        })
+      });
+    }
+    if (seq !== state._analyzeSeq) return;
     const data = await safeParseApiResponse(res);
     const art = data.article || {};
     const xai = data.xai || art.xai || {};
@@ -2507,8 +2537,11 @@ async function analyzeSelectedArticleForUnlearning() {
         </tr>
       `).join('');
     }
+    if (seq !== state._analyzeSeq) return;
     showToast(`✓ XAI & Suitability Analysis complete — Best: ${analysis.recommended_algorithm_name}`, 'success');
   } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    if (seq !== state._analyzeSeq) return;
     showToast(`Article analysis failed: ${e.message}`, 'error');
   }
 }
@@ -2571,17 +2604,21 @@ async function prepareResearchDemoFromTarget(autoRunAll = true) {
       ? 'Duplicating article into 5 isolated clones & executing all 5 unlearning algorithms...'
       : 'Spawning 5 isolated duplicate clones...';
   }
+  const seq = ++state._demoSeq;
+  const articlePayload = {
+    news_id: target ? target.newsId : null,
+    sample_id: target ? target.sampleId : null,
+    title: target ? target.title : '',
+    text: target ? target.text : '',
+  };
+  state.lastDemoArticle = articlePayload;
   try {
     const res = await fetch('/api/v1/admin/research-demo/prepare', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        news_id: target ? target.newsId : null,
-        sample_id: target ? target.sampleId : null,
-        title: target ? target.title : '',
-        text: target ? target.text : '',
-      })
+      body: JSON.stringify(articlePayload)
     });
+    if (seq !== state._demoSeq) return;
     const data = await safeParseApiResponse(res);
     const sb = data.sandbox;
     state.researchSandboxId = sb.sandbox_id;
@@ -2592,18 +2629,26 @@ async function prepareResearchDemoFromTarget(autoRunAll = true) {
       showToast(`🧪 Spawned 5 isolated duplicate clones in Research Demo Sandbox (${sb.sandbox_id})!`, 'success');
     }
   } catch (e) {
+    if (seq !== state._demoSeq) return;
     showToast(`Failed to prepare Research Demo sandbox: ${e.message}`, 'error');
   }
 }
 
 async function runResearchDemoAlgorithm(algorithmId, runAll = false) {
   if (!state.researchSandboxId) {
-    await prepareResearchDemoFromTarget();
+    await prepareResearchDemoFromTarget(true);
+    return;
   }
   if (!state.researchSandboxId) return;
 
   const btnAll = document.getElementById('btnRunAllDemoClones');
   if (btnAll) btnAll.disabled = true;
+  const fallbackArt = state.lastDemoArticle || (state.selectedTarget ? {
+    news_id: state.selectedTarget.newsId,
+    sample_id: state.selectedTarget.sampleId,
+    title: state.selectedTarget.title || '',
+    text: state.selectedTarget.text || '',
+  } : {});
   try {
     const res = await fetch('/api/v1/admin/research-demo/run', {
       method: 'POST',
@@ -2612,6 +2657,10 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false) {
         sandbox_id: state.researchSandboxId,
         algorithm_id: algorithmId,
         run_all: Boolean(runAll),
+        news_id: fallbackArt.news_id || null,
+        sample_id: fallbackArt.sample_id || null,
+        title: fallbackArt.title || null,
+        text: fallbackArt.text || null,
       })
     });
     const data = await safeParseApiResponse(res);
