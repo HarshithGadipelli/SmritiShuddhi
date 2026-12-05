@@ -7,6 +7,8 @@ __pycache__/
 *.pyo
 *.pyd
 *.db
+*.db-wal
+*.db-shm
 scratch/
 .env
 .env.*

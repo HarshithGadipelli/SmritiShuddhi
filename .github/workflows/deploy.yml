@@ -142,11 +142,12 @@ jobs:
               --allow-unauthenticated \
               --port=8080 \
               --memory=2Gi \
-              --cpu=2 \
-              --concurrency=40 \
+              --cpu=1 \
+              --concurrency=80 \
               --timeout=300 \
               --min-instances=0 \
-              --max-instances=3 \
+              --max-instances=2 \
+              --cpu-throttling \
               --session-affinity \
               --cpu-boost \
               --quiet \

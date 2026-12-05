@@ -7,7 +7,10 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qmodels
-from config import QDRANT_HOST, QDRANT_PORT, QDRANT_COLLECTION, QDRANT_STORAGE_DIR
+from config import (
+    QDRANT_HOST, QDRANT_PORT, QDRANT_COLLECTION, QDRANT_STORAGE_DIR,
+    SYNC_PGVECTOR_ON_BOOT, USE_PGVECTOR_REMOTE_QUERY,
+)
 from app.retrieval.encoder import regional_encoder
 
 OFFICIAL_CORPUS_JSON = Path(__file__).resolve().parents[2] / "data" / "official_corpus" / "verified_truth_corpus.json"
@@ -225,9 +228,11 @@ class QdrantVectorStore:
             logger.warning("Supabase pgvector bulk seed skipped: %s", e)
             return 0
 
-    def search_evidence(self, query_text: str, top_k: int = 4, score_threshold: float = 0.56, query_pgvector: bool = True) -> Dict[str, Any]:
-        """Runs hybrid neural vector search across Qdrant HNSW & Supabase pgvector
-        with strict topical/entity overlap filtering so unrelated older stories do not pollute verdicts."""
+    def search_evidence(self, query_text: str, top_k: int = 4, score_threshold: float = 0.56, query_pgvector: Optional[bool] = None) -> Dict[str, Any]:
+        """Runs hybrid neural vector search across Qdrant HNSW (and optionally Supabase pgvector
+        when USE_PGVECTOR_REMOTE_QUERY=true) with strict topical/entity overlap filtering."""
+        if query_pgvector is None:
+            query_pgvector = bool(USE_PGVECTOR_REMOTE_QUERY)
         start = time.perf_counter()
         query_vec = regional_encoder.encode(query_text, is_query=True).tolist()
         candidate_limit = max(top_k * 3, 12)
@@ -402,22 +407,23 @@ class QdrantVectorStore:
             }
         )
         self.client.upsert(collection_name=self.collection_name, points=[point])
-        try:
-            from db import db as active_db
-            if hasattr(active_db, "upsert_truth_vector"):
-                active_db.upsert_truth_vector(
-                    evidence_id=ev_id,
-                    title=title,
-                    text=text,
-                    source=source,
-                    source_type=source_type,
-                    truth_label=int(truth_label),
-                    category=category,
-                    embedding=vec,
-                    news_id=news_id,
-                )
-        except Exception:
-            pass
+        if SYNC_PGVECTOR_ON_BOOT or USE_PGVECTOR_REMOTE_QUERY:
+            try:
+                from db import db as active_db
+                if hasattr(active_db, "upsert_truth_vector"):
+                    active_db.upsert_truth_vector(
+                        evidence_id=ev_id,
+                        title=title,
+                        text=text,
+                        source=source,
+                        source_type=source_type,
+                        truth_label=int(truth_label),
+                        category=category,
+                        embedding=vec,
+                        news_id=news_id,
+                    )
+            except Exception:
+                pass
 
     def index_live_dispatch(self, news_id: str, title: str, text: str, source: str, category: str = "General", truth_label: int = 0):
         """Indexes newly fetched trusted RSS/Guardian/TheNewsAPI wire dispatches for live RAG."""
@@ -438,7 +444,7 @@ class QdrantVectorStore:
         """Removes forgotten/unlearned article vectors from both Qdrant and Supabase pgvector."""
         removed = False
         try:
-            points, _ = self.client.scroll(collection_name=self.collection_name, limit=500, with_payload=True)
+            points, _ = self.client.scroll(collection_name=self.collection_name, limit=2500, with_payload=True)
             del_ids = []
             ident_low = str(identifier).lower()
             title_low = str(title_or_text or "").strip().lower()[:120]

@@ -5,11 +5,18 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / '.env')
 
-# Database & Core Services (Supabase PostgreSQL / pgvector + Fallback)
+# Database & Core Services (Supabase PostgreSQL / pgvector + Secondary + SQLite Failover)
 DATABASE_URL = os.getenv('DATABASE_URL', os.getenv('SUPABASE_DB_URL', ''))
+SECONDARY_DATABASE_URL = os.getenv('SECONDARY_DATABASE_URL', '')
 SUPABASE_URL = os.getenv('SUPABASE_URL', '')
 SUPABASE_KEY = os.getenv('SUPABASE_KEY', '')
 SUPABASE_STORAGE_BUCKET = os.getenv('SUPABASE_STORAGE_BUCKET', 'smriti-shuddhi-storage')
+PREFER_SUPABASE_STORAGE = os.getenv('PREFER_SUPABASE_STORAGE', 'false').lower() == 'true'
+SYNC_PGVECTOR_ON_BOOT = os.getenv('SYNC_PGVECTOR_ON_BOOT', 'false').lower() == 'true'
+SYNC_TRAINING_SAMPLES_ON_BOOT = os.getenv('SYNC_TRAINING_SAMPLES_ON_BOOT', 'false').lower() == 'true'
+USE_PGVECTOR_REMOTE_QUERY = os.getenv('USE_PGVECTOR_REMOTE_QUERY', 'false').lower() == 'true'
+MAX_SYNCED_WIRE_ARTICLES = int(os.getenv('MAX_SYNCED_WIRE_ARTICLES', '100'))
+ENABLE_BACKGROUND_SYNC = os.getenv('ENABLE_BACKGROUND_SYNC', 'false').lower() == 'true'
 MONGO_URI = os.getenv('MONGO_URI', 'mongodb://localhost:27017')
 MONGO_DB = os.getenv('MONGO_DB', 'fake_news_unlearning')
 SECRET_KEY = os.getenv('SECRET_KEY', 'dev-secret-change-me')

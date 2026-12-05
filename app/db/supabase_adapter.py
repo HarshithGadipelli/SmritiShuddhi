@@ -36,7 +36,7 @@ KNOWN_COLUMNS = {
     "news": {
         "news_id", "sample_id", "title", "text", "category", "source", "region",
         "language", "author", "image_url", "url", "reading_time", "status", "real_probability",
-        "fake_probability", "s_style", "s_fact", "s_quant", "s_prop", "s_propagation",
+        "fake_probability", "s_style", "s_fact", "s_quant", "s_prop", "s_propagation", "s_source",
         "temporal_consistency", "xai", "created_at", "updated_at", "is_user_submission",
         "tag", "tag_display", "risk_band", "action_recommended", "unlearned_strategy",
         "unlearned_at", "residual_influence_pct", "retain_accuracy_pct", "parameters_modified_pct",
@@ -78,10 +78,11 @@ KNOWN_COLUMNS = {
 
 
 class SupabaseCursor:
-    """Lazy cursor supporting chained sort() and limit() pushed down to PostgreSQL."""
-    def __init__(self, collection: 'SupabaseCollection', query: Dict[str, Any] = None):
+    """Lazy cursor supporting sort(), limit(), and SQL column projection pushdown."""
+    def __init__(self, collection: 'SupabaseCollection', query: Dict[str, Any] = None, projection: Optional[Dict[str, int]] = None):
         self.collection = collection
         self.query = query or {}
+        self.projection = projection
         self._sort_col = None
         self._sort_dir = "ASC"
         self._limit = None
@@ -107,11 +108,12 @@ class SupabaseCursor:
             return self._cached_results
 
         params = {}
+        select_sql = self.collection._resolve_select_sql(self.projection)
         where_sql = self.collection._build_where(self.query, params)
         order_sql = f"ORDER BY {self._sort_col} {self._sort_dir}" if self._sort_col else ""
         limit_sql = f"LIMIT {int(self._limit)}" if self._limit is not None else ""
 
-        sql = f"SELECT * FROM {self.collection.table_name} {where_sql} {order_sql} {limit_sql};"
+        sql = f"SELECT {select_sql} FROM {self.collection.table_name} {where_sql} {order_sql} {limit_sql};"
         self._cached_results = self.collection._execute(sql, params, fetch_all=True) or []
         return self._cached_results
 
@@ -127,11 +129,28 @@ class SupabaseCursor:
 
 
 class SupabaseCollection:
-    """PostgreSQL Table wrapper matching Mongo collection interface."""
+    """PostgreSQL Table wrapper matching Mongo collection interface with column projection."""
     def __init__(self, table_name: str, db_ref: 'SupabaseDB'):
         self.table_name = table_name
         self.db = db_ref
         self.valid_cols = KNOWN_COLUMNS.get(table_name)
+
+    def _resolve_select_sql(self, projection: Optional[Dict[str, int]] = None) -> str:
+        if not self.valid_cols or not projection:
+            return "*"
+        includes = [k for k, v in projection.items() if v and k != "_id" and k in self.valid_cols]
+        if includes:
+            # Optional excerpt optimization: if caller asks for text_preview, select LEFT(text, 280) AS text
+            if projection.get("text_preview") and "text" not in includes:
+                includes.append("LEFT(text, 280) AS text")
+            return ", ".join(includes)
+        excludes = {k for k, v in projection.items() if not v}
+        if excludes:
+            remaining = [c for c in sorted(self.valid_cols) if c not in excludes]
+            if projection.get("text_preview") and "text" in excludes:
+                remaining.append("LEFT(text, 280) AS text")
+            return ", ".join(remaining) if remaining else "*"
+        return "*"
 
     def _parse_condition(self, col_name: str, val: Any, params: dict, counter: list) -> str:
         col = "news_id" if (col_name == "_id" and self.table_name == "news") else col_name
@@ -221,7 +240,17 @@ class SupabaseCollection:
                         return rows[0] if rows else None
                     return rows
             except Exception as e:
+                msg = str(e).lower()
+                is_quota_or_conn = any(tok in msg for tok in (
+                    "quota", "egress", "exceeded", "402", "payment",
+                    "restricted", "suspended", "max clients", "timeout",
+                    "connection", "closed", "refused", "could not"
+                ))
+                if is_quota_or_conn:
+                    self.db.mark_degraded(str(e))
                 logger.warning("Supabase SQL notice on %s (attempt %d): %s", self.table_name, attempt + 1, e)
+                if any(tok in msg for tok in ("quota", "egress", "exceeded", "402", "payment", "restricted", "suspended")):
+                    return None if fetch_one else []
                 if attempt < 2:
                     time.sleep(0.2 * (attempt + 1))
                 else:
@@ -281,15 +310,16 @@ class SupabaseCollection:
             inserted_id = doc_copy.get("news_id") or doc_copy.get("sample_id") or doc_copy.get("request_id") or doc_copy.get("job_id") or doc_copy.get("user_id") or doc_copy.get("_id")
         return InsertResult()
 
-    def find_one(self, query: Dict[str, Any] = None) -> Optional[Dict[str, Any]]:
+    def find_one(self, query: Dict[str, Any] = None, projection: Optional[Dict[str, int]] = None) -> Optional[Dict[str, Any]]:
         query = query or {}
         params = {}
+        select_sql = self._resolve_select_sql(projection)
         where_sql = self._build_where(query, params)
-        sql = f"SELECT * FROM {self.table_name} {where_sql} LIMIT 1;"
+        sql = f"SELECT {select_sql} FROM {self.table_name} {where_sql} LIMIT 1;"
         return self._execute(sql, params, fetch_one=True)
 
-    def find(self, query: Dict[str, Any] = None) -> SupabaseCursor:
-        return SupabaseCursor(self, query)
+    def find(self, query: Dict[str, Any] = None, projection: Optional[Dict[str, int]] = None) -> SupabaseCursor:
+        return SupabaseCursor(self, query, projection=projection)
 
     def count_documents(self, query: Dict[str, Any] = None) -> int:
         query = query or {}
@@ -300,7 +330,10 @@ class SupabaseCollection:
         return int(res["c"]) if res and "c" in res else 0
 
     def update_one(self, query: Dict[str, Any], update: Dict[str, Any], upsert: bool = True, *args, **kwargs):
-        existing = self.find_one(query)
+        exists_params = {}
+        exists_where = self._build_where(query, exists_params)
+        exists_sql = f"SELECT 1 AS ok FROM {self.table_name} {exists_where} LIMIT 1;"
+        existing = self._execute(exists_sql, exists_params, fetch_one=True)
         set_vals = update.get("$set", update)
 
         if not existing and upsert:
@@ -363,6 +396,8 @@ class SupabaseDB:
         self._pool: queue.LifoQueue = queue.LifoQueue(maxsize=self._pool_size)
         self._pool_sem = threading.BoundedSemaphore(self._pool_size)
         self._local = threading.local()
+        self.degraded = False
+        self.last_error = ""
         # Verify initial connectivity and apply schema
         startup_conn = self._create_raw_connection()
         try:
@@ -373,6 +408,10 @@ class SupabaseDB:
                 startup_conn.close()
             except Exception:
                 pass
+
+    def mark_degraded(self, err: str):
+        self.degraded = True
+        self.last_error = str(err)[:220]
 
     def _create_raw_connection(self):
         import pg8000.native
@@ -387,8 +426,9 @@ class SupabaseDB:
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
 
+        connect_timeout = float(os.getenv("SUPABASE_CONNECT_TIMEOUT", "4.5"))
         last_err = None
-        for attempt in range(3):
+        for attempt in range(2):
             try:
                 return pg8000.native.Connection(
                     user=unquote(p.username or "postgres"),
@@ -397,13 +437,16 @@ class SupabaseDB:
                     port=p.port or 5432,
                     database=p.path.lstrip("/") or "postgres",
                     ssl_context=ctx,
-                    timeout=12
+                    timeout=connect_timeout
                 )
             except Exception as e:
                 last_err = e
-                msg = str(e)
-                if "EMAXCONNSESSION" in msg or "max clients" in msg.lower() or "timeout" in msg.lower():
-                    time.sleep(0.25 * (2 ** attempt))
+                msg = str(e).lower()
+                if any(tok in msg for tok in ("quota", "egress", "exceeded", "402", "payment", "restricted", "suspended")):
+                    self.mark_degraded(str(e))
+                    raise
+                if "emaxconnsession" in msg or "max clients" in msg or "timeout" in msg:
+                    time.sleep(0.25 * (attempt + 1))
                 else:
                     raise
         raise last_err
@@ -502,6 +545,8 @@ class SupabaseDB:
                     "ALTER TABLE news ADD COLUMN IF NOT EXISTS first_seen_at TIMESTAMPTZ DEFAULT NOW();",
                     "ALTER TABLE news ADD COLUMN IF NOT EXISTS last_interacted_at TIMESTAMPTZ DEFAULT NOW();",
                     "ALTER TABLE news ADD COLUMN IF NOT EXISTS s_propagation FLOAT DEFAULT 0.10;",
+                    "ALTER TABLE news ADD COLUMN IF NOT EXISTS s_source FLOAT DEFAULT 0.24;",
+                    "CREATE INDEX IF NOT EXISTS idx_news_status_created_at ON news(status, created_at DESC);",
                 ]
                 for astmt in alter_stmts:
                     try:
@@ -679,6 +724,71 @@ class SupabaseDB:
                     logger.info("Supabase initial core news migration complete!")
         except Exception as e:
             logger.warning("Data seeding notice: %s", e)
+
+    def get_telemetry_counts(self) -> Dict[str, int]:
+        """Single-roundtrip aggregated SQL counts to minimize Supabase egress/requests."""
+        try:
+            with self.connection() as conn:
+                n_row = conn.run(
+                    """SELECT
+                        COUNT(*),
+                        COUNT(*) FILTER (WHERE status = 'PUBLISHED'),
+                        COUNT(*) FILTER (WHERE status = 'BLOCKED_HIGH_RISK_FAKE'),
+                        COUNT(*) FILTER (WHERE status = 'PENDING_ADMIN_REVIEW'),
+                        COUNT(*) FILTER (WHERE status = 'REVOKED_AND_UNLEARNED')
+                    FROM news;"""
+                )
+                other = conn.run(
+                    """SELECT
+                        (SELECT COUNT(*) FROM training_samples),
+                        (SELECT COUNT(*) FROM removal_requests),
+                        (SELECT COUNT(*) FROM users),
+                        (SELECT COUNT(*) FROM unlearning_ledger),
+                        (SELECT COUNT(*) FROM audit_logs);"""
+                )
+            r0 = n_row[0] if n_row else [0, 0, 0, 0, 0]
+            o0 = other[0] if other else [0, 0, 0, 0, 0]
+            blocked_n = int(r0[2] or 0)
+            ledger_n = int(o0[3] or 0)
+            return {
+                "news": int(r0[0] or 0),
+                "published_news": int(r0[1] or 0),
+                "blocked_fake_news": blocked_n,
+                "quarantined_fake_news": blocked_n,
+                "pending_review": int(r0[3] or 0),
+                "unlearned_revoked": int(r0[4] or 0),
+                "training_samples": int(o0[0] or 0),
+                "removal_requests": int(o0[1] or 0),
+                "users": int(o0[2] or 0),
+                "unlearning_ledger": ledger_n,
+                "unlearning_ledger_records": ledger_n,
+                "audit_logs": int(o0[4] or 0),
+            }
+        except Exception as e:
+            self.mark_degraded(str(e))
+            logger.warning("Aggregated telemetry notice: %s", e)
+            return {}
+
+    def prune_old_synced_news(self, keep_limit: int = 100) -> int:
+        """Rolling cleanup keeping only newest synced RSS articles to stay well under 500MB free limit."""
+        try:
+            with self.connection() as conn:
+                conn.run(
+                    """DELETE FROM news
+                       WHERE news_id IN (
+                         SELECT news_id FROM news
+                         WHERE sample_id LIKE 'SYN_LIVE_%'
+                           AND COALESCE(is_user_submission, FALSE) = FALSE
+                           AND status = 'PUBLISHED'
+                         ORDER BY created_at DESC
+                         OFFSET :lim
+                       );""",
+                    lim=int(max(25, keep_limit)),
+                )
+            return 1
+        except Exception as e:
+            logger.debug("Rolling news prune notice: %s", e)
+            return 0
 
     def __getitem__(self, name: str) -> SupabaseCollection:
         return SupabaseCollection(name, self)

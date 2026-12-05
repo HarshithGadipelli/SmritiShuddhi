@@ -146,11 +146,30 @@ const state = {
   selectedCategory: 'All',
   selectedLanguage: 'All',
   allNews: [],
+  adminAllArticles: [],
+  adminInitialized: false,
+  lastRecommendedAlgorithm: 'algorithm_4_hybrid',
+  researchSandboxId: null,
+  workbenchMode: 'live',
   selectedTarget: null,
   selectedStrategy: 'algorithm_4_hybrid',
   ws: null,
   uploadedFile: null
 };
+
+async function initAdminDashboard(force = false) {
+  if (state.currentRole !== 'ADMIN') return;
+  if (state.adminInitialized && !force) return;
+  state.adminInitialized = true;
+  await Promise.all([
+    loadAdminQueue(),
+    loadAdminAllArticlesCatalog(),
+    loadUnlearningLedger(),
+    initBenchmarkTable(),
+    loadLiveShardStats(),
+    refreshDbExplorerTelemetry(),
+  ]);
+}
 
 // ==========================================================================
 // INITIALIZATION
@@ -162,21 +181,15 @@ document.addEventListener('DOMContentLoaded', () => {
   loadUserFromStorage();
   initWebSocket();
   loadPublishedNews();
-  loadAdminQueue();
-  loadUnlearningLedger();
   loadUserSubmissions();
-  initBenchmarkTable();
   loadLiveWeatherTicker();
-  loadLiveShardStats();
-  refreshDbExplorerTelemetry();
-  // Auto-sync real-time breaking news wire on page load
+  if (state.currentRole === 'ADMIN') {
+    initAdminDashboard();
+  }
+  // Auto-sync real-time breaking news wire cleanly on page load (respects 15-min backend cooldown)
   setTimeout(() => {
     syncLiveNews(true);
-  }, 1200);
-  // Periodically refresh news wire in background every 15 minutes
-  setInterval(() => {
-    syncLiveNews(true);
-  }, 15 * 60 * 1000);
+  }, 1400);
 });
 
 // ==========================================================================
@@ -570,7 +583,7 @@ function switchUserRole(role) {
 
   if (role === 'ADMIN') {
     switchTab('admin');
-    loadAdminQueue();
+    initAdminDashboard(true);
     loadPublishedNews();
     showToast('🛡️ Switched to Chief Fact-Checker: Full Model Diagnostics & Machine Unlearning Unlocked.', 'info');
   } else {
@@ -717,7 +730,7 @@ function switchTab(tabId) {
   }
 
   if (tabId === 'wire') loadPublishedNews();
-  if (tabId === 'admin') loadAdminQueue();
+  if (tabId === 'admin') initAdminDashboard(true);
   if (tabId === 'submissions') loadUserSubmissions();
 }
 
@@ -1010,7 +1023,8 @@ async function syncLiveNews(silent = false) {
   
   logTerminal('SYNC_REQUEST', 'Contacting live real-time news sources & running Dual-Track AI verification...');
   try {
-    const res = await fetch('/api/v1/news/sync-live', { method: 'POST' });
+    const syncUrl = silent ? '/api/v1/news/sync-live' : '/api/v1/news/sync-live?force=true';
+    const res = await fetch(syncUrl, { method: 'POST' });
     const data = await res.json();
     if (icon) icon.style.animation = 'none';
     if (btnText) btnText.innerText = 'Sync Live Wire';
@@ -1979,6 +1993,10 @@ async function selectTargetArticleById(newsId) {
   if (bodyEl) bodyEl.innerText = state.selectedTarget.text;
   if (tagEl) tagEl.innerText = state.selectedTarget.riskBand;
   if (probeInput && state.selectedTarget.title) probeInput.value = state.selectedTarget.title;
+  const catSel = document.getElementById('adminAnyArticleSelect');
+  if (catSel && (state.adminAllArticles || []).some(a => a.news_id === newsId)) {
+    catSel.value = newsId;
+  }
 
   document.querySelectorAll('.queue-item-card').forEach(c => c.classList.remove('selected'));
   const activeCard = document.getElementById(`queueCard_${newsId}`);
@@ -1998,6 +2016,10 @@ function selectTargetArticle(sampleId, newsId, title, text, riskBand) {
   if (bodyEl) bodyEl.innerText = text;
   if (tagEl) tagEl.innerText = riskBand || 'HIGH_RISK_FAKE';
   if (probeInput && title) probeInput.value = title;
+  const catSel = document.getElementById('adminAnyArticleSelect');
+  if (catSel && newsId && (state.adminAllArticles || []).some(a => a.news_id === newsId)) {
+    catSel.value = newsId;
+  }
 }
 
 async function executeDirectUnlearnById(newsId) {
@@ -2121,7 +2143,7 @@ function renderClearanceCertificate(cert, headlineHint = '') {
 }
 
 // 4-Way Exact Machine Unlearning Execution & Comparative Evaluation
-async function executeSelectedUnlearning(strategy) {
+async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
   state.selectedStrategy = strategy;
   let target = state.selectedTarget;
 
@@ -2133,8 +2155,11 @@ async function executeSelectedUnlearning(strategy) {
     } else if (state.adminPendingList && state.adminPendingList.length > 0) {
       await selectTargetArticleById(state.adminPendingList[0].news_id);
       target = state.selectedTarget;
+    } else if (state.adminAllArticles && state.adminAllArticles.length > 0) {
+      await selectTargetArticleById(state.adminAllArticles[0].news_id);
+      target = state.selectedTarget;
     } else {
-      showToast('Select or submit a story from the Editorial Queues first.', 'warning');
+      showToast('Select any article from the catalog or Editorial Queues first.', 'warning');
       return;
     }
   }
@@ -2148,7 +2173,7 @@ async function executeSelectedUnlearning(strategy) {
     }
   });
 
-  logTerminal('UNLEARN_TRIGGER', `Executing unlearning for ${target.sampleId} via [${strategy}]...`);
+  logTerminal('UNLEARN_TRIGGER', `Executing unlearning for ${target.sampleId} via [${autoSelectBest ? 'AUTO_BEST' : strategy}]...`);
 
   // Start 6-Step Purge Animation
   runPurgeStepperAnimation();
@@ -2162,7 +2187,8 @@ async function executeSelectedUnlearning(strategy) {
         news_id: target.newsId,
         title: target.title,
         text: target.text,
-        strategy: strategy
+        strategy: strategy,
+        auto_select_best: Boolean(autoSelectBest) || strategy === 'AUTO_BEST'
       })
     });
     const rawBody = await res.text();
@@ -2175,18 +2201,21 @@ async function executeSelectedUnlearning(strategy) {
     if (!res.ok) {
       throw new Error((data && (data.detail || data.message)) || `HTTP ${res.status}`);
     }
-    logTerminal('UNLEARN_SUCCESS', `Unlearning executed successfully for ${target.sampleId}. 0.00% residual influence.`);
+    const usedAlgo = data.chosen_algorithm || data.strategy || strategy;
+    logTerminal('UNLEARN_SUCCESS', `Unlearning executed via [${usedAlgo}] for ${target.sampleId}.`);
 
     // Flash affected SISA Shard
     const targetShard = (data.target_shard_id !== undefined) ? data.target_shard_id : (Math.abs(hashString(target.sampleId)) % 5);
     animateShardPurge(targetShard);
 
     renderBenchmarkTable(data.benchmark);
+    renderLiveBeforeAfterSystemCard(data.system_before, data.system_after, usedAlgo, data.auto_selected, data.analysis_report);
     if (data.clearance_certificate) {
       renderClearanceCertificate(data.clearance_certificate, target.title || target.sampleId);
     }
     state.selectedTarget = null;
     await loadAdminQueue();
+    await loadAdminAllArticlesCatalog();
     await loadUnlearningLedger();
     await loadPublishedNews();
     await loadUserSubmissions();
@@ -2206,12 +2235,346 @@ async function executeSelectedUnlearning(strategy) {
       'algorithm_4_hybrid': 'Algorithm 4: Unified Hybrid Engine',
       'all_benchmark': 'All 5 Unlearning Strategies Concurrent Benchmark'
     };
-    const stratName = stratNames[strategy] || strategy;
+    const stratName = stratNames[usedAlgo] || usedAlgo;
     await loadLiveShardStats();
     showToast(`✓ Clearance verified via ${stratName} — database, vectors & model purged!`, 'success');
   } catch (err) {
     console.error('Unlearn error:', err);
     showToast(`Unlearning request error: ${err.message}`, 'error');
+  }
+}
+
+function executeAutoBestUnlearning() {
+  executeSelectedUnlearning('AUTO_BEST', true);
+}
+
+function switchWorkbenchMode(mode) {
+  state.workbenchMode = mode;
+  const livePanel = document.getElementById('liveProductionUnlearningPanel');
+  const demoPanel = document.getElementById('researchDemoWorkbenchPanel');
+  const btnLive = document.getElementById('btnWorkbenchLiveMode');
+  const btnDemo = document.getElementById('btnWorkbenchDemoMode');
+  if (livePanel) livePanel.style.display = mode === 'live' ? 'block' : 'none';
+  if (demoPanel) demoPanel.style.display = mode === 'research_demo' ? 'block' : 'none';
+  if (btnLive) btnLive.className = `btn btn-xs ${mode === 'live' ? 'btn-primary' : 'btn-secondary'}`;
+  if (btnDemo) btnDemo.className = `btn btn-xs ${mode === 'research_demo' ? 'btn-amber' : 'btn-secondary'}`;
+}
+
+async function loadAdminAllArticlesCatalog() {
+  const selectEl = document.getElementById('adminAnyArticleSelect');
+  if (!selectEl) return;
+  const originEl = document.getElementById('adminArticleOriginFilter');
+  const origin = originEl ? originEl.value : 'ALL';
+  try {
+    const res = await fetch(`/api/v1/admin/articles?origin=${encodeURIComponent(origin)}&limit=120`);
+    if (!res.ok) return;
+    const data = await res.json();
+    state.adminAllArticles = data.articles || [];
+    if (!state.adminBlockedMap) state.adminBlockedMap = {};
+    state.adminAllArticles.forEach(a => { state.adminBlockedMap[a.news_id] = a; });
+    filterAdminArticlesDropdown();
+  } catch (e) {
+    console.warn('Error loading unified admin article catalog:', e);
+  }
+}
+
+function filterAdminArticlesDropdown() {
+  const selectEl = document.getElementById('adminAnyArticleSelect');
+  if (!selectEl) return;
+  const qEl = document.getElementById('adminArticleSearchInput');
+  const q = (qEl ? qEl.value : '').trim().toLowerCase();
+  const prevVal = selectEl.value;
+  const items = (state.adminAllArticles || []).filter(a => {
+    if (!q) return true;
+    const hay = `${a.title || ''} ${a.news_id || ''} ${a.sample_id || ''} ${a.category || ''} ${a.article_origin || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+  selectEl.innerHTML = `<option value="">-- Select any article (${items.length} available) --</option>` + items.map(a => {
+    const badge = a.article_origin === 'REALTIME_WIRE' ? 'LIVE WIRE' : (a.article_origin === 'USER_SUBMISSION' ? 'USER SUBMIT' : 'ARCHIVE');
+    const fakePct = Math.round(Number(a.fake_probability || 0) * 100);
+    const titleShort = String(a.title || 'Untitled').slice(0, 68);
+    return `<option value="${escapeHtml(a.news_id)}">[${badge} | ${a.status} | ${fakePct}% Risk] ${escapeHtml(titleShort)}</option>`;
+  }).join('');
+  if (prevVal && items.some(x => x.news_id === prevVal)) {
+    selectEl.value = prevVal;
+  }
+}
+
+async function onSelectAnyArticleFromCatalog() {
+  const selectEl = document.getElementById('adminAnyArticleSelect');
+  if (!selectEl || !selectEl.value) return;
+  await selectTargetArticleById(selectEl.value);
+}
+
+async function analyzeSelectedArticleForUnlearning() {
+  let target = state.selectedTarget;
+  if (!target || !target.newsId) {
+    const selectEl = document.getElementById('adminAnyArticleSelect');
+    if (selectEl && selectEl.value) {
+      await selectTargetArticleById(selectEl.value);
+      target = state.selectedTarget;
+    } else if (state.adminAllArticles && state.adminAllArticles.length > 0) {
+      await selectTargetArticleById(state.adminAllArticles[0].news_id);
+      target = state.selectedTarget;
+    }
+  }
+  if (!target) {
+    showToast('Please select an article from the catalog or queues first.', 'warning');
+    return;
+  }
+  switchWorkbenchMode('live');
+  const card = document.getElementById('articleXaiAnalyzerCard');
+  if (card) card.style.display = 'block';
+  const metaSub = document.getElementById('analyzerMetaSub');
+  if (metaSub) metaSub.innerText = 'Analyzing XAI signals & probing 5 unlearning strategies on isolated clone...';
+
+  try {
+    const res = await fetch(`/api/v1/admin/article-analysis/${encodeURIComponent(target.newsId)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const art = data.article || {};
+    const xai = data.xai || art.xai || {};
+    const analysis = data.analysis || {};
+    state.lastRecommendedAlgorithm = analysis.recommended_algorithm || 'algorithm_4_hybrid';
+
+    if (metaSub) {
+      metaSub.innerText = `${analysis.article_type || 'Article'} • Domain: ${(analysis.inferred_domain || 'general').toUpperCase()} • Vector/Cache Footprint: ${analysis.has_vector_and_cache_footprint ? 'ACTIVE' : 'LOW'}`;
+    }
+
+    const xaiRow = document.getElementById('analyzerXaiMetricsRow');
+    if (xaiRow) {
+      const mItems = [
+        ['Fake Risk', `${Math.round(Number(art.fake_probability || 0) * 100)}%`, 'crimson'],
+        ['Real Credibility', `${Math.round(Number(art.real_probability || 0) * 100)}%`, 'green'],
+        ['Stylistic S_style', Number(art.s_style || 0).toFixed(3), 'amber'],
+        ['Factuality S_fact', Number(art.s_fact || 0).toFixed(3), 'cyan'],
+        ['Quant S_quant', Number(art.s_quant || 0).toFixed(3), 'purple'],
+        ['Propagation S_prop', Number(art.s_prop ?? art.s_propagation ?? 0).toFixed(3), 'amber'],
+      ];
+      xaiRow.innerHTML = mItems.map(([lbl, val, col]) => `
+        <div style="padding:8px 10px; border-radius:6px; background:var(--bg-card); border:1px solid var(--border-subtle);">
+          <div style="font-size:0.7rem; color:var(--text-dim); text-transform:uppercase;">${lbl}</div>
+          <div style="font-size:1.05rem; font-weight:800; color:var(--accent-${col});">${val}</div>
+        </div>
+      `).join('');
+    }
+
+    const expBox = document.getElementById('analyzerXaiExplanation');
+    if (expBox) {
+      const notes = Array.isArray(xai.plain_english_summary) ? xai.plain_english_summary.slice(0, 3) : [];
+      const toks = Array.isArray(xai.top_flagged_tokens) ? xai.top_flagged_tokens.slice(0, 6).map(t => t.token || t) : [];
+      expBox.innerHTML = `
+        <div><strong>XAI Justification Summary:</strong> ${notes.length ? notes.map(n => escapeHtml(String(n))).join(' • ') : 'Multi-pillar neural verification profile ready.'}</div>
+        ${toks.length ? `<div style="margin-top:5px; font-size:0.75rem; color:var(--text-dim);"><strong>Key Signal Tokens:</strong> ${toks.map(t => `<code>${escapeHtml(String(t))}</code>`).join(' ')}</div>` : ''}
+      `;
+    }
+
+    const bestBanner = document.getElementById('analyzerBestBanner');
+    if (bestBanner) {
+      const reasons = Array.isArray(analysis.recommendation_rationale) ? analysis.recommendation_rationale : [];
+      bestBanner.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="color:var(--accent-green); font-size:0.86rem;">⭐ Best Chosen Algorithm: ${escapeHtml(analysis.recommended_algorithm_name || state.lastRecommendedAlgorithm)}</strong>
+          <span class="badge-pill badge-green">Suitability Score: ${analysis.recommended_score || 95}/100</span>
+        </div>
+        <div style="font-size:0.78rem; color:var(--text-main); margin-top:4px;">${reasons.map(r => `• ${escapeHtml(r)}`).join(' ')}</div>
+      `;
+    }
+
+    const tbody = document.getElementById('analyzerCandidatesBody');
+    if (tbody) {
+      const cands = analysis.candidates || [];
+      tbody.innerHTML = cands.map((c, idx) => `
+        <tr class="${idx === 0 ? 'row-recommended' : ''}">
+          <td><strong>${escapeHtml(c.algorithm_name || c.algorithm_id)}</strong> ${idx === 0 ? '<span class="badge-pill badge-green">BEST</span>' : ''}</td>
+          <td><strong>${c.suitability_score}/100</strong></td>
+          <td>${c.predicted_accuracy_before_pct}% → <strong class="accent-green">${c.predicted_accuracy_after_pct}%</strong></td>
+          <td>${Number(c.predicted_utility_delta_pct || 0).toFixed(2)}%</td>
+          <td><code>${c.predicted_time_ms} ms</code></td>
+          <td><code>${Number(c.predicted_l2_parity || 0).toExponential(1)}</code></td>
+          <td><code>${Number(c.predicted_mia_auc || 0.5).toFixed(3)}</code></td>
+          <td style="font-size:0.72rem;">${(c.reasons || []).map(r => escapeHtml(r)).join('; ')}</td>
+        </tr>
+      `).join('');
+    }
+    showToast(`✓ XAI & Suitability Analysis complete — Best: ${analysis.recommended_algorithm_name}`, 'success');
+  } catch (e) {
+    showToast(`Article analysis failed: ${e.message}`, 'error');
+  }
+}
+
+function renderLiveBeforeAfterSystemCard(sysBefore, sysAfter, usedAlgo, autoSelected, analysisReport) {
+  const card = document.getElementById('liveSystemBeforeAfterCard');
+  const grid = document.getElementById('liveBeforeAfterMetrics');
+  const badge = document.getElementById('liveBeforeAfterBadge');
+  if (!card || !grid || !sysBefore || !sysAfter) return;
+
+  const accB = (Number(sysBefore.hybrid_accuracy || 0) * 100).toFixed(2);
+  const accA = (Number(sysAfter.hybrid_accuracy || 0) * 100).toFixed(2);
+  const f1B = (Number(sysBefore.hybrid_f1 || 0) * 100).toFixed(2);
+  const f1A = (Number(sysAfter.hybrid_f1 || 0) * 100).toFixed(2);
+  const shift = ((Number(sysAfter.hybrid_accuracy || 0) - Number(sysBefore.hybrid_accuracy || 0)) * 100).toFixed(2);
+
+  if (badge) {
+    badge.innerText = `${autoSelected ? 'AUTO-SELECTED: ' : 'EXECUTED: '}${usedAlgo} | Δ=${shift}%`;
+  }
+  const boxes = [
+    ['System Accuracy (Before → After)', `${accB}% → ${accA}%`, 'green'],
+    ['System F1-Score (Before → After)', `${f1B}% → ${f1A}%`, 'cyan'],
+    ['Enrolled Matrix Samples', `${sysBefore.corpus_enrolled_samples} → ${sysAfter.corpus_enrolled_samples}`, 'purple'],
+    ['Active SISA Shards & LoRA Slices', `${sysAfter.sisa_active_shards} Shards / ${sysAfter.lora_active_slices} LoRA`, 'amber'],
+  ];
+  grid.innerHTML = boxes.map(([lbl, val, col]) => `
+    <div style="padding:10px 12px; border-radius:8px; background:var(--bg-card); border:1px solid var(--border-subtle);">
+      <div style="font-size:0.72rem; color:var(--text-dim); text-transform:uppercase;">${lbl}</div>
+      <div style="font-size:1.05rem; font-weight:800; color:var(--accent-${col}); margin-top:3px;">${val}</div>
+    </div>
+  `).join('');
+  card.style.display = 'block';
+}
+
+async function prepareResearchDemoFromTarget() {
+  let target = state.selectedTarget;
+  if (!target || !target.newsId) {
+    const selectEl = document.getElementById('adminAnyArticleSelect');
+    if (selectEl && selectEl.value) {
+      await selectTargetArticleById(selectEl.value);
+      target = state.selectedTarget;
+    } else if (state.adminAllArticles && state.adminAllArticles.length > 0) {
+      await selectTargetArticleById(state.adminAllArticles[0].news_id);
+      target = state.selectedTarget;
+    } else if (state.allNews && state.allNews.length > 0) {
+      const first = state.allNews[0];
+      target = { sampleId: first.sample_id || first.news_id, newsId: first.news_id, title: first.title, text: first.text || '' };
+    }
+  }
+  switchWorkbenchMode('research_demo');
+  try {
+    const res = await fetch('/api/v1/admin/research-demo/prepare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        news_id: target ? target.newsId : null,
+        sample_id: target ? target.sampleId : null,
+        title: target ? target.title : '',
+        text: target ? target.text : '',
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const sb = data.sandbox;
+    state.researchSandboxId = sb.sandbox_id;
+    renderResearchDemoSandbox(sb);
+    showToast(`🧪 Spawned 5 isolated duplicate clones in Research Demo Sandbox (${sb.sandbox_id})!`, 'success');
+  } catch (e) {
+    showToast(`Failed to prepare Research Demo sandbox: ${e.message}`, 'error');
+  }
+}
+
+async function runResearchDemoAlgorithm(algorithmId, runAll = false) {
+  if (!state.researchSandboxId) {
+    await prepareResearchDemoFromTarget();
+  }
+  if (!state.researchSandboxId) return;
+
+  const btnAll = document.getElementById('btnRunAllDemoClones');
+  if (btnAll) btnAll.disabled = true;
+  try {
+    const res = await fetch('/api/v1/admin/research-demo/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sandbox_id: state.researchSandboxId,
+        algorithm_id: algorithmId,
+        run_all: Boolean(runAll),
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    renderResearchDemoSandbox(data.sandbox);
+    showToast(runAll ? '✓ Executed all 5 algorithms on 5 separate duplicate clones!' : `✓ Executed ${algorithmId} on its isolated clone!`, 'success');
+  } catch (e) {
+    showToast(`Research demo execution error: ${e.message}`, 'error');
+  } finally {
+    if (btnAll) btnAll.disabled = false;
+  }
+}
+
+function renderResearchDemoSandbox(sb) {
+  if (!sb) return;
+  const baseBox = document.getElementById('researchDemoBaselineBox');
+  const titleEl = document.getElementById('researchDemoSandboxTitle');
+  const baseGrid = document.getElementById('researchDemoBaselineMetrics');
+  const controls = document.getElementById('researchDemoCloneControls');
+  const btnAll = document.getElementById('btnRunAllDemoClones');
+  const resultsBox = document.getElementById('researchDemoResultsBox');
+  const tbody = document.getElementById('researchDemoTableBody');
+  const obsBox = document.getElementById('researchDemoObservationsBox');
+
+  const src = sb.source_article || {};
+  const sysB = sb.system_baseline_before || {};
+  if (baseBox) baseBox.style.display = 'block';
+  if (controls) controls.style.display = 'block';
+  if (btnAll) btnAll.disabled = false;
+  if (titleEl) {
+    titleEl.innerText = `Sandbox ${sb.sandbox_id} • Cloned Article: "${String(src.title || '').slice(0, 72)}" (${Object.keys(sb.clones || {}).length} Isolated Clones Ready)`;
+  }
+  if (baseGrid) {
+    baseGrid.innerHTML = [
+      ['Baseline System Acc', `${(Number(sysB.hybrid_accuracy || 0) * 100).toFixed(2)}%`, 'green'],
+      ['Baseline Precision', `${(Number(sysB.hybrid_precision || 0) * 100).toFixed(2)}%`, 'cyan'],
+      ['Baseline F1 Score', `${(Number(sysB.hybrid_f1 || 0) * 100).toFixed(2)}%`, 'purple'],
+      ['Source Risk / Clones', `${Math.round(Number(src.fake_probability || 0) * 100)}% Risk / 5 Clones`, 'amber'],
+    ].map(([l, v, c]) => `
+      <div style="padding:8px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle);">
+        <div style="font-size:0.7rem; color:var(--text-dim); text-transform:uppercase;">${l}</div>
+        <div style="font-size:1rem; font-weight:800; color:var(--accent-${c});">${v}</div>
+      </div>
+    `).join('');
+  }
+
+  const runs = Object.values(sb.runs_by_algorithm || {});
+  if (runs.length > 0 && resultsBox && tbody) {
+    resultsBox.style.display = 'block';
+    tbody.innerHTML = runs.map(r => {
+      const accB = `${(Number(r.retain_accuracy_before || 0) * 100).toFixed(2)}%`;
+      const accA = `${(Number(r.retain_accuracy_after || 0) * 100).toFixed(2)}%`;
+      const deltaPct = `${(Number(r.retain_utility_delta || 0) * 100).toFixed(2)}%`;
+      const f1B = `${(Number(r.f1_before || 0) * 100).toFixed(2)}%`;
+      const f1A = `${(Number(r.f1_after || 0) * 100).toFixed(2)}%`;
+      const gp = r.prediction_parity_vs_gold !== undefined ? ` / Gold Δ=${Number(r.prediction_parity_vs_gold).toExponential(1)}` : '';
+      return `
+        <tr>
+          <td>
+            <strong>${escapeHtml(r.algorithm_name)}</strong>
+            <div style="font-size:0.7rem; color:var(--text-dim); font-family:var(--font-mono);">${escapeHtml(r.clone_id || '')}</div>
+          </td>
+          <td><strong class="accent-cyan">${r.execution_time_ms} ms</strong></td>
+          <td>${accB} → <strong class="accent-green">${accA}</strong> <span style="font-size:0.7rem; color:var(--text-dim);">(${deltaPct})</span></td>
+          <td>${f1B} → <strong>${f1A}</strong></td>
+          <td>${Number(r.forget_prob_before || 0).toFixed(3)} → <strong>${Number(r.forget_prob_after || 0).toFixed(3)}</strong></td>
+          <td><code>L2=${Number(r.weight_l2_parity || 0).toExponential(1)}${gp}</code></td>
+          <td><code>${Number(r.mia_auc || 0.5).toFixed(3)}</code></td>
+          <td style="font-size:0.72rem;">
+            <span class="badge-pill badge-green">${escapeHtml(r.system_equivalence_verdict || 'EQUIVALENT')}</span>
+            <div style="margin-top:3px; color:var(--text-main);">${escapeHtml(r.observation || '')}</div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  const summary = sb.cross_algorithm_summary || {};
+  if (obsBox && summary.executed_count > 0) {
+    obsBox.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+        <strong style="color:var(--accent-green); font-size:0.86rem;">🔬 Cross-Algorithm Research Observations (${summary.executed_count}/5 Duplicate Clones Tested)</strong>
+        <span class="badge-pill badge-green">${summary.system_consistency_verified ? '✓ SYSTEM IDENTICAL BEFORE & AFTER' : 'SHIFT DETECTED'}</span>
+      </div>
+      <ul style="margin:4px 0 0 18px; padding:0; font-size:0.8rem; line-height:1.5; color:var(--text-main);">
+        ${(summary.observations || []).map(o => `<li>${escapeHtml(o)}</li>`).join('')}
+      </ul>
+    `;
   }
 }
 
@@ -2600,9 +2963,27 @@ function sendCurrentModalToWorkbench() {
     article.risk_band || 'HIGH_RISK_FAKE'
   );
   switchTab('admin');
-  const bench = document.getElementById('benchmarkTableBox');
-  if (bench) bench.scrollIntoView({ behavior: 'smooth' });
+  switchWorkbenchMode('live');
+  const wb = document.querySelector('.unlearning-workbench');
+  if (wb) wb.scrollIntoView({ behavior: 'smooth' });
   showToast(`Loaded "${article.title.slice(0, 35)}..." into Machine Unlearning Workbench.`, 'info');
+}
+
+function sendCurrentModalToResearchDemo() {
+  if (!state.currentModalArticle) return;
+  const article = state.currentModalArticle;
+  closeArticleModal();
+  selectTargetArticle(
+    article.sample_id || article.news_id,
+    article.news_id,
+    article.title,
+    article.text,
+    article.risk_band || 'LOW_RISK_FACTUAL'
+  );
+  switchTab('admin');
+  prepareResearchDemoFromTarget();
+  const wb = document.querySelector('.unlearning-workbench');
+  if (wb) wb.scrollIntoView({ behavior: 'smooth' });
 }
 
 function openHeroModal() {
@@ -4234,11 +4615,14 @@ async function refreshDbExplorerTelemetry() {
     const d = data.telemetry;
     const cols = d.database_collections || d.mongodb_collections || {};
     const dbLabel = (data.database && data.database.backend) ? data.database.backend.split('(')[0].trim() : 'Primary Database';
+    const failoverNote = (data.database && data.database.failover_active)
+      ? `<span class="badge-pill badge-amber" style="font-size:0.65rem; margin-left:4px;">FAILOVER ACTIVE</span>`
+      : '';
     const pgvCount = d.qdrant_vector_store.supabase_pgvector_vectors || 0;
 
     grid.innerHTML = `
       <div class="telemetry-stat-card" style="background: var(--bg-surface); padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border-subtle);">
-        <div style="font-size: 0.76rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">${escapeHtml(dbLabel)}</div>
+        <div style="font-size: 0.76rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">${escapeHtml(dbLabel)} ${failoverNote}</div>
         <div style="font-size: 1.45rem; font-weight: 800; color: var(--accent-cyan); margin: 4px 0;">${cols.published_news ?? 0} <span style="font-size: 0.8rem; font-weight: 500; color: var(--text-dim);">Published</span></div>
         <div style="font-size: 0.78rem; color: var(--text-main);">Quarantined: <strong>${cols.quarantined_fake_news ?? 0}</strong> | Train Rows: <strong>${cols.training_samples ?? 0}</strong> | Ledgers: <strong>${cols.unlearning_ledger_records ?? 0}</strong></div>
       </div>

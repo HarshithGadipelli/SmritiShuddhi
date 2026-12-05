@@ -675,7 +675,10 @@ class BreakingNewsCorroborationEngine:
 
         if news_collection is not None and salient_keywords:
             try:
-                cursor = news_collection.find({"status": "PUBLISHED"}).limit(max_wire_check)
+                cursor = news_collection.find(
+                    {"status": "PUBLISHED"},
+                    projection={"_id": 0, "news_id": 1, "title": 1, "source": 1, "text_preview": 1},
+                ).limit(min(int(max_wire_check or 80), 80))
                 for article in cursor:
                     art_text = f"{article.get('title', '')} {article.get('text', '')}".lower()
                     matches = sum(1 for kw in salient_keywords if kw in art_text)

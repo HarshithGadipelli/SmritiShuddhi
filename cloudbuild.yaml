@@ -51,36 +51,25 @@ steps:
       - '--allow-unauthenticated'
       - '--port=8080'
       - '--memory=2Gi'
-      - '--cpu=2'
-      - '--concurrency=40'
+      - '--cpu=1'
+      - '--concurrency=80'
       - '--timeout=300'
       - '--min-instances=0'
-      - '--max-instances=3'
+      - '--max-instances=2'
+      - '--cpu-throttling'
       - '--session-affinity'
       - '--cpu-boost'
       - '--quiet'
 
-  # 5. Keep Git-linked Cloud Run mirror service synced with latest image (best-effort)
+  # 5. Prune stale Artifact Registry digests (keep newest 2 versions to minimize storage usage)
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     entrypoint: 'bash'
     args:
       - '-c'
       - |
-        gcloud run deploy smritishuddhi-git \
-          --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/smriti-shuddhi:latest \
-          --region=${_REGION} \
-          --platform=managed \
-          --allow-unauthenticated \
-          --port=8080 \
-          --memory=2Gi \
-          --cpu=2 \
-          --concurrency=40 \
-          --timeout=300 \
-          --min-instances=0 \
-          --max-instances=3 \
-          --session-affinity \
-          --cpu-boost \
-          --quiet || true
+        for digest in $(gcloud artifacts docker images list "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/smriti-shuddhi" --include-tags --sort-by="~UPDATE_TIME" --format="value(version)" | tail -n +3); do
+          gcloud artifacts docker images delete "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/smriti-shuddhi@${digest}" --delete-tags --quiet || true
+        done
 
 options:
   logging: CLOUD_LOGGING_ONLY

@@ -7,6 +7,8 @@ artifacts/models/*.joblib
 artifacts/evaluation/
 logs/*.log
 *.db
+*.db-wal
+*.db-shm
 models_cache/
 sisa_adapters/partitions/emb_cache.npz
 sisa_adapters/partitions/shard_*.csv

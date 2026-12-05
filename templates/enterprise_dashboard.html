@@ -945,16 +945,56 @@
           </div>
 
           <div class="admin-card unlearning-workbench">
-            <div class="card-header header-green">
-              <h3>Exact Machine Unlearning Workbench (5-Strategy Suite)</h3>
-              <span class="badge-pill badge-green">Exact Removal Guarantee</span>
+            <div class="card-header header-green" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <h3>Exact Machine Unlearning Workbench (5-Strategy Suite)</h3>
+                <span class="badge-pill badge-green">Exact Removal Guarantee • Live &amp; Real-Time Capable</span>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="btnWorkbenchLiveMode" class="btn btn-primary btn-xs" onclick="switchWorkbenchMode('live')">
+                  🛡️ Live Production Unlearning
+                </button>
+                <button type="button" id="btnWorkbenchDemoMode" class="btn btn-secondary btn-xs" onclick="switchWorkbenchMode('research_demo')">
+                  🧪 Research Demo Mode (Isolated Clones)
+                </button>
+              </div>
+            </div>
+
+            <!-- UNIFIED ANY-ARTICLE SELECTOR (REAL-TIME + SEEDED CORPUS) -->
+            <div style="padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); background: rgba(148, 163, 184, 0.05);">
+              <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <strong style="font-size:0.84rem; color:var(--text-main);">📰 Choose Any Article (Real-Time Wire, User Submissions, or Seeded Archive)</strong>
+                <button type="button" class="btn btn-secondary btn-xs" onclick="loadAdminAllArticlesCatalog()">🔄 Refresh Catalog</button>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select id="adminArticleOriginFilter" onchange="loadAdminAllArticlesCatalog()"
+                  style="padding:6px 10px; border-radius:6px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-subtle); font-size:0.8rem;">
+                  <option value="ALL">All Origins (Live + Seeded)</option>
+                  <option value="REALTIME_WIRE">Real-Time RSS Wire</option>
+                  <option value="USER_SUBMISSION">Submitted Reports</option>
+                  <option value="EXISTING_CORPUS">Existing Seeded Archive</option>
+                </select>
+                <input type="text" id="adminArticleSearchInput" placeholder="Search headline, topic, or ID..."
+                  oninput="filterAdminArticlesDropdown()"
+                  style="flex:1 1 180px; min-width:140px; padding:6px 10px; border-radius:6px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-subtle); font-size:0.8rem;" />
+                <select id="adminAnyArticleSelect" onchange="onSelectAnyArticleFromCatalog()"
+                  style="flex:2 1 280px; min-width:200px; padding:6px 10px; border-radius:6px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border-subtle); font-size:0.8rem;">
+                  <option value="">-- Select any article to inspect XAI &amp; Unlearn --</option>
+                </select>
+                <button type="button" class="btn btn-amber btn-xs" onclick="analyzeSelectedArticleForUnlearning()">
+                  🔍 Analyze XAI &amp; Best Algo
+                </button>
+                <button type="button" class="btn btn-secondary btn-xs" onclick="prepareResearchDemoFromTarget()">
+                  🧪 Open in Research Demo
+                </button>
+              </div>
             </div>
 
             <!-- TARGET ARTICLE INSPECTOR -->
             <div class="target-inspector">
               <div class="target-meta">
                 <span class="target-id" id="targetSampleIdDisplay">TARGET SAMPLE: Select or Load Story</span>
-                <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                   <span class="badge-pill badge-crimson" id="targetRiskTag">AWAITING_TARGET</span>
                   <button class="btn btn-secondary btn-xs" id="btnEditTargetArticle" onclick="openEditTargetArticle()"
                     title="Edit or review this target article">
@@ -963,128 +1003,250 @@
                 </div>
               </div>
               <h4 class="target-headline" id="targetTitleDisplay">
-                Select any quarantined, pending, or live dispatch from the queues
+                Select any real-time wire story, citizen report, blocked fake news, or seeded archive dispatch above
               </h4>
               <p class="target-excerpt" id="targetBodyDisplay">
-                Click any dispatch card in the Editorial Queues or Reader Modal to inspect and execute exact unlearning
-                across SISA shards, SVM weights, Modular LoRA slices, and Supabase records.
+                Choose any article above or from Editorial Queues to inspect full 21-track XAI explanations, auto-select the best unlearning algorithm, or test duplicate clones safely in Research Demo Mode.
               </p>
             </div>
 
-            <!-- ALGORITHM SELECTOR: 5 EXACT STRATEGIES + SINGLE/BATCH CONTROLS -->
-            <div class="unlearning-selector-box">
-              <div class="selector-header" style="flex-wrap: wrap; gap: 8px;">
-                <span class="selector-title">Select Unlearning Strategy (Single or Batch):</span>
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <select id="adminActiveStrategySelect"
-                    style="padding: 5px 10px; border-radius: 6px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle); font-size: 0.8rem;">
-                    <option value="algorithm_4_hybrid">Algorithm 4: Unified Hybrid (Active)</option>
-                    <option value="algorithm_2_svm">Algorithm 2: Decremental SVM</option>
-                    <option value="algorithm_1_sisa">Algorithm 1: SISA Sharding</option>
-                    <option value="algorithm_3_lora">Algorithm 3: Modular LoRA</option>
-                    <option value="baseline_retrain">Baseline: Full Retrain</option>
-                  </select>
-                  <button class="btn btn-secondary btn-xs" onclick="saveActiveUnlearningStrategy()">💾 Set
-                    Active</button>
-                  <button class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top
-                    3</button>
-                  <button class="btn btn-amber btn-sm" onclick="executeSelectedUnlearning('all_benchmark')">
-                    <span>📊</span> Benchmark All 5 Models
+            <!-- MODE 1: LIVE PRODUCTION UNLEARNING -->
+            <div id="liveProductionUnlearningPanel">
+              <!-- XAI + AUTOMATIC BEST-ALGORITHM ANALYZER CARD -->
+              <div id="articleXaiAnalyzerCard" style="display:none; margin: 12px 16px; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.40); background: rgba(56, 189, 248, 0.05);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                  <div>
+                    <strong style="font-size:0.9rem; color:var(--accent-cyan);">🧠 Article XAI Forensics &amp; Automatic Best-Method Analyzer</strong>
+                    <div id="analyzerMetaSub" style="font-size:0.75rem; color:var(--text-dim);"></div>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnExecuteAutoBest" onclick="executeAutoBestUnlearning()">
+                    ⚡ Execute Recommended Best Algorithm
+                  </button>
+                </div>
+                <div id="analyzerXaiMetricsRow" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px; margin-bottom:10px;"></div>
+                <div id="analyzerXaiExplanation" style="font-size:0.8rem; color:var(--text-main); line-height:1.45; margin-bottom:10px; padding:8px 10px; border-radius:6px; background:var(--bg-card); border:1px solid var(--border-subtle);"></div>
+                <div id="analyzerBestBanner" style="padding:10px 12px; border-radius:8px; border:1px solid rgba(16, 185, 129, 0.45); background:rgba(16, 185, 129, 0.08); margin-bottom:10px;"></div>
+                <div class="table-responsive">
+                  <table class="benchmark-table" style="font-size:0.76rem;">
+                    <thead>
+                      <tr>
+                        <th>Candidate Method</th>
+                        <th>Suitability Score</th>
+                        <th>Pred Acc (B → A)</th>
+                        <th>Utility Shift</th>
+                        <th>Latency</th>
+                        <th>L2 Parity</th>
+                        <th>MIA AUC</th>
+                        <th>Why Chosen / Trade-off</th>
+                      </tr>
+                    </thead>
+                    <tbody id="analyzerCandidatesBody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- ALGORITHM SELECTOR: 5 EXACT STRATEGIES + AUTO-BEST + SINGLE/BATCH CONTROLS -->
+              <div class="unlearning-selector-box">
+                <div class="selector-header" style="flex-wrap: wrap; gap: 8px;">
+                  <span class="selector-title">Select Unlearning Strategy (Auto-Best, Single, or Batch):</span>
+                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <select id="adminActiveStrategySelect"
+                      style="padding: 5px 10px; border-radius: 6px; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-subtle); font-size: 0.8rem;">
+                      <option value="algorithm_4_hybrid">Algorithm 4: Unified Hybrid (Active)</option>
+                      <option value="algorithm_2_svm">Algorithm 2: Decremental SVM</option>
+                      <option value="algorithm_1_sisa">Algorithm 1: SISA Sharding</option>
+                      <option value="algorithm_3_lora">Algorithm 3: Modular LoRA</option>
+                      <option value="baseline_retrain">Baseline: Full Retrain</option>
+                    </select>
+                    <button class="btn btn-secondary btn-xs" onclick="saveActiveUnlearningStrategy()">💾 Set
+                      Active</button>
+                    <button class="btn btn-primary btn-xs" onclick="executeAutoBestUnlearning()">🤖 Auto-Best Unlearn</button>
+                    <button class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top
+                      3</button>
+                    <button class="btn btn-amber btn-sm" onclick="executeSelectedUnlearning('all_benchmark')">
+                      <span>📊</span> Benchmark All 5 Models
+                    </button>
+                  </div>
+                </div>
+
+                <div class="algorithm-cards-grid">
+                  <!-- BASELINE RETRAIN -->
+                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('baseline_retrain')">
+                    <div class="algo-family-tag tag-gray">REFERENCE BASELINE</div>
+                    <div class="algo-name">🔄 Full Retraining</div>
+                    <div class="algo-family">Exhaustive Optimization</div>
+                    <div class="algo-complexity">O(N • epochs) • 100% Weights</div>
+                    <div class="algo-desc">Gold reference retraining from scratch on D \ D_f.</div>
+                  </button>
+
+                  <!-- ALGORITHM 1: SISA -->
+                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_1_sisa')">
+                    <div class="algo-family-tag tag-purple">FAMILY 1: PARTITIONING</div>
+                    <div class="algo-name">🛡️ SISA Sharding</div>
+                    <div class="algo-family">Data-Partitioning System</div>
+                    <div class="algo-complexity">O((N/K) • epochs) • K=5</div>
+                    <div class="algo-desc">Retrains only shard k containing D_f. Sibling shards untouched.</div>
+                  </button>
+
+                  <!-- ALGORITHM 2: DECREMENTAL SVM -->
+                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_2_svm')">
+                    <div class="algo-family-tag tag-cyan">FAMILY 2: ALGEBRAIC</div>
+                    <div class="algo-name">⚡ Decremental SVM</div>
+                    <div class="algo-family">Closed-Form Matrix Updates</div>
+                    <div class="algo-complexity">O(d^2) • Gold L2 Parity</div>
+                    <div class="algo-desc">Sherman-Morrison rank-1 downdate on inverse Hessian matrix.</div>
+                  </button>
+
+                  <!-- ALGORITHM 3: MODULAR LORA -->
+                  <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_3_lora')">
+                    <div class="algo-family-tag tag-green">FAMILY 3: MODULAR PEFT</div>
+                    <div class="algo-name">🧩 Modular LoRA</div>
+                    <div class="algo-family">Domain Slice Deactivation</div>
+                    <div class="algo-complexity">O(1) Mask • W₀ Frozen</div>
+                    <div class="algo-desc">Targeted domain LoRA slice deactivation without touching base weights.</div>
+                  </button>
+
+                  <!-- ALGORITHM 4: UNIFIED HYBRID -->
+                  <button class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
+                    <div class="algo-family-tag tag-amber">RECOMMENDED HYBRID</div>
+                    <div class="algo-name">🚀 Hybrid Full-Stack</div>
+                    <div class="algo-family">SISA LoRA + H⁻¹ + Vector Purge</div>
+                    <div class="algo-complexity">Single &amp; Batch + Chained Proof</div>
+                    <div class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; pgvector.</div>
                   </button>
                 </div>
               </div>
 
-              <div class="algorithm-cards-grid">
-                <!-- BASELINE RETRAIN -->
-                <button class="algo-card-btn" onclick="executeSelectedUnlearning('baseline_retrain')">
-                  <div class="algo-family-tag tag-gray">REFERENCE BASELINE</div>
-                  <div class="algo-name">🔄 Full Retraining</div>
-                  <div class="algo-family">Exhaustive Optimization</div>
-                  <div class="algo-complexity">O(N • epochs) • 100% Weights</div>
-                  <div class="algo-desc">Gold reference retraining from scratch on D \ D_f.</div>
-                </button>
+              <!-- SYSTEM BEFORE VS AFTER PERFORMANCE PROOF CARD -->
+              <div id="liveSystemBeforeAfterCard" style="display:none; margin: 12px 16px; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(168, 85, 247, 0.40); background: rgba(168, 85, 247, 0.06);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                  <strong style="font-size:0.9rem; color:var(--accent-purple);">📈 System Performance Proof: Before vs After Live Unlearning</strong>
+                  <span class="badge-pill badge-green" id="liveBeforeAfterBadge">PERFORMANCE EQUIVALENT</span>
+                </div>
+                <div id="liveBeforeAfterMetrics" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(165px, 1fr)); gap:10px;"></div>
+              </div>
 
-                <!-- ALGORITHM 1: SISA -->
-                <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_1_sisa')">
-                  <div class="algo-family-tag tag-purple">FAMILY 1: PARTITIONING</div>
-                  <div class="algo-name">🛡️ SISA Sharding</div>
-                  <div class="algo-family">Data-Partitioning System</div>
-                  <div class="algo-complexity">O((N/K) • epochs) • K=5</div>
-                  <div class="algo-desc">Retrains only shard k containing D_f. Sibling shards untouched.</div>
-                </button>
+              <!-- SYSTEM BEHAVIOUR & EVALUATION METRICS TABLE -->
+              <div class="benchmark-results-box" id="benchmarkTableBox">
+                <div class="results-header">
+                  <h4>Empirical Multi-Model Evaluation (Real Sklearn Precision / Recall / F1 / MIA / L2 Parity)</h4>
+                  <span class="badge-pill badge-green" id="benchmarkBatchBadge">Active Strategy: Hybrid</span>
+                </div>
 
-                <!-- ALGORITHM 2: DECREMENTAL SVM -->
-                <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_2_svm')">
-                  <div class="algo-family-tag tag-cyan">FAMILY 2: ALGEBRAIC</div>
-                  <div class="algo-name">⚡ Decremental SVM</div>
-                  <div class="algo-family">Closed-Form Matrix Updates</div>
-                  <div class="algo-complexity">O(d^2) • Gold L2 Parity</div>
-                  <div class="algo-desc">Sherman-Morrison rank-1 downdate on inverse Hessian matrix.</div>
-                </button>
+                <!-- RECOMMENDED BEST MODEL BANNER -->
+                <div class="recommended-model-banner" id="recommendedModelBanner">
+                  <div class="rec-banner-badge">⭐ ACTIVE PRODUCTION ENGINE</div>
+                  <div class="rec-banner-content">
+                    <div class="rec-banner-title" id="recModelTitle">Algorithm 4: Unified Hybrid Engine (SISA LoRA + H⁻¹ +
+                      pgvector Purge)</div>
+                    <div class="rec-banner-desc" id="recModelDesc">Combines isolated PyTorch Rank-8 SISA retraining,
+                      Sherman-Morrison algebraic Hessian downdate, and vector/cache purge with chained SHA-256 ledger
+                      proofs.</div>
+                  </div>
+                  <button class="btn btn-primary btn-rec-action" id="btnExecuteRecommended"
+                    onclick="executeRecommendedUnlearning()">
+                    <span>⚡</span> Execute Active Strategy
+                  </button>
+                </div>
 
-                <!-- ALGORITHM 3: MODULAR LORA -->
-                <button class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_3_lora')">
-                  <div class="algo-family-tag tag-green">FAMILY 3: MODULAR PEFT</div>
-                  <div class="algo-name">🧩 Modular LoRA</div>
-                  <div class="algo-family">Domain Slice Deactivation</div>
-                  <div class="algo-complexity">O(1) Mask • W₀ Frozen</div>
-                  <div class="algo-desc">Targeted domain LoRA slice deactivation without touching base weights.</div>
-                </button>
-
-                <!-- ALGORITHM 4: UNIFIED HYBRID -->
-                <button class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
-                  <div class="algo-family-tag tag-amber">RECOMMENDED HYBRID</div>
-                  <div class="algo-name">🚀 Hybrid Full-Stack</div>
-                  <div class="algo-family">SISA LoRA + H⁻¹ + Vector Purge</div>
-                  <div class="algo-complexity">Single &amp; Batch + Chained Proof</div>
-                  <div class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; pgvector.</div>
-                </button>
+                <div class="table-responsive">
+                  <table class="benchmark-table">
+                    <thead>
+                      <tr>
+                        <th>Algorithm</th>
+                        <th>Latency</th>
+                        <th>Speedup</th>
+                        <th>Retain Acc (B/A)</th>
+                        <th>Precision (B/A)</th>
+                        <th>Recall (B/A)</th>
+                        <th>F1 (B/A)</th>
+                        <th>MIA AUC</th>
+                        <th>L2 Parity</th>
+                        <th>Weights Mod</th>
+                      </tr>
+                    </thead>
+                    <tbody id="benchmarkTableBody">
+                      <!-- Rendered Dynamically -->
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
-            <!-- SYSTEM BEHAVIOUR & EVALUATION METRICS TABLE -->
-            <div class="benchmark-results-box" id="benchmarkTableBox">
-              <div class="results-header">
-                <h4>Empirical Multi-Model Evaluation (Real Sklearn Precision / Recall / F1 / MIA / L2 Parity)</h4>
-                <span class="badge-pill badge-green" id="benchmarkBatchBadge">Active Strategy: Hybrid</span>
-              </div>
-
-              <!-- RECOMMENDED BEST MODEL BANNER -->
-              <div class="recommended-model-banner" id="recommendedModelBanner">
-                <div class="rec-banner-badge">⭐ ACTIVE PRODUCTION ENGINE</div>
-                <div class="rec-banner-content">
-                  <div class="rec-banner-title" id="recModelTitle">Algorithm 4: Unified Hybrid Engine (SISA LoRA + H⁻¹ +
-                    pgvector Purge)</div>
-                  <div class="rec-banner-desc" id="recModelDesc">Combines isolated PyTorch Rank-8 SISA retraining,
-                    Sherman-Morrison algebraic Hessian downdate, and vector/cache purge with chained SHA-256 ledger
-                    proofs.</div>
+            <!-- MODE 2: RESEARCH DEMO SANDBOX (ISOLATED DUPLICATE CLONES) -->
+            <div id="researchDemoWorkbenchPanel" style="display:none; padding: 14px 16px;">
+              <div style="padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); margin-bottom: 14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                  <div>
+                    <strong style="font-size:0.95rem; color:var(--accent-amber);">🧪 Research Demo Mode — Isolated Duplicate-Clone Lab</strong>
+                    <div style="font-size:0.8rem; color:var(--text-main); margin-top:3px;">
+                      Tests each unlearning algorithm <strong>separately</strong> on independent duplicate clones of your chosen article. Proves system accuracy/utility stays invariant Before vs After unlearning while keeping the live article &amp; database 100% untouched.
+                    </div>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="prepareResearchDemoFromTarget()">
+                      🧬 Spawn 5 Duplicate Clones
+                    </button>
+                    <button type="button" class="btn btn-amber btn-sm" id="btnRunAllDemoClones" onclick="runResearchDemoAlgorithm(null, true)" disabled>
+                      📊 Run All 5 Algorithms Separately
+                    </button>
+                  </div>
                 </div>
-                <button class="btn btn-primary btn-rec-action" id="btnExecuteRecommended"
-                  onclick="executeRecommendedUnlearning()">
-                  <span>⚡</span> Execute Active Strategy
-                </button>
               </div>
 
-              <div class="table-responsive">
-                <table class="benchmark-table">
-                  <thead>
-                    <tr>
-                      <th>Algorithm</th>
-                      <th>Latency</th>
-                      <th>Speedup</th>
-                      <th>Retain Acc (B/A)</th>
-                      <th>Precision (B/A)</th>
-                      <th>Recall (B/A)</th>
-                      <th>F1 (B/A)</th>
-                      <th>MIA AUC</th>
-                      <th>L2 Parity</th>
-                      <th>Weights Mod</th>
-                    </tr>
-                  </thead>
-                  <tbody id="benchmarkTableBody">
-                    <!-- Rendered Dynamically -->
-                  </tbody>
-                </table>
+              <!-- RESEARCH DEMO BASELINE & LIVE SAFETY BANNER -->
+              <div id="researchDemoBaselineBox" style="display:none; margin-bottom: 14px; padding: 12px 14px; border-radius: 8px; background: var(--bg-card); border: 1px solid var(--border-subtle);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                  <strong id="researchDemoSandboxTitle" style="font-size:0.88rem;">Sandbox Ready</strong>
+                  <span class="badge-pill badge-green" id="researchDemoLiveIntactBadge">✓ LIVE ARTICLE &amp; DB 100% UNTOUCHED</span>
+                </div>
+                <div id="researchDemoBaselineMetrics" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:8px;"></div>
+              </div>
+
+              <!-- 5 SEPARATE CLONE TEST BUTTONS -->
+              <div id="researchDemoCloneControls" style="display:none; margin-bottom: 14px;">
+                <div style="font-size:0.8rem; font-weight:700; color:var(--text-dim); text-transform:uppercase; margin-bottom:8px;">
+                  Run Any Algorithm Separately on Its Dedicated Duplicate Clone:
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('baseline_retrain', false)">
+                    Clone 1: 🔄 Baseline Full Retrain
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_1_sisa', false)">
+                    Clone 2: 🛡️ Algo 1 (SISA Sharding)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_2_svm', false)">
+                    Clone 3: ⚡ Algo 2 (Decremental SVM)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_3_lora', false)">
+                    Clone 4: 🧩 Algo 3 (Modular LoRA)
+                  </button>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_4_hybrid', false)">
+                    Clone 5: 🚀 Algo 4 (Unified Hybrid)
+                  </button>
+                </div>
+              </div>
+
+              <!-- RESEARCH DEMO RESULTS & DIFFERENCES TABLE -->
+              <div id="researchDemoResultsBox" style="display:none;">
+                <div class="table-responsive" style="margin-bottom: 12px;">
+                  <table class="benchmark-table" style="font-size:0.78rem;">
+                    <thead>
+                      <tr>
+                        <th>Algorithm &amp; Duplicate Clone</th>
+                        <th>Latency</th>
+                        <th>System Acc (Before → After)</th>
+                        <th>F1 (Before → After)</th>
+                        <th>Target Clone Prob (B → A)</th>
+                        <th>L2 / Gold Parity</th>
+                        <th>MIA AUC</th>
+                        <th>System Equivalence Verdict</th>
+                      </tr>
+                    </thead>
+                    <tbody id="researchDemoTableBody"></tbody>
+                  </table>
+                </div>
+                <div id="researchDemoObservationsBox" style="padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.40); background: rgba(16, 185, 129, 0.07);"></div>
               </div>
             </div>
 
@@ -1572,6 +1734,9 @@
           </button>
           <button class="btn btn-amber btn-sm" id="btnModalSendWorkbench" onclick="sendCurrentModalToWorkbench()">
             <span>⚡</span> Load into Unlearning Workbench
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="sendCurrentModalToResearchDemo()">
+            <span>🧪</span> Test in Research Demo
           </button>
           <button class="btn btn-crimson btn-sm" onclick="directPurgeCurrentModalArticle()">
             <span>🗑️</span> Direct Purge & Delete

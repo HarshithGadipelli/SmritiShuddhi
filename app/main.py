@@ -35,7 +35,7 @@ from app.retrieval.knowledge_base import (
     epistemic_calibration_engine
 )
 from app.unlearning.engine import unlearning_engine
-from app.unlearning.algorithms import multi_model_suite
+from app.unlearning.algorithms import multi_model_suite, research_demo_manager
 from app.retrieval.external_verifiers import (
     adversarial_defense,
     structured_ner,
@@ -46,7 +46,7 @@ from app.retrieval.external_verifiers import (
     website_propagation_tracker,
     gemini_synthesizer,
 )
-from db import init_db, db, news_col, training_col, requests_col, unlearning_col, audit_col, users_col, unlearning_ledger_col, settings_col, using_supabase, using_mongo, now
+from db import init_db, db, news_col, training_col, requests_col, unlearning_col, audit_col, users_col, unlearning_ledger_col, settings_col, using_supabase, using_mongo, get_db_status, now
 from app.utils.document_parser import parse_base64_document
 from app.utils.storage import store_document_attachment
 from app.retrieval.news_feed import (
@@ -127,8 +127,23 @@ class UnlearningExecutionRequest(BaseModel):
     news_id: Optional[str] = Field(None, description="Associated news article ID if present")
     title: Optional[str] = Field("", description="Article title for feature extraction")
     text: Optional[str] = Field("", description="Article text for feature extraction")
-    strategy: Optional[str] = Field(None, description="baseline_retrain | algorithm_1_sisa | algorithm_2_svm | algorithm_3_lora | algorithm_4_hybrid | all_benchmark")
+    strategy: Optional[str] = Field(None, description="AUTO_BEST | baseline_retrain | algorithm_1_sisa | algorithm_2_svm | algorithm_3_lora | algorithm_4_hybrid | all_benchmark")
+    auto_select_best: Optional[bool] = Field(False, description="Automatically analyze the chosen article and execute unlearning using the best-suited algorithm")
     reason: Optional[str] = Field("RETRACTION_MANDATE", description="Legal, editorial, or privacy mandate")
+
+
+class ResearchDemoPrepareRequest(BaseModel):
+    news_id: Optional[str] = None
+    sample_id: Optional[str] = None
+    title: Optional[str] = ""
+    text: Optional[str] = ""
+    category: Optional[str] = "General"
+
+
+class ResearchDemoRunRequest(BaseModel):
+    sandbox_id: str
+    algorithm_id: Optional[str] = None
+    run_all: Optional[bool] = False
 
 
 class BatchUnlearningRequest(BaseModel):
@@ -382,6 +397,70 @@ def _sync_supabase_training_index():
 
 _ML_READY = False
 _ML_WARMUP_LOCK = threading.Lock()
+_CACHE_LOCK = threading.Lock()
+_WIRE_CACHE: Dict[str, Any] = {"ts": 0.0, "news": None}
+_EXPLORER_CACHE: Dict[str, Any] = {"ts": 0.0, "payload": None}
+_LEDGER_CACHE: Dict[str, Any] = {"ts": 0.0, "ledger": None}
+_LAST_RSS_SYNC_TS: float = 0.0
+
+FEED_PROJECTION = {
+    "_id": 0,
+    "xai": 0,
+    "schema_org_ld": 0,
+    "five_pillar_breakdown": 0,
+    "justification_metrics": 0,
+    "zero_knowledge_analysis": 0,
+    "multimodal_forensics": 0,
+    "subclaim_analysis": 0,
+    "epistemic_calibration": 0,
+    "breaking_protocol": 0,
+}
+
+
+def _invalidate_api_caches():
+    with _CACHE_LOCK:
+        _WIRE_CACHE["ts"] = 0.0
+        _WIRE_CACHE["news"] = None
+        _EXPLORER_CACHE["ts"] = 0.0
+        _EXPLORER_CACHE["payload"] = None
+        _LEDGER_CACHE["ts"] = 0.0
+        _LEDGER_CACHE["ledger"] = None
+
+
+def _compact_xai_for_db(xai: Any) -> Dict[str, Any]:
+    """Compacts verbose XAI HTML/evidence blobs before persistence so DB row sizes stay <2KB."""
+    if not isinstance(xai, dict):
+        return {}
+    compact = dict(xai)
+    if "highlighted_html" in compact and isinstance(compact["highlighted_html"], str) and len(compact["highlighted_html"]) > 3500:
+        compact["highlighted_html"] = compact["highlighted_html"][:3500]
+    if "evidences" in compact and isinstance(compact["evidences"], list):
+        trimmed = []
+        for ev in compact["evidences"][:4]:
+            if isinstance(ev, dict):
+                ev_c = {k: v for k, v in ev.items() if k != "text"}
+                if "snippet" in ev_c and isinstance(ev_c["snippet"], str):
+                    ev_c["snippet"] = ev_c["snippet"][:200]
+                trimmed.append(ev_c)
+        compact["evidences"] = trimmed
+    return compact
+
+
+def _sync_live_articles_into_ml_suite():
+    """Enrolls active DB articles (seeded, synced, and submitted) into SISA/SVM/LoRA engines on warmup."""
+    try:
+        rows = list(
+            news_col.find(
+                {"status": {"$in": ["PUBLISHED", "PENDING_ADMIN_REVIEW", "BLOCKED_HIGH_RISK_FAKE"]}},
+                projection={"_id": 0, "sample_id": 1, "news_id": 1, "title": 1, "text_preview": 1, "category": 1, "fake_probability": 1},
+            ).sort("created_at", -1).limit(60)
+        )
+        if rows:
+            enrolled = multi_model_suite.online_learn_batch(rows)
+            if enrolled:
+                logger.info("Enrolled %d live/existing DB articles into online unlearning engines.", enrolled)
+    except Exception as e:
+        logger.debug("Live ML enrollment warmup notice: %s", e)
 
 
 def _ensure_ml_ready():
@@ -401,6 +480,7 @@ def _ensure_ml_ready():
                 logger.info("Training initial LoRA SISA shards from dataset...")
                 unlearning_engine.initialize_shards_from_dataset(respect_purged=True)
             multi_model_suite._lazy_init()
+            _sync_live_articles_into_ml_suite()
             try:
                 saved_pref = settings_col.find_one({"setting_key": "active_unlearning_strategy"})
                 if saved_pref and saved_pref.get("setting_value"):
@@ -417,14 +497,16 @@ def _ensure_ml_ready():
 
 def _background_startup_warmup():
     _ensure_ml_ready()
-    try:
-        vector_store.sync_to_supabase_pgvector(db, 120)
-    except Exception:
-        pass
-    try:
-        _sync_supabase_training_index()
-    except Exception:
-        pass
+    if getattr(config, "SYNC_PGVECTOR_ON_BOOT", False):
+        try:
+            vector_store.sync_to_supabase_pgvector(db, 120)
+        except Exception:
+            pass
+    if getattr(config, "SYNC_TRAINING_SAMPLES_ON_BOOT", False):
+        try:
+            _sync_supabase_training_index()
+        except Exception:
+            pass
 
 
 @asynccontextmanager
@@ -435,7 +517,8 @@ async def lifespan(app: FastAPI):
         init_db()
         # Run ML weight loading, shard calibration & DB index sync asynchronously so Cloud Run /api/v1/health binds <1s
         asyncio.create_task(asyncio.to_thread(_background_startup_warmup))
-        sync_task = asyncio.create_task(background_news_sync_loop())
+        if getattr(config, "ENABLE_BACKGROUND_SYNC", False):
+            sync_task = asyncio.create_task(background_news_sync_loop())
     except Exception as e:
         logger.warning("Startup initialization notice: %s", e)
     yield
@@ -544,7 +627,11 @@ def execute_hybrid_inference(
     # Track S: Multi-Lingual & Regional Dialect Grounding
     combined_text = f"{clean_title} {clean_text}".strip()
     regional_info = regional_encoder.detect_regional_cues(combined_text)
-    retrieval_res = vector_store.search_evidence(combined_text, top_k=4, query_pgvector=not fast_mode)
+    retrieval_res = vector_store.search_evidence(
+        combined_text,
+        top_k=4,
+        query_pgvector=(not fast_mode) and bool(getattr(config, "USE_PGVECTOR_REMOTE_QUERY", False)),
+    )
 
     # Track C: Temporal Knowledge Graph Linearity
     graph_res = graph_engine.verify_timeline(clean_title, clean_text)
@@ -712,10 +799,12 @@ def execute_hybrid_inference(
 @app.get("/api/v1/health")
 def get_health():
     """Fast Cloud Run health & readiness probe."""
+    db_info = get_db_status()
     return {
         "status": "healthy",
         "ml_ready": _ML_READY,
-        "database": "supabase_pgvector" if using_supabase else ("mongodb" if using_mongo else "local_json"),
+        "database": db_info.get("active_engine", "local_sqlite"),
+        "failover_active": db_info.get("failover_active", False),
         "service": "Smriti Shuddhi Fake News Detection & Exact Machine Unlearning Platform",
         "version": "3.0.0",
         "timestamp": now()
@@ -723,7 +812,7 @@ def get_health():
 
 @app.get("/api/v1/news")
 def get_published_news(q: Optional[str] = None):
-    """Returns published real news articles for the public wire feed with database-wide multi-token search & deduplication."""
+    """Returns published real news articles for the public wire feed using SQL column projections & short TTL cache."""
     if q and q.strip():
         q_clean = q.strip()
         raw_tokens = re.findall(r"[A-Za-z0-9\u0900-\u097F\u0C00-\u0C7F]{2,}", q_clean.lower())
@@ -737,7 +826,7 @@ def get_published_news(q: Optional[str] = None):
                     {"category": {"$regex": pat, "$options": "i"}},
                     {"source": {"$regex": pat, "$options": "i"}},
                 ],
-            }).sort("created_at", -1).limit(300)
+            }, projection=FEED_PROJECTION).sort("created_at", -1).limit(160)
         )
         q_low = q_clean.lower()
         exact_or_all = []
@@ -759,8 +848,11 @@ def get_published_news(q: Optional[str] = None):
         chosen.sort(key=lambda pair: pair[0], reverse=True)
         docs = [pair[1] for pair in chosen]
     else:
-        user_approved = list(news_col.find({"status": "PUBLISHED", "is_user_submission": True}).sort("created_at", -1).limit(40))
-        wire_recent = list(news_col.find({"status": "PUBLISHED"}).sort("created_at", -1).limit(320))
+        with _CACHE_LOCK:
+            if _WIRE_CACHE["news"] is not None and (time.time() - _WIRE_CACHE["ts"]) < 60.0:
+                return {"news": _WIRE_CACHE["news"]}
+        user_approved = list(news_col.find({"status": "PUBLISHED", "is_user_submission": True}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
+        wire_recent = list(news_col.find({"status": "PUBLISHED"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(120))
         docs = user_approved + wire_recent
 
     seen_titles = set()
@@ -780,7 +872,12 @@ def get_published_news(q: Optional[str] = None):
         elif not d.get("language"):
             d["language"] = "English"
         unique_docs.append(d)
-    return {"news": unique_docs[:150]}
+    sliced = unique_docs[:120]
+    if not (q and q.strip()):
+        with _CACHE_LOCK:
+            _WIRE_CACHE["news"] = sliced
+            _WIRE_CACHE["ts"] = time.time()
+    return {"news": sliced}
 
 
 @app.post("/api/v1/news/submit")
@@ -932,10 +1029,24 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks):
             fake_probability=verdict["fake_probability"],
             verdict_summary=user_message
         ),
-        "xai": verdict["xai"],
+        "xai": _compact_xai_for_db(verdict["xai"]),
         "created_at": now()
     }
     news_col.insert_one(doc)
+    _invalidate_api_caches()
+    try:
+        lbl = 1 if float(verdict.get("fake_probability") or 0.05) >= 0.50 else 0
+        multi_model_suite.online_learn_article(
+            sample_id=sample_id,
+            title=payload.title,
+            text=payload.text,
+            label=lbl,
+            category=effective_category,
+            refit_sisa=True,
+            refit_baseline=False,
+        )
+    except Exception:
+        pass
     if status == "PUBLISHED":
         try:
             vector_store.index_live_dispatch(
@@ -1045,8 +1156,18 @@ def extract_document(payload: DocumentExtractRequest):
 _NEWS_SYNC_LOCK = threading.Lock()
 
 
-def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None) -> Dict[str, Any]:
-    """Coordinates fast concurrent fetching of live news, strict deduplication, and vector indexing."""
+def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force: bool = False) -> Dict[str, Any]:
+    """Coordinates fast concurrent fetching of live news, strict deduplication, cooldown guard, and rolling pruning."""
+    global _LAST_RSS_SYNC_TS
+    if not force and _LAST_RSS_SYNC_TS > 0 and (time.time() - _LAST_RSS_SYNC_TS) < 900.0:
+        return {
+            "status": "COOLDOWN_ACTIVE",
+            "synced_count": 0,
+            "sources_used": ["15-Min Quota Guard Cache"],
+            "api_linked": True,
+            "total_published": news_col.count_documents({"status": "PUBLISHED"}),
+            "synced_at": now(),
+        }
     if not _NEWS_SYNC_LOCK.acquire(blocking=False):
         return {
             "status": "SYNC_IN_PROGRESS",
@@ -1057,12 +1178,14 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None) -> Dic
             "synced_at": now(),
         }
     try:
+        _LAST_RSS_SYNC_TS = time.time()
         result = fetch_realtime_news(max_items=24)
         stories = result.get("stories", [])
         synced_count = 0
+        synced_batch_docs = []
 
         try:
-            existing_docs = list(news_col.find({}).sort("created_at", -1).limit(500))
+            existing_docs = list(news_col.find({}, projection={"_id": 0, "title": 1}).sort("created_at", -1).limit(300))
             existing_titles = {re.sub(r"\s+", " ", str(d.get("title") or "").strip().lower()) for d in existing_docs}
         except Exception:
             existing_titles = set()
@@ -1074,7 +1197,7 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None) -> Dic
             norm_t = re.sub(r"\s+", " ", title.lower())
             if not title or norm_t in existing_titles:
                 continue
-            if news_col.find_one({"title": title}):
+            if news_col.find_one({"title": title}, projection={"_id": 0, "news_id": 1}):
                 existing_titles.add(norm_t)
                 continue
             existing_titles.add(norm_t)
@@ -1177,7 +1300,7 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None) -> Dic
                 "justification_metrics": verdict.get("justification_metrics", {}),
                 "epistemic_calibration": verdict.get("epistemic_calibration", {}),
                 "multimodal_forensics": verdict.get("multimodal_forensics", {}),
-                "xai": verdict["xai"],
+                "xai": _compact_xai_for_db(verdict["xai"]),
                 "view_count": 0,
                 "share_count": 0,
                 "flag_count": 0,
@@ -1185,6 +1308,7 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None) -> Dic
                 "created_at": now()
             }
             news_col.insert_one(doc)
+            synced_batch_docs.append(doc)
             if status == "PUBLISHED" and synced_count < 5:
                 try:
                     vector_store.index_live_dispatch(
@@ -1203,6 +1327,17 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None) -> Dic
                     ws_manager.broadcast,
                     {"event": "LIVE_FEED_ITEM_SYNCED", "article": {**doc, "_id": str(doc.get("_id", ""))}}
                 )
+
+        if synced_batch_docs:
+            try:
+                multi_model_suite.online_learn_batch(synced_batch_docs)
+            except Exception:
+                pass
+            try:
+                db.prune_old_synced_news(getattr(config, "MAX_SYNCED_WIRE_ARTICLES", 100))
+            except Exception:
+                pass
+            _invalidate_api_caches()
 
         return {
             "status": "SYNC_SUCCESS",
@@ -1261,9 +1396,9 @@ def record_article_engagement(news_id: str, payload: ArticleEngagementRequest):
 
 
 @app.post("/api/v1/news/sync-live")
-def sync_live_news_feed(background_tasks: BackgroundTasks):
+def sync_live_news_feed(background_tasks: BackgroundTasks, force: bool = False):
     """Fetches real-time live stories via linked APIs or RSS wire, verifies them via Dual-Track AI, and publishes."""
-    return perform_news_sync(background_tasks)
+    return perform_news_sync(background_tasks, force=force)
 
 
 @app.post("/api/v1/news/configure-api")
@@ -1311,7 +1446,7 @@ def get_news_sync_status():
 
 @app.get("/api/v1/news/{news_id}")
 def get_article_detail(news_id: str):
-    """Returns single article details with complete XAI fact-checking certificate."""
+    """Returns single article details with complete XAI fact-checking certificate (synthesizing live XAI if absent)."""
     doc = news_col.find_one({"news_id": news_id}) or news_col.find_one({"sample_id": news_id})
     if not doc or doc.get("status") in ["REVOKED_AND_UNLEARNED", "PURGED", "DELETED"]:
         raise HTTPException(status_code=404, detail="Article not found or has been unlearned and permanently revoked under Right to be Forgotten.")
@@ -1319,6 +1454,23 @@ def get_article_detail(news_id: str):
         doc["_id"] = str(doc["_id"])
     if not doc.get("language"):
         doc["language"] = "English"
+    if not isinstance(doc.get("xai"), dict) or not doc["xai"].get("plain_english_summary"):
+        try:
+            verdict = execute_hybrid_inference(
+                doc.get("title", ""),
+                doc.get("text", ""),
+                source=doc.get("source", ""),
+                author=doc.get("author", ""),
+                image_url=doc.get("image_url"),
+                category=doc.get("category", "General"),
+                fast_mode=True,
+            )
+            doc["xai"] = verdict.get("xai", {})
+            doc.setdefault("five_pillar_breakdown", verdict.get("five_pillar_breakdown", {}))
+            doc.setdefault("justification_metrics", verdict.get("justification_metrics", {}))
+            doc["total_tracks_evaluated"] = verdict.get("total_tracks_evaluated", 21)
+        except Exception:
+            pass
     return {"article": doc}
 
 
@@ -1455,9 +1607,9 @@ def get_current_user(role: Optional[str] = "JOURNALIST"):
 @app.get("/api/v1/admin/queue")
 def get_admin_queue():
     """Returns articles requiring admin editorial action or unlearning, plus recently verified submissions."""
-    pending = list(news_col.find({"status": "PENDING_ADMIN_REVIEW"}).sort("created_at", -1).limit(30))
-    blocked = list(news_col.find({"status": "BLOCKED_HIGH_RISK_FAKE"}).sort("created_at", -1).limit(30))
-    verified = list(news_col.find({"status": "PUBLISHED"}).sort("created_at", -1).limit(20))
+    pending = list(news_col.find({"status": "PENDING_ADMIN_REVIEW"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
+    blocked = list(news_col.find({"status": "BLOCKED_HIGH_RISK_FAKE"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
+    verified = list(news_col.find({"status": "PUBLISHED"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(20))
     for item in pending + blocked + verified:
         if "_id" in item:
             item["_id"] = str(item["_id"])
@@ -1492,10 +1644,18 @@ def approve_news(news_id: str, background_tasks: BackgroundTasks):
         "updated_at": published_ts,
     }
     news_col.update_one({"news_id": news_id}, {"$set": approved_updates})
+    _invalidate_api_caches()
     doc.update(approved_updates)
 
     try:
         cache_controller.evict_signature(cache_controller.generate_signature(doc.get("title", ""), doc.get("text", "")))
+        multi_model_suite.online_learn_article(
+            sample_id=str(doc.get("sample_id") or news_id),
+            title=doc.get("title", ""),
+            text=doc.get("text", ""),
+            label=0,
+            category=doc.get("category") or "General",
+        )
         vector_store.index_live_dispatch(
             news_id=news_id,
             title=doc.get("title", ""),
@@ -1524,6 +1684,7 @@ def reject_news(news_id: str, background_tasks: BackgroundTasks):
     if not doc:
         raise HTTPException(status_code=404, detail="Article not found")
     news_col.delete_one({"news_id": news_id})
+    _invalidate_api_caches()
     background_tasks.add_task(
         ws_manager.broadcast,
         {"event": "ARTICLE_REJECTED", "news_id": news_id}
@@ -1709,7 +1870,7 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
         updates["s_quant"] = verdict.get("s_quant", 0.10)
         updates["s_propagation"] = verdict.get("s_propagation", 0.10)
         updates["temporal_consistency"] = verdict["temporal_consistency"]
-        updates["xai"] = verdict["xai"]
+        updates["xai"] = _compact_xai_for_db(verdict["xai"])
         reverified = True
 
         old_sig = cache_controller.generate_signature(old_title, old_text)
@@ -1728,6 +1889,7 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
             updates["tag_display"] = "FAKE (BLOCKED & QUARANTINED)"
 
     news_col.update_one({"news_id": news_id}, {"$set": updates})
+    _invalidate_api_caches()
     updated_doc = news_col.find_one({"news_id": news_id})
     if updated_doc and "_id" in updated_doc:
         updated_doc["_id"] = str(updated_doc["_id"])
@@ -1853,24 +2015,173 @@ def _build_clearance_certificate(
     }
 
 
+def _enrich_article_xai_if_missing(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Guarantees any inspected article carries XAI metrics & highlighted proof for Admin workbench."""
+    if not doc:
+        return doc
+    if not isinstance(doc.get("xai"), dict) or not doc["xai"].get("plain_english_summary"):
+        try:
+            verdict = execute_hybrid_inference(
+                doc.get("title", ""),
+                doc.get("text", ""),
+                source=doc.get("source", ""),
+                author=doc.get("author", ""),
+                image_url=doc.get("image_url"),
+                category=doc.get("category", "General"),
+                fast_mode=True,
+            )
+            doc["xai"] = verdict.get("xai", {})
+            doc["five_pillar_breakdown"] = verdict.get("five_pillar_breakdown", doc.get("five_pillar_breakdown", {}))
+            doc["justification_metrics"] = verdict.get("justification_metrics", doc.get("justification_metrics", {}))
+            doc["total_tracks_evaluated"] = verdict.get("total_tracks_evaluated", 21)
+        except Exception:
+            pass
+    return doc
+
+
+@app.get("/api/v1/admin/articles")
+def get_admin_all_articles(q: Optional[str] = None, origin: Optional[str] = None, limit: int = 120):
+    """Unified searchable catalog of ALL articles (Real-Time RSS, Submissions, and Seeded Archive)
+    for Admin XAI inspection, Any-Article Unlearning, and Research Demo Mode clones.
+    """
+    _ensure_ml_ready()
+    base_query: Dict[str, Any] = {"status": {"$in": ["PUBLISHED", "PENDING_ADMIN_REVIEW", "BLOCKED_HIGH_RISK_FAKE"]}}
+    if q and q.strip():
+        pat = re.escape(q.strip())
+        base_query["$or"] = [
+            {"title": {"$regex": pat, "$options": "i"}},
+            {"news_id": {"$regex": pat, "$options": "i"}},
+            {"sample_id": {"$regex": pat, "$options": "i"}},
+            {"category": {"$regex": pat, "$options": "i"}},
+        ]
+    rows = list(news_col.find(base_query, projection=FEED_PROJECTION).sort("created_at", -1).limit(min(200, max(20, limit))))
+    items = []
+    for d in rows:
+        sid = str(d.get("sample_id") or "")
+        is_sub = bool(d.get("is_user_submission")) or sid.startswith("SYN_U_")
+        is_rss = sid.startswith("SYN_LIVE_")
+        art_origin = "USER_SUBMISSION" if is_sub else ("REALTIME_WIRE" if is_rss else "EXISTING_CORPUS")
+        if origin and origin != "ALL" and origin != art_origin:
+            continue
+        if "_id" in d:
+            d["_id"] = str(d["_id"])
+        d["article_origin"] = art_origin
+        d["is_realtime_article"] = is_sub or is_rss
+        items.append(d)
+    return {"articles": items, "total": len(items)}
+
+
+@app.get("/api/v1/admin/article-analysis/{news_id}")
+def get_admin_article_analysis(news_id: str):
+    """Inspects any article's full XAI metrics, live system snapshot, and automatically analyzes which
+    unlearning algorithm is mathematically optimal for forgetting that specific article.
+    """
+    _ensure_ml_ready()
+    doc = news_col.find_one({"$or": [{"news_id": news_id}, {"sample_id": news_id}]})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Article not found in active catalog")
+    if "_id" in doc:
+        doc["_id"] = str(doc["_id"])
+    doc = _enrich_article_xai_if_missing(doc)
+    analysis = multi_model_suite.analyze_article_unlearning_suitability(doc)
+    sys_before = multi_model_suite.get_system_snapshot_metrics()
+    return {
+        "success": True,
+        "article": doc,
+        "xai": doc.get("xai", {}),
+        "system_before": sys_before,
+        "analysis": analysis,
+    }
+
+
+@app.post("/api/v1/admin/article-analysis")
+def post_admin_article_analysis(payload: ResearchDemoPrepareRequest):
+    """Analyzes either an existing article or custom headline/text to pick the best unlearning method."""
+    _ensure_ml_ready()
+    doc = None
+    if payload.news_id or payload.sample_id:
+        doc = news_col.find_one({"$or": [{"news_id": payload.news_id}, {"sample_id": payload.sample_id}]})
+    if not doc:
+        doc = {
+            "news_id": payload.news_id or f"CUSTOM_{uuid.uuid4().hex[:6].upper()}",
+            "sample_id": payload.sample_id or f"SYN_CUSTOM_{uuid.uuid4().hex[:6].upper()}",
+            "title": payload.title or "Custom Target Dispatch",
+            "text": payload.text or payload.title or "",
+            "category": payload.category or "General",
+            "fake_probability": 0.50,
+            "is_user_submission": True,
+        }
+    if "_id" in doc:
+        doc["_id"] = str(doc["_id"])
+    doc = _enrich_article_xai_if_missing(doc)
+    analysis = multi_model_suite.analyze_article_unlearning_suitability(doc)
+    sys_before = multi_model_suite.get_system_snapshot_metrics()
+    return {
+        "success": True,
+        "article": doc,
+        "xai": doc.get("xai", {}),
+        "system_before": sys_before,
+        "analysis": analysis,
+    }
+
+
 @app.post("/api/v1/admin/unlearn")
 def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: BackgroundTasks):
     _ensure_ml_ready()
     sample_id = str(payload.sample_id or payload.news_id or f"SYN_UNL_{uuid.uuid4().hex[:8].upper()}").strip()[:64]
     news_id = str(payload.news_id).strip()[:64] if payload.news_id else None
-    strategy = str(payload.strategy or multi_model_suite.active_strategy or "algorithm_4_hybrid").strip()[:64]
+    requested_strategy = str(payload.strategy or multi_model_suite.active_strategy or "algorithm_4_hybrid").strip()[:64]
+    auto_mode = bool(payload.auto_select_best) or requested_strategy.upper() == "AUTO_BEST"
 
-    title = str(payload.title or "")
-    text = str(payload.text or "")
-    if (not title or not text) and news_id:
-        doc = news_col.find_one({"news_id": news_id})
-        if doc:
-            title = title or str(doc.get("title", ""))
-            text = text or str(doc.get("text", ""))
+    doc = None
+    if news_id or sample_id:
+        conds = []
+        if news_id:
+            conds.append({"news_id": news_id})
+        if sample_id:
+            conds.append({"sample_id": sample_id})
+        if conds:
+            doc = news_col.find_one({"$or": conds} if len(conds) > 1 else conds[0])
 
-    logger.info("[UNLEARN] Executing unlearning strategy '%s' for sample: %s", strategy, sample_id)
+    title = str(payload.title or (doc.get("title") if doc else "") or "")
+    text = str(payload.text or (doc.get("text") if doc else "") or "")
+    category = str((doc.get("category") if doc else "") or "General")
+    fake_p = float((doc.get("fake_probability") if doc else 0.5) or 0.5)
+    art_label = 1 if fake_p >= 0.50 else 0
 
-    benchmark_report = multi_model_suite.run_all_benchmark(sample_id, title, text, executed_strategy=strategy)
+    target_doc = dict(doc) if doc else {
+        "news_id": news_id or sample_id,
+        "sample_id": sample_id,
+        "title": title,
+        "text": text,
+        "category": category,
+        "fake_probability": fake_p,
+        "is_user_submission": True,
+    }
+    target_doc = _enrich_article_xai_if_missing(target_doc)
+
+    # Ensure real-time / seeded DB article is formally enrolled BEFORE Before/After unlearning measurement
+    multi_model_suite.ensure_article_enrolled(sample_id, title, text, label=art_label, category=category)
+    system_before = multi_model_suite.get_system_snapshot_metrics()
+
+    analysis_report = None
+    if auto_mode:
+        analysis_report = multi_model_suite.analyze_article_unlearning_suitability(target_doc)
+        strategy = str(analysis_report.get("recommended_algorithm") or "algorithm_4_hybrid")
+    else:
+        strategy = requested_strategy
+
+    logger.info("[UNLEARN] Executing unlearning strategy '%s' (auto=%s) for sample: %s", strategy, auto_mode, sample_id)
+
+    benchmark_report = multi_model_suite.run_all_benchmark(
+        sample_id,
+        title,
+        text,
+        executed_strategy=strategy,
+        auto_enroll_if_missing=True,
+        article_label=art_label,
+        article_category=category,
+    )
     result = benchmark_report
     sisa_telemetry = unlearning_engine.execute_unlearning_sequence(sample_id=sample_id, sample_text=f"{title} {text}".strip())
 
@@ -1907,6 +2218,9 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
         sig = cache_controller.generate_signature(title, text)
         cache_controller.evict_signature(sig)
     cache_controller.evict_signature(sample_id)
+    _invalidate_api_caches()
+
+    system_after = multi_model_suite.get_system_snapshot_metrics()
 
     clearance_cert = _build_clearance_certificate(
         sample_ids=[sample_id],
@@ -1925,6 +2239,7 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
             "news_id": news_id,
             "title": title,
             "strategy": strategy,
+            "auto_selected": auto_mode,
             "proof_hash": proof_hash,
             "clearance_certificate": clearance_cert,
             "benchmark": result,
@@ -1948,13 +2263,14 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
     try:
         audit_col.insert_one({
             "action": "EXACT_UNLEARNING_EXECUTED",
-            "details": f"proof={proof_hash[:16]}... cleared_graph={graph_removed}",
+            "details": f"auto={auto_mode} algo={strategy} proof={proof_hash[:16]}... cleared_graph={graph_removed}",
             "sample_id": sample_id,
             "news_id": news_id,
             "strategy": strategy,
             "created_at": now(),
         })
         unlearning_ledger_col.insert_one(ledger_entry)
+        _invalidate_api_caches()
     except Exception as e:
         logger.warning("Unlearning ledger recording notice: %s", e)
 
@@ -1964,12 +2280,86 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
         "sample_id": sample_id,
         "news_id": news_id,
         "strategy": strategy,
+        "chosen_algorithm": strategy,
+        "auto_selected": auto_mode,
+        "analysis_report": analysis_report,
+        "system_before": system_before,
+        "system_after": system_after,
+        "xai_snapshot": {
+            "fake_probability": target_doc.get("fake_probability"),
+            "real_probability": target_doc.get("real_probability"),
+            "s_style": target_doc.get("s_style"),
+            "s_fact": target_doc.get("s_fact"),
+            "s_quant": target_doc.get("s_quant"),
+            "s_propagation": target_doc.get("s_propagation"),
+            "xai": target_doc.get("xai", {}),
+        },
         "target_shard_id": target_shard_id,
         "proof_hash": proof_hash,
         "clearance_certificate": clearance_cert,
         "sisa_sequence": sisa_telemetry,
         "benchmark": result,
     }
+
+
+@app.post("/api/v1/admin/research-demo/prepare")
+def prepare_research_demo(payload: ResearchDemoPrepareRequest):
+    """Spawns isolated duplicate article clones in Research Demo Mode without modifying live DB/wire."""
+    _ensure_ml_ready()
+    doc = None
+    if payload.news_id or payload.sample_id:
+        conds = []
+        if payload.news_id:
+            conds.append({"news_id": payload.news_id})
+        if payload.sample_id:
+            conds.append({"sample_id": payload.sample_id})
+        if conds:
+            doc = news_col.find_one({"$or": conds} if len(conds) > 1 else conds[0])
+    if not doc:
+        doc = {
+            "news_id": payload.news_id or f"DEMO_{uuid.uuid4().hex[:6].upper()}",
+            "sample_id": payload.sample_id or f"SYN_DEMO_{uuid.uuid4().hex[:6].upper()}",
+            "title": payload.title or "Sample Indian Policy & Economic Bulletin",
+            "text": payload.text or "Official notification verified for isolated Research Demo duplicate clone unlearning experiments.",
+            "category": payload.category or "General",
+            "fake_probability": 0.65,
+            "source": "Research Demo Clone",
+            "status": "PUBLISHED",
+        }
+    doc = _enrich_article_xai_if_missing(dict(doc))
+    sandbox = research_demo_manager.prepare_sandbox(doc)
+    sandbox["xai"] = doc.get("xai", {})
+    return {"success": True, "sandbox": sandbox}
+
+
+@app.post("/api/v1/admin/research-demo/run")
+def run_research_demo_experiment(payload: ResearchDemoRunRequest):
+    """Executes either one chosen unlearning algorithm OR all 5 separately on isolated duplicate clones."""
+    _ensure_ml_ready()
+    try:
+        if payload.run_all or not payload.algorithm_id:
+            sb = research_demo_manager.run_all_separately(payload.sandbox_id)
+        else:
+            sb = research_demo_manager.run_clone_algorithm(payload.sandbox_id, payload.algorithm_id)
+        return {"success": True, "sandbox": sb}
+    except KeyError as ke:
+        raise HTTPException(status_code=404, detail=str(ke))
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+
+@app.get("/api/v1/admin/research-demo/{sandbox_id}")
+def get_research_demo_sandbox(sandbox_id: str):
+    sb = research_demo_manager.get_sandbox(sandbox_id)
+    if not sb:
+        raise HTTPException(status_code=404, detail="Research demo sandbox not found or expired")
+    return {"success": True, "sandbox": sb}
+
+
+@app.delete("/api/v1/admin/research-demo/{sandbox_id}")
+def delete_research_demo_sandbox(sandbox_id: str):
+    cleared = research_demo_manager.clear_sandbox(sandbox_id)
+    return {"success": True, "cleared": cleared}
 
 
 @app.post("/api/v1/admin/unlearn-batch")
@@ -2024,6 +2414,7 @@ def execute_batch_unlearning(payload: BatchUnlearningRequest, background_tasks: 
     for sid in sample_ids:
         cache_controller.evict_signature(sid)
         graph_removed += graph_engine.purge_article(identifier=sid, title=sample_texts.get(sid, ""))
+    _invalidate_api_caches()
 
     clearance_cert = _build_clearance_certificate(
         sample_ids=sample_ids,
@@ -2111,10 +2502,16 @@ def get_all_unlearning_benchmark(forget_count: int = 1):
 @app.get("/api/v1/admin/unlearning-ledger")
 @app.get("/api/v1/admin/ledger")
 def get_unlearning_ledger():
-    items = list(unlearning_ledger_col.find({}).sort("created_at", -1).limit(50))
+    with _CACHE_LOCK:
+        if _LEDGER_CACHE["ledger"] is not None and (time.time() - _LEDGER_CACHE["ts"]) < 15.0:
+            return {"ledger": _LEDGER_CACHE["ledger"]}
+    items = list(unlearning_ledger_col.find({}, projection={"_id": 0, "results": 0}).sort("created_at", -1).limit(50))
     for it in items:
         if "_id" in it:
             it["_id"] = str(it["_id"])
+    with _CACHE_LOCK:
+        _LEDGER_CACHE["ledger"] = items
+        _LEDGER_CACHE["ts"] = time.time()
     return {"ledger": items}
 
 
@@ -2341,23 +2738,25 @@ def query_admin_copilot(payload: CopilotQueryRequest, background_tasks: Backgrou
         }
 
     elif action == "inspect_db" or "db" in q or "database" in q or "cache" in q or "redis" in q:
-        if using_supabase:
-            db_type = "Supabase PostgreSQL + pgvector Cloud Cluster (Port 5432)"
-        elif using_mongo:
-            db_type = "MongoDB Cluster (Port 27017)"
-        else:
-            db_type = "LocalFallbackDB (data/local_store.json)"
+        db_info = get_db_status()
+        db_type = db_info.get("active_engine", "Local Persistent SQLite")
         try:
             qdrant_cnt = vector_store.client.count(collection_name=config.QDRANT_COLLECTION).count
         except Exception:
             qdrant_cnt = len(INITIAL_OFFICIAL_CORPUS)
-        pgvec_cnt = db.get_truth_vector_count() if (using_supabase and hasattr(db, "get_truth_vector_count")) else 0
-        train_cnt = training_col.count_documents({})
+        pgvec_cnt = (
+            db.get_truth_vector_count()
+            if (using_supabase and getattr(config, "USE_PGVECTOR_REMOTE_QUERY", False) and hasattr(db, "get_truth_vector_count"))
+            else 0
+        )
+        counts = db.get_telemetry_counts() if hasattr(db, "get_telemetry_counts") else {}
+        train_cnt = counts.get("training_samples", 0)
+        news_cnt = counts.get("news", 0)
         resp_text = (f"🔍 **Live Telemetry & Database Diagnostics**:\n\n"
-                     f"• **Database Engine**: `{db_type}`\n"
-                     f"• **News & Training Records**: `{news_col.count_documents({})}` news dispatches | `{train_cnt}` indexed training rows\n"
+                     f"• **Database Engine**: `{db_type}` (Failover Active: `{db_info.get('failover_active', False)}`)\n"
+                     f"• **News & Training Records**: `{news_cnt}` news dispatches | `{train_cnt}` indexed training rows\n"
                      f"• **Redis Cache**: `{'Active (Port 6379)' if cache_controller.using_redis else 'Local In-Memory Cache Grid'}` ({cache_controller.get_stats().get('cached_keys_count', 0)} keys cached, TTL: 24h)\n"
-                     f"• **Vector Knowledge Store**: `{qdrant_cnt}` Qdrant embeddings | `{pgvec_cnt}` Supabase pgvector anchors (384-dim Cosine HNSW)\n"
+                     f"• **Vector Knowledge Store**: `{qdrant_cnt}` Qdrant embeddings | `{pgvec_cnt}` remote pgvector anchors (384-dim Cosine HNSW)\n"
                      f"• **SISA Shards**: `{config.SISA_SHARDS}` disjoint LoRA partitions synced on disk.\n"
                      f"All databases and telemetry pipelines are healthy and synchronizing in real time.")
         return {
@@ -2380,26 +2779,31 @@ def query_admin_copilot(payload: CopilotQueryRequest, background_tasks: Backgrou
 
 @app.get("/api/v1/admin/db-explorer")
 def get_db_explorer():
-    """Returns comprehensive real-time database and system telemetry for the admin explorer panel."""
+    """Returns comprehensive real-time database and system telemetry using single-roundtrip SQL + 15s cache."""
     _ensure_ml_ready()
-    redis_stats = cache_controller.get_stats()
+    with _CACHE_LOCK:
+        if _EXPLORER_CACHE["payload"] is not None and (time.time() - _EXPLORER_CACHE["ts"]) < 15.0:
+            return _EXPLORER_CACHE["payload"]
 
-    blocked_n = news_col.count_documents({"status": "BLOCKED_HIGH_RISK_FAKE"})
-    ledger_n = unlearning_ledger_col.count_documents({})
-    col_counts = {
-        "news": news_col.count_documents({}),
-        "published_news": news_col.count_documents({"status": "PUBLISHED"}),
-        "blocked_fake_news": blocked_n,
-        "quarantined_fake_news": blocked_n,
-        "pending_review": news_col.count_documents({"status": "PENDING_ADMIN_REVIEW"}),
-        "unlearned_revoked": news_col.count_documents({"status": "REVOKED_AND_UNLEARNED"}),
-        "training_samples": training_col.count_documents({}),
-        "removal_requests": requests_col.count_documents({}),
-        "users": users_col.count_documents({}),
-        "unlearning_ledger": ledger_n,
-        "unlearning_ledger_records": ledger_n,
-        "audit_logs": audit_col.count_documents({})
-    }
+    redis_stats = cache_controller.get_stats()
+    col_counts = db.get_telemetry_counts() if hasattr(db, "get_telemetry_counts") else {}
+    if not col_counts:
+        blocked_n = news_col.count_documents({"status": "BLOCKED_HIGH_RISK_FAKE"})
+        ledger_n = unlearning_ledger_col.count_documents({})
+        col_counts = {
+            "news": news_col.count_documents({}),
+            "published_news": news_col.count_documents({"status": "PUBLISHED"}),
+            "blocked_fake_news": blocked_n,
+            "quarantined_fake_news": blocked_n,
+            "pending_review": news_col.count_documents({"status": "PENDING_ADMIN_REVIEW"}),
+            "unlearned_revoked": news_col.count_documents({"status": "REVOKED_AND_UNLEARNED"}),
+            "training_samples": training_col.count_documents({}),
+            "removal_requests": requests_col.count_documents({}),
+            "users": users_col.count_documents({}),
+            "unlearning_ledger": ledger_n,
+            "unlearning_ledger_records": ledger_n,
+            "audit_logs": audit_col.count_documents({}),
+        }
 
     manifest = unlearning_engine.get_manifest()
     shards_info = []
@@ -2427,7 +2831,12 @@ def get_db_explorer():
         qdrant_cnt = int(vector_store.client.count(collection_name=config.QDRANT_COLLECTION).count)
     except Exception:
         qdrant_cnt = len(INITIAL_OFFICIAL_CORPUS)
-    pgvec_cnt = db.get_truth_vector_count() if (using_supabase and hasattr(db, "get_truth_vector_count")) else 0
+    pgvec_cnt = (
+        db.get_truth_vector_count()
+        if (using_supabase and getattr(config, "USE_PGVECTOR_REMOTE_QUERY", False) and hasattr(db, "get_truth_vector_count"))
+        else 0
+    )
+    db_info = get_db_status()
 
     telemetry = {
         "database_collections": col_counts,
@@ -2450,16 +2859,19 @@ def get_db_explorer():
         }
     }
 
-    return {
+    resp_payload = {
         "success": True,
         "status": "HEALTHY",
         "timestamp": now(),
         "telemetry": telemetry,
         "database": {
-            "backend": "Supabase PostgreSQL + pgvector Cluster" if using_supabase else ("MongoDB Cluster" if using_mongo else "LocalFallbackDB (Persisted JSON)"),
-            "pgvector_active": True if using_supabase else False,
-            "database_url": "postgresql://postgres...aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres" if using_supabase else None,
-            "file_store": str(config.DATA_DIR / "local_store.json"),
+            "backend": db_info.get("active_engine", "Local Persistent SQLite"),
+            "pgvector_active": bool(using_supabase and getattr(config, "USE_PGVECTOR_REMOTE_QUERY", False)),
+            "failover_active": db_info.get("failover_active", False),
+            "failover_reason": db_info.get("failover_reason", ""),
+            "sqlite_store": db_info.get("sqlite_path"),
+            "database_url": "Supabase Pooled PostgreSQL (Lean Egress Mode)" if using_supabase else None,
+            "file_store": str(config.DATA_DIR / "smritishuddhi.db"),
             "collections": col_counts
         },
         "cache": {
@@ -2479,6 +2891,10 @@ def get_db_explorer():
         },
         "shards": shards_info
     }
+    with _CACHE_LOCK:
+        _EXPLORER_CACHE["payload"] = resp_payload
+        _EXPLORER_CACHE["ts"] = time.time()
+    return resp_payload
 
 
 
@@ -2507,6 +2923,7 @@ def get_system_stats():
             "adapter_size_mb": round(size_bytes / (1024 * 1024), 4),
         })
 
+    counts = db.get_telemetry_counts() if hasattr(db, "get_telemetry_counts") else {}
     return {
         "status": "OPERATIONAL",
         "timestamp": time.time(),
@@ -2515,13 +2932,18 @@ def get_system_stats():
         "active_unlearning_strategy": multi_model_suite.active_strategy,
         "encoder_backend": regional_encoder.active_backend_label,
         "lora_backbone": lora_sisa_engine.backbone.backend_name,
-        "published_news_count": news_col.count_documents({"status": "PUBLISHED"}),
-        "pending_review_count": news_col.count_documents({"status": "PENDING_ADMIN_REVIEW"}),
-        "blocked_fake_count": news_col.count_documents({"status": "BLOCKED_HIGH_RISK_FAKE"}),
+        "database": get_db_status(),
+        "published_news_count": counts.get("published_news", 0),
+        "pending_review_count": counts.get("pending_review", 0),
+        "blocked_fake_count": counts.get("blocked_fake_news", 0),
         "vector_corpus": {
             "collection": config.QDRANT_COLLECTION,
             "vector_dim": regional_encoder.vector_dim,
-            "supabase_pgvector_count": db.get_truth_vector_count() if hasattr(db, "get_truth_vector_count") else 0,
+            "supabase_pgvector_count": (
+                db.get_truth_vector_count()
+                if (using_supabase and getattr(config, "USE_PGVECTOR_REMOTE_QUERY", False) and hasattr(db, "get_truth_vector_count"))
+                else 0
+            ),
         },
         "graph_engine": {
             "backend": "neo4j_cluster" if graph_engine.using_neo4j else "embedded_networkx_graph"

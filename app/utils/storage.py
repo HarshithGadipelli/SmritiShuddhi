@@ -61,31 +61,50 @@ def upload_to_supabase_storage(filename: str, file_bytes: bytes, content_type: O
 
 
 def upload_to_local_storage(filename: str, file_bytes: bytes) -> str:
-    """Saves file to static/uploads/ directory and returns local asset URL."""
+    """Saves file to static/uploads/ directory with rolling cap to keep local disk lean."""
     clean_name = os.path.basename(filename).replace(" ", "_")
     dest_path = LOCAL_UPLOAD_DIR / clean_name
     dest_path.write_bytes(file_bytes)
+    _prune_local_uploads()
     return f"/static/uploads/{clean_name}"
 
 
-def store_document_attachment(filename: str, file_bytes: bytes, content_type: Optional[str] = None) -> Dict[str, Any]:
-    """Hybrid document storage gateway:
-    1. Tries Supabase Object Storage (bucket: smriti-shuddhi-storage)
-    2. Falls back cleanly to local disk (/static/uploads/...)
-    """
-    # Try Supabase Storage first
-    public_url = upload_to_supabase_storage(filename, file_bytes, content_type)
-    if public_url:
-        return {
-            "success": True,
-            "url": public_url,
-            "storage_provider": "supabase_storage",
-            "bucket": config.SUPABASE_STORAGE_BUCKET,
-            "filename": filename,
-            "size_bytes": len(file_bytes)
-        }
+def _prune_local_uploads(max_files: int = 40, max_total_mb: float = 35.0):
+    """Keeps local upload directory bounded on free-tier ephemeral containers."""
+    try:
+        files = sorted(
+            [p for p in LOCAL_UPLOAD_DIR.iterdir() if p.is_file()],
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        total_bytes = 0
+        max_bytes = int(max_total_mb * 1024 * 1024)
+        for idx, f in enumerate(files):
+            sz = f.stat().st_size
+            if idx >= max_files or (total_bytes + sz) > max_bytes:
+                f.unlink(missing_ok=True)
+            else:
+                total_bytes += sz
+    except Exception:
+        pass
 
-    # Fallback to local storage
+
+def store_document_attachment(filename: str, file_bytes: bytes, content_type: Optional[str] = None) -> Dict[str, Any]:
+    """Local-first document storage gateway (saves 100% of Supabase Storage & Egress quota).
+    Only uploads to Supabase Storage bucket when PREFER_SUPABASE_STORAGE=true is explicitly configured.
+    """
+    if getattr(config, "PREFER_SUPABASE_STORAGE", False):
+        public_url = upload_to_supabase_storage(filename, file_bytes, content_type)
+        if public_url:
+            return {
+                "success": True,
+                "url": public_url,
+                "storage_provider": "supabase_storage",
+                "bucket": config.SUPABASE_STORAGE_BUCKET,
+                "filename": filename,
+                "size_bytes": len(file_bytes)
+            }
+
     local_url = upload_to_local_storage(filename, file_bytes)
     return {
         "success": True,

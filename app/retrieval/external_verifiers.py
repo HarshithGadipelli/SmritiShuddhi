@@ -885,7 +885,12 @@ class WebsitePropagationTracker:
         try:
             if len(words) >= 2:
                 regex_q = ".*".join(re.escape(w) for w in words[:2])
-                similar = list(news_col.find({"title": {"$regex": regex_q}}))
+                similar = list(
+                    news_col.find(
+                        {"title": {"$regex": regex_q}},
+                        projection={"_id": 0, "news_id": 1, "view_count": 1, "share_count": 1, "flag_count": 1, "created_at": 1},
+                    ).limit(50)
+                )
             else:
                 similar = []
             if similar:

@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS news (
 
 CREATE INDEX IF NOT EXISTS idx_news_status ON news(status);
 CREATE INDEX IF NOT EXISTS idx_news_created_at ON news(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_news_status_created_at ON news(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_news_category ON news(category);
 
 -- 3. High-Speed 384-dimensional Vector Store for Official Indian Ground-Truth
@@ -133,8 +134,8 @@ CREATE TABLE IF NOT EXISTS users (
 -- Seed Default Demo Users
 INSERT INTO users (user_id, email, password, name, role, title, created_at)
 VALUES 
-    ('USR_ADMIN_001', 'admin@veritas.org', 'admin123', 'Dr. Sarah Mitchell', 'ADMIN', 'Chief Fact-Checking Editor', NOW()),
-    ('USR_JOURNALIST_002', 'reporter@times.com', 'user123', 'Alex Rivera', 'JOURNALIST', 'Investigative Tech Journalist', NOW()),
+    ('USR_ADMIN_001', 'admin@veritas.org', 'admin123', 'Krishna', 'ADMIN', 'Chief Fact-Checking Editor', NOW()),
+    ('USR_JOURNALIST_002', 'reporter@times.com', 'user123', 'Sanjay', 'JOURNALIST', 'Investigative Tech Journalist', NOW()),
     ('USR_CITIZEN_003', 'citizen@wire.in', 'user123', 'Priya Sharma', 'CITIZEN', 'Community Contributor', NOW())
 ON CONFLICT (user_id) DO NOTHING;
 
