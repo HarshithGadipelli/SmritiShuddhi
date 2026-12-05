@@ -488,6 +488,21 @@ def _ensure_ml_ready():
             return
         try:
             init_db()
+            try:
+                t_row = settings_col.find_one({"setting_key": "purged_tombstones"})
+                if t_row and t_row.get("setting_value"):
+                    tomb = json.loads(t_row["setting_value"])
+                    t_ids = [str(x) for x in tomb.get("ids", []) if x]
+                    t_hashes = [str(x) for x in tomb.get("title_hashes", []) if x]
+                    if t_ids:
+                        unlearning_engine.record_purged_ids(t_ids)
+                    if t_hashes:
+                        existing_h = unlearning_engine.get_purged_title_hashes()
+                        existing_h.update(t_hashes)
+                        unlearning_engine.purged_titles_path.parent.mkdir(parents=True, exist_ok=True)
+                        unlearning_engine.purged_titles_path.write_text(json.dumps(sorted(existing_h)[-1000:], indent=2), encoding="utf-8")
+            except Exception:
+                pass
             seed_initial_demo_news()
             unlearning_engine.get_manifest()
             has_trained = any(adapter.is_trained for adapter in lora_sisa_engine.adapters)
@@ -2154,6 +2169,7 @@ def _hard_delete_target_from_all_stores(
     clean_titles = [str(t).strip() for t in titles if str(t or "").strip()]
     clean_texts = [str(x).strip() for x in (texts or []) if str(x or "").strip()]
 
+    # Collect all matching IDs & titles (including case-insensitive headline matches) before deletion
     or_news = []
     if clean_nids:
         or_news.append({"news_id": {"$in": clean_nids}})
@@ -2161,9 +2177,19 @@ def _hard_delete_target_from_all_stores(
         or_news.append({"sample_id": {"$in": clean_sids}})
     for t in clean_titles:
         or_news.append({"title": t})
+        if len(t) >= 8:
+            or_news.append({"title": {"$regex": f"^{re.escape(t)}$", "$options": "i"}})
     if or_news:
         try:
-            news_col.delete_many({"$or": or_news} if len(or_news) > 1 else or_news[0])
+            q_news = {"$or": or_news} if len(or_news) > 1 else or_news[0]
+            for extra in list(news_col.find(q_news, projection={"_id": 0, "news_id": 1, "sample_id": 1, "title": 1})):
+                if extra.get("news_id") and str(extra["news_id"]) not in clean_nids:
+                    clean_nids.append(str(extra["news_id"]))
+                if extra.get("sample_id") and str(extra["sample_id"]) not in clean_sids:
+                    clean_sids.append(str(extra["sample_id"]))
+                if extra.get("title") and str(extra["title"]).strip() not in clean_titles:
+                    clean_titles.append(str(extra["title"]).strip())
+            news_col.delete_many(q_news)
         except Exception as e:
             logger.warning("Hard DB delete notice: %s", e)
 
@@ -2172,6 +2198,8 @@ def _hard_delete_target_from_all_stores(
         or_train.append({"sample_id": {"$in": clean_sids}})
     if clean_nids:
         or_train.append({"news_id": {"$in": clean_nids}})
+    for t in clean_titles:
+        or_train.append({"title": t})
     if or_train:
         try:
             training_col.delete_many({"$or": or_train} if len(or_train) > 1 else or_train[0])
@@ -2201,10 +2229,29 @@ def _hard_delete_target_from_all_stores(
             except Exception:
                 pass
 
-    # Persist IDs + SHA-256 title tombstones so article cannot re-enter via RSS sync or re-seed
+    # Persist IDs + SHA-256 title tombstones locally AND to DB so all revisions stay synchronized
     unlearning_engine.record_purged_ids(clean_sids + clean_nids)
     if clean_titles:
         unlearning_engine.record_purged_titles(clean_titles)
+    try:
+        tomb_payload = {
+            "ids": sorted(unlearning_engine.get_purged_ids())[-500:],
+            "title_hashes": sorted(unlearning_engine.get_purged_title_hashes())[-500:],
+        }
+        if settings_col.find_one({"setting_key": "purged_tombstones"}):
+            settings_col.update_one(
+                {"setting_key": "purged_tombstones"},
+                {"$set": {"setting_value": json.dumps(tomb_payload), "updated_by": "UNLEARN_PURGE", "updated_at": now()}},
+            )
+        else:
+            settings_col.insert_one({
+                "setting_key": "purged_tombstones",
+                "setting_value": json.dumps(tomb_payload),
+                "updated_by": "UNLEARN_PURGE",
+                "updated_at": now(),
+            })
+    except Exception:
+        pass
 
     # Purge SISA, SVM, Baseline, LoRA residual traces across ALL matching IDs & titles
     primary_title = clean_titles[0] if clean_titles else ""
@@ -2740,6 +2787,55 @@ def probe_model_memory(payload: ModelProbeRequest):
     text = payload.query_text.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Query text cannot be empty")
+
+    # Sync global DB tombstones so any blue/green container clears stale in-memory/shard copies
+    purged_ids = unlearning_engine.get_purged_ids()
+    purged_hashes = unlearning_engine.get_purged_title_hashes()
+    try:
+        row = settings_col.find_one({"setting_key": "purged_tombstones"})
+        if row and row.get("setting_value"):
+            tomb = json.loads(row["setting_value"])
+            extra_ids = [str(x) for x in tomb.get("ids", []) if str(x) not in purged_ids]
+            extra_hashes = [str(x) for x in tomb.get("title_hashes", []) if str(x) not in purged_hashes]
+            if extra_ids:
+                unlearning_engine.record_purged_ids(extra_ids)
+                purged_ids.update(extra_ids)
+            if extra_hashes:
+                purged_hashes.update(extra_hashes)
+    except Exception:
+        pass
+
+    text_hash = unlearning_engine._norm_title_hash(text)
+    if text in purged_ids or text_hash in purged_hashes:
+        multi_model_suite.purge_residual_target_traces([text], title=text)
+        vector_store.remove_evidence_by_identifier(text, text)
+        cache_controller.evict_signature(text)
+        try:
+            news_col.delete_many({"$or": [{"news_id": text}, {"sample_id": text}, {"title": text}]})
+        except Exception:
+            pass
+        manifest_cur = unlearning_engine.get_manifest()
+        norm_q = " ".join(text.lower().split())
+        for sid_i in range(config.SISA_SHARDS):
+            p_csv = unlearning_engine._shard_csv_path(sid_i)
+            if not p_csv.exists():
+                continue
+            try:
+                import pandas as _pd
+                sdf = _pd.read_csv(p_csv).fillna("")
+                mask = sdf["sample_id"].astype(str) == text
+                if "title" in sdf.columns and len(norm_q) >= 8:
+                    tcol = sdf["title"].astype(str).str.strip().str.lower().str.replace(r"\s+", " ", regex=True)
+                    mask = mask | (tcol == norm_q)
+                c_df = sdf[~mask].reset_index(drop=True)
+                if len(c_df) != len(sdf):
+                    c_df.to_csv(p_csv, index=False)
+                    manifest_cur["shards"].setdefault(str(sid_i), {})["sample_count"] = len(c_df)
+                    old_ids = manifest_cur["shards"][str(sid_i)].get("sample_ids", [])
+                    manifest_cur["shards"][str(sid_i)]["sample_ids"] = [x for x in old_ids if x != text]
+                    unlearning_engine.save_manifest(manifest_cur)
+            except Exception:
+                pass
 
     svm_engine = multi_model_suite.svm_engine
     margin = 0.0

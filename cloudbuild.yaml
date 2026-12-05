@@ -55,7 +55,7 @@ steps:
       - '--concurrency=80'
       - '--timeout=300'
       - '--min-instances=0'
-      - '--max-instances=2'
+      - '--max-instances=1'
       - '--cpu-throttling'
       - '--session-affinity'
       - '--cpu-boost'

@@ -2233,6 +2233,7 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
     btnAuto.disabled = true;
     btnAuto.innerText = '⏳ Unlearning & Auditing 6 Stores...';
   }
+  document.querySelectorAll('.algo-card-btn').forEach(btn => { btn.disabled = true; });
 
   // Highlight active button in algorithm selector
   document.querySelectorAll('.algo-card-btn').forEach(btn => {
@@ -2312,6 +2313,7 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
       btnAuto.disabled = false;
       btnAuto.innerText = '⚡ Execute Auto-Best Unlearning';
     }
+    document.querySelectorAll('.algo-card-btn').forEach(btn => { btn.disabled = false; });
   }
 }
 

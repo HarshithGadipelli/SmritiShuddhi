@@ -1290,6 +1290,10 @@ class MultiModelUnlearningSuite:
                     b_mask = b_mask & (bt != norm_title)
                 self.baseline_engine.data = self.baseline_engine.data[b_mask].reset_index(drop=True)
                 base_rem = before_b - len(self.baseline_engine.data)
+                if base_rem > 0:
+                    self.baseline_engine._X = None
+                    self.baseline_engine._y = None
+                    self.baseline_engine._dirty = True
 
             return {
                 "svm_removed": len(svm_drop),
