@@ -1926,7 +1926,12 @@ async function loadAdminQueue() {
     state.adminBlockedList = blocked;
     state.adminPendingList = pending;
 
-    // Badges
+    const counts = data.counts || {};
+    const totalBlocked = (counts.blocked_fake_news !== undefined) ? Number(counts.blocked_fake_news) : blocked.length;
+    const totalPending = (counts.pending_review !== undefined) ? Number(counts.pending_review) : pending.length;
+    const totalQueueCombined = totalBlocked + totalPending;
+
+    // Badges (Always display true real-time SQL totals so counts update immediately on every unlearn/review action)
     const blockedCountEl = document.getElementById('adminBlockedCount');
     const pendingCountEl = document.getElementById('adminPendingCount');
     const tabBadge = document.getElementById('adminPendingBadge');
@@ -1934,12 +1939,12 @@ async function loadAdminQueue() {
     const blockedQueueBadge = document.getElementById('blockedQueueBadge');
     const pendingQueueBadge = document.getElementById('pendingQueueBadge');
 
-    if (blockedCountEl) blockedCountEl.innerText = blocked.length;
-    if (pendingCountEl) pendingCountEl.innerText = pending.length;
-    if (tabBadge) tabBadge.innerText = blocked.length + pending.length;
-    if (subTabQueueBadge) subTabQueueBadge.innerText = blocked.length + pending.length;
-    if (blockedQueueBadge) blockedQueueBadge.innerText = `${blocked.length} Items`;
-    if (pendingQueueBadge) pendingQueueBadge.innerText = `${pending.length} Items`;
+    if (blockedCountEl) blockedCountEl.innerText = totalBlocked;
+    if (pendingCountEl) pendingCountEl.innerText = totalPending;
+    if (tabBadge) tabBadge.innerText = totalQueueCombined;
+    if (subTabQueueBadge) subTabQueueBadge.innerText = totalQueueCombined;
+    if (blockedQueueBadge) blockedQueueBadge.innerText = blocked.length < totalBlocked ? `${blocked.length} of ${totalBlocked}` : `${totalBlocked} Items`;
+    if (pendingQueueBadge) pendingQueueBadge.innerText = pending.length < totalPending ? `${pending.length} of ${totalPending}` : `${totalPending} Items`;
 
     // Render Quarantined Fake News
     const blockedContainer = document.getElementById('adminBlockedList');
@@ -2000,8 +2005,9 @@ async function loadAdminQueue() {
     // Render Verified Submissions Oversight (All 3 Tiers Visible in Admin)
     const verifiedContainer = document.getElementById('adminVerifiedList');
     const verified = data.recent_verified_news || [];
+    const totalVerified = (counts.published_news !== undefined) ? Number(counts.published_news) : verified.length;
     const verifiedBadge = document.getElementById('verifiedQueueBadge');
-    if (verifiedBadge) verifiedBadge.innerText = `${verified.length} Published`;
+    if (verifiedBadge) verifiedBadge.innerText = `${totalVerified} Published`;
     if (verifiedContainer) {
       if (verified.length === 0) {
         verifiedContainer.innerHTML = `<div style="text-align: center; padding: 24px; color: var(--text-dim);">No verified dispatches currently in history.</div>`;
@@ -2405,6 +2411,8 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
     await loadUnlearningLedger();
     await loadPublishedNews();
     await loadUserSubmissions();
+    await loadLiveShardStats();
+    await refreshDbExplorerTelemetry();
 
     // Update Model Memory Probe from atomic backend check (or live re-probe fallback)
     const probeInput = document.getElementById('probeQueryInput');
@@ -2423,6 +2431,8 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
       'algorithm_2_svm': 'Algorithm 2: Cholesky-524d / Block-Woodbury',
       'algorithm_3_lora': 'Algorithm 3: SIFT-Mask LoRA',
       'algorithm_4_hybrid': 'Algorithm 4: Unified Hybrid Engine',
+      'algorithm_5_dare_forest': 'Algorithm 5: DaRE-RF Exact Forensic Forest (140d)',
+      'algorithm_6_proposed_hybrid': 'Algorithm 6: Proposed Unified v2 Master Hybrid',
       'algorithm_5_dare_forest': 'Algorithm 5: DaRE-RF Exact Forensic Forest',
       'algorithm_6_proposed_hybrid': 'Algorithm 6: Proposed Unified v2 Master Protocol',
       'all_benchmark': 'All 7 Unlearning Strategies Concurrent Benchmark'
@@ -2490,6 +2500,10 @@ function switchWorkbenchMode(mode, skipAutoRun = false) {
   const btnDemo = document.getElementById('btnWorkbenchDemoMode');
   if (livePanel) livePanel.style.display = mode === 'live' ? 'block' : 'none';
   if (demoPanel) demoPanel.style.display = mode === 'research_demo' ? 'block' : 'none';
+  const btnLiveBest = document.getElementById('btnExecuteAutoBest');
+  const btnDemoBest = document.getElementById('btnResearchCloneBest');
+  if (btnLiveBest) btnLiveBest.style.display = mode === 'live' ? 'inline-flex' : 'none';
+  if (btnDemoBest) btnDemoBest.style.display = mode === 'research_demo' ? 'inline-flex' : 'none';
   if (btnLive) btnLive.className = `btn btn-xs ${mode === 'live' ? 'btn-primary' : 'btn-secondary'}`;
   if (btnDemo) btnDemo.className = `btn btn-xs ${mode === 'research_demo' ? 'btn-amber' : 'btn-secondary'}`;
   if (mode === 'research_demo' && !skipAutoRun) {
@@ -2544,10 +2558,9 @@ async function onSelectAnyArticleFromCatalog() {
   const selectEl = document.getElementById('adminAnyArticleSelect');
   if (!selectEl || !selectEl.value) return;
   await selectTargetArticleById(selectEl.value);
+  await analyzeSelectedArticleForUnlearning();
   if (state.workbenchMode === 'research_demo') {
     await prepareResearchDemoFromTarget(true);
-  } else {
-    await analyzeSelectedArticleForUnlearning();
   }
 }
 
@@ -2567,9 +2580,14 @@ async function analyzeSelectedArticleForUnlearning() {
     showToast('Please select an article from the catalog or queues first.', 'warning');
     return;
   }
-  switchWorkbenchMode('live', true);
+  const activeMode = state.workbenchMode === 'research_demo' ? 'research_demo' : 'live';
+  switchWorkbenchMode(activeMode, true);
   const card = document.getElementById('articleXaiAnalyzerCard');
   if (card) card.style.display = 'block';
+  const btnLiveBest = document.getElementById('btnExecuteAutoBest');
+  const btnDemoBest = document.getElementById('btnResearchCloneBest');
+  if (btnLiveBest) btnLiveBest.style.display = activeMode === 'live' ? 'inline-flex' : 'none';
+  if (btnDemoBest) btnDemoBest.style.display = activeMode === 'research_demo' ? 'inline-flex' : 'none';
   const metaSub = document.getElementById('analyzerMetaSub');
   if (metaSub) metaSub.innerText = 'Analyzing XAI signals & closed-form unlearning suitability...';
 
@@ -2728,11 +2746,19 @@ async function prepareResearchDemoFromTarget(autoRunAll = true) {
     }
   }
   switchWorkbenchMode('research_demo', true);
+  const xaiCard = document.getElementById('articleXaiAnalyzerCard');
+  const btnLiveBest = document.getElementById('btnExecuteAutoBest');
+  const btnDemoBest = document.getElementById('btnResearchCloneBest');
+  if (btnLiveBest) btnLiveBest.style.display = 'none';
+  if (btnDemoBest) btnDemoBest.style.display = 'inline-flex';
+  if (target && xaiCard && (xaiCard.style.display === 'none' || !document.getElementById('analyzerCandidatesBody')?.children.length)) {
+    analyzeSelectedArticleForUnlearning();
+  }
   const titleEl = document.getElementById('researchDemoSandboxTitle');
   if (titleEl) {
     titleEl.innerText = autoRunAll
-      ? 'Duplicating article into 5 isolated clones & executing all 5 unlearning algorithms...'
-      : 'Spawning 5 isolated duplicate clones...';
+      ? 'Duplicating article into 7 isolated clones & executing all 7 unlearning algorithms...'
+      : 'Spawning 7 isolated duplicate clones...';
   }
   const seq = ++state._demoSeq;
   const articlePayload = {
@@ -2756,7 +2782,7 @@ async function prepareResearchDemoFromTarget(autoRunAll = true) {
     if (autoRunAll) {
       await runResearchDemoAlgorithm(null, true);
     } else {
-      showToast(`🧪 Spawned 5 isolated duplicate clones in Research Demo Sandbox (${sb.sandbox_id})!`, 'success');
+      showToast(`🧪 Spawned 7 isolated duplicate clones in Research Demo Sandbox (${sb.sandbox_id})!`, 'success');
     }
   } catch (e) {
     if (seq !== state._demoSeq) return;
@@ -2809,7 +2835,7 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false, selectedIds
     renderResearchDemoSandbox(data.sandbox);
     const msg = (selectedIds && selectedIds.length)
       ? `✓ Compared ${selectedIds.length} selected algorithms on isolated duplicate clones!`
-      : (runAll ? '✓ Executed all 5 algorithms on 5 separate duplicate clones!' : `✓ Executed ${algorithmId} on its isolated clone!`);
+      : (runAll ? '✓ Executed all 7 algorithms on 7 separate duplicate clones!' : `✓ Executed ${algorithmId} on its isolated clone!`);
     showToast(msg, 'success');
   } catch (e) {
     showToast(`Research demo execution error: ${e.message}`, 'error');
@@ -2959,10 +2985,11 @@ function renderResearchDemoSandbox(sb) {
   }
 
   const summary = sb.cross_algorithm_summary || {};
+  const totalClones = Object.keys(sb.clones || {}).length || 7;
   if (obsBox && summary.executed_count > 0) {
     obsBox.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-        <strong style="color:var(--accent-green); font-size:0.86rem;">🔬 Cross-Algorithm Research Observations (${summary.executed_count}/5 Duplicate Clones Tested)</strong>
+        <strong style="color:var(--accent-green); font-size:0.86rem;">🔬 Cross-Algorithm Research Observations (${summary.executed_count}/${totalClones} Duplicate Clones Tested)</strong>
         <span class="badge-pill badge-green">${summary.system_consistency_verified ? '✓ SYSTEM IDENTICAL BEFORE & AFTER' : 'SHIFT DETECTED'}</span>
       </div>
       <ul style="margin:4px 0 0 18px; padding:0; font-size:0.8rem; line-height:1.5; color:var(--text-main);">
@@ -3050,10 +3077,12 @@ function renderBenchmarkTable(benchmarkData) {
     if (titleEl) {
       const stratLabels = {
         'baseline_retrain': 'Baseline: Full Retraining from Scratch',
-        'algorithm_1_sisa': 'Algorithm 1: SISA Sharded Data Partitioning',
-        'algorithm_2_svm': 'Algorithm 2: Decremental Closed-Form SVM',
-        'algorithm_3_lora': 'Algorithm 3: Modular LoRA Domain Deactivation',
-        'algorithm_4_hybrid': 'Algorithm 4: Unified Hybrid Engine (Active Protocol)'
+        'algorithm_1_sisa': 'Algorithm 1: S3T Micro-Slice SISA',
+        'algorithm_2_svm': 'Algorithm 2: Cholesky-524d / Block-Woodbury',
+        'algorithm_3_lora': 'Algorithm 3: SIFT-Mask LoRA',
+        'algorithm_4_hybrid': 'Algorithm 4: Unified Hybrid Engine',
+        'algorithm_5_dare_forest': 'Algorithm 5: DaRE-RF Exact Forensic Forest (140d)',
+        'algorithm_6_proposed_hybrid': 'Algorithm 6: Proposed Unified v2 Master Hybrid'
       };
       const key = (benchmarkData.executed_strategy && benchmarkData.executed_strategy !== 'all_benchmark')
         ? benchmarkData.executed_strategy : benchmarkData.recommended_algorithm;
@@ -3228,12 +3257,14 @@ async function openArticleModal(newsId) {
     document.getElementById('modalReadingTime').innerText = article.reading_time || '3 min read';
     document.getElementById('modalDate').innerText = new Date(article.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+    const imgWrap = document.getElementById('modalImageWrapper');
     const img = document.getElementById('modalImage');
-    if (article.image_url) {
+    if (article.image_url && img && imgWrap) {
+      img.onerror = () => { imgWrap.style.display = 'none'; };
       img.src = article.image_url;
-      document.getElementById('modalImageWrapper').style.display = 'block';
-    } else {
-      document.getElementById('modalImageWrapper').style.display = 'none';
+      imgWrap.style.display = 'block';
+    } else if (imgWrap) {
+      imgWrap.style.display = 'none';
     }
 
     // Format body into authentic newspaper broadsheet paragraphs with drop cap
@@ -3510,7 +3541,10 @@ async function approveArticle(newsId) {
       showToast(`✓ Story ${newsId} approved and published to Front Page Wire!`, 'success');
       logTerminal('ARTICLE_APPROVED', `Article ${newsId} approved for live publication by Chief Fact-Checker.`);
       await loadAdminQueue();
+      await loadAdminAllArticlesCatalog();
       await loadPublishedNews();
+      await loadLiveShardStats();
+      await refreshDbExplorerTelemetry();
     } else {
       showToast(`Approval failed: ${data.detail || raw || 'Unknown error'}`, 'error');
     }
@@ -3531,7 +3565,9 @@ async function rejectArticle(newsId) {
       showToast(`✕ Story ${newsId} rejected and permanently purged.`, 'info');
       logTerminal('ARTICLE_REJECTED', `Article ${newsId} rejected and removed from all indexes.`);
       await loadAdminQueue();
+      await loadAdminAllArticlesCatalog();
       await loadPublishedNews();
+      await refreshDbExplorerTelemetry();
     } else {
       showToast(`Rejection failed: ${data.detail || 'Unknown error'}`, 'error');
     }
@@ -3718,7 +3754,9 @@ async function handleSaveArticleEdit(event) {
 
     // Refresh active views
     await loadAdminQueue();
+    await loadAdminAllArticlesCatalog();
     await loadPublishedNews();
+    await refreshDbExplorerTelemetry();
 
   } catch (err) {
     console.error('Error saving article edit:', err);
@@ -3774,7 +3812,9 @@ async function deleteArticleFromEditor() {
       logTerminal('ARTICLE_PURGED', `Article ${newsId} removed by Chief Fact-Checker.`);
       closeEditModal();
       await loadAdminQueue();
+      await loadAdminAllArticlesCatalog();
       await loadPublishedNews();
+      await refreshDbExplorerTelemetry();
     } else {
       showToast(`Failed to purge article: ${data.detail || 'Unknown error'}`, 'error');
     }
@@ -3798,7 +3838,9 @@ async function directPurgeCurrentModalArticle() {
       logTerminal('ARTICLE_PURGED', `Article ${newsId} removed via Reader Modal.`);
       closeArticleModal();
       await loadAdminQueue();
+      await loadAdminAllArticlesCatalog();
       await loadPublishedNews();
+      await refreshDbExplorerTelemetry();
     } else {
       showToast('Error purging article.', 'error');
     }
@@ -3862,8 +3904,12 @@ function handleWebSocketMessage(data) {
       renderClearanceCertificate(data.clearance_certificate, data.title || data.sample_id || '');
     }
     loadAdminQueue();
+    loadAdminAllArticlesCatalog();
     loadPublishedNews();
     loadUnlearningLedger();
+    loadLiveShardStats();
+    refreshDbExplorerTelemetry();
+    loadRemovalRequests();
   }
 }
 
@@ -4501,7 +4547,96 @@ function setAudioPlaybackSpeed(rate, btnEl) {
   }
 }
 
+let _speechSessionId = 0;
+
+function splitSpeechChunks(text, maxLen = 175) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  const sentences = clean.match(/[^.!?\n।॥]+[.!?\n।॥]*/g) || [clean];
+  const chunks = [];
+  let buf = '';
+  for (const s of sentences) {
+    const part = s.trim();
+    if (!part) continue;
+    if ((buf + ' ' + part).trim().length <= maxLen) {
+      buf = (buf + ' ' + part).trim();
+    } else {
+      if (buf) chunks.push(buf);
+      if (part.length <= maxLen) {
+        buf = part;
+      } else {
+        const words = part.split(/\s+/);
+        let cur = '';
+        for (const w of words) {
+          if ((cur + ' ' + w).trim().length > maxLen) {
+            if (cur) chunks.push(cur);
+            cur = w;
+          } else {
+            cur = (cur + ' ' + w).trim();
+          }
+        }
+        buf = cur;
+      }
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks.length ? chunks : [clean];
+}
+
+function speakTextChunked(fullText, voiceMeta, rate, pitch, callbacks = {}) {
+  if (!('speechSynthesis' in window)) return;
+  const session = ++_speechSessionId;
+  try { window.speechSynthesis.cancel(); } catch (e) {}
+  if (window.speechSynthesis.paused) {
+    try { window.speechSynthesis.resume(); } catch (e) {}
+  }
+  const chunks = splitSpeechChunks(fullText, 175);
+  if (!chunks.length) return;
+
+  let started = false;
+  let forceUniversal = false;
+  const speakIdx = (idx) => {
+    if (session !== _speechSessionId) return;
+    if (idx >= chunks.length) {
+      if (callbacks.onComplete) callbacks.onComplete();
+      return;
+    }
+    const utt = new SpeechSynthesisUtterance(chunks[idx]);
+    currentUtterance = utt;
+    anchorAudioState.utterance = utt;
+    utt.rate = rate;
+    utt.pitch = pitch;
+    if (!forceUniversal && voiceMeta) {
+      if (voiceMeta.voice) utt.voice = voiceMeta.voice;
+      if (voiceMeta.lang) utt.lang = voiceMeta.lang;
+    }
+    utt.onstart = () => {
+      if (session !== _speechSessionId) return;
+      if (!started) {
+        started = true;
+        if (callbacks.onStart) callbacks.onStart();
+      }
+    };
+    utt.onend = () => {
+      if (session !== _speechSessionId) return;
+      speakIdx(idx + 1);
+    };
+    utt.onerror = (e) => {
+      if (session !== _speechSessionId) return;
+      if (!forceUniversal && e && (e.error === 'language-unavailable' || e.error === 'voice-unavailable' || e.error === 'synthesis-failed')) {
+        forceUniversal = true;
+        speakIdx(idx);
+        return;
+      }
+      if (callbacks.onError) callbacks.onError(e);
+    };
+    window.speechSynthesis.speak(utt);
+  };
+  speakIdx(0);
+}
+
 function stopAudioNarration() {
+  _speechSessionId++;
   if (window.speechSynthesis) {
     try {
       window.speechSynthesis.cancel();
@@ -4557,67 +4692,28 @@ function speakArticle(overrideText = null) {
 
   const voiceMeta = resolveOptimalVoice(targetCode, textToRead);
 
-  const utterance = new SpeechSynthesisUtterance(textToRead);
-  currentUtterance = utterance;
-  utterance.rate = currentAudioSpeed;
-  utterance.pitch = 1.0;
-
-  if (voiceMeta.voice) {
-    utterance.voice = voiceMeta.voice;
-    utterance.lang = voiceMeta.lang;
-  } else {
-    utterance.lang = isTelugu ? 'te-IN' : (isHindi ? 'hi-IN' : 'en-IN');
-  }
-
   if (langIndicator) {
     langIndicator.innerText = `🎙️ Voice Engine: ${voiceMeta.displayName}`;
   }
 
-  utterance.onstart = () => {
-    isSpeaking = true;
-    if (eqBars) eqBars.classList.add('active');
-    if (liveDot) liveDot.classList.add('speaking');
-    if (playBtn) playBtn.classList.add('speaking');
-    if (audioBtnText) audioBtnText.innerText = isTelugu ? 'ఆపు' : (isHindi ? 'रोकें' : 'Stop Narration');
-    if (statusText) statusText.innerText = isTelugu ? 'తెలుగు కథనం వింటున్నారు...' : (isHindi ? 'हिंदी में वाचन जारी है...' : 'Narrating Broadsheet Dispatch...');
-  };
-
-  utterance.onend = () => {
-    stopAudioNarration();
-  };
-
-  utterance.onerror = (e) => {
-    console.warn('Speech synthesis error event:', e);
-    // If voice error occurred due to language-unavailable on Windows, retry immediately with universal voice
-    if (e.error === 'language-unavailable' || e.error === 'voice-unavailable' || e.error === 'synthesis-failed') {
-      console.log('Falling back to universal speech synthesis...');
-      try {
-        const fallbackUtterance = new SpeechSynthesisUtterance(textToRead);
-        fallbackUtterance.rate = currentAudioSpeed;
-        fallbackUtterance.pitch = 1.0;
-        fallbackUtterance.onstart = () => {
-          isSpeaking = true;
-          if (eqBars) eqBars.classList.add('active');
-          if (liveDot) liveDot.classList.add('speaking');
-          if (playBtn) playBtn.classList.add('speaking');
-        };
-        fallbackUtterance.onend = () => stopAudioNarration();
-        fallbackUtterance.onerror = () => stopAudioNarration();
-        window.speechSynthesis.speak(fallbackUtterance);
-        return;
-      } catch (err) {
-        console.error('Fallback synthesis failed:', err);
-      }
+  speakTextChunked(
+    textToRead,
+    voiceMeta,
+    currentAudioSpeed,
+    1.0,
+    {
+      onStart: () => {
+        isSpeaking = true;
+        if (eqBars) eqBars.classList.add('active');
+        if (liveDot) liveDot.classList.add('speaking');
+        if (playBtn) playBtn.classList.add('speaking');
+        if (audioBtnText) audioBtnText.innerText = isTelugu ? 'ఆపు' : (isHindi ? 'रोकें' : 'Stop Narration');
+        if (statusText) statusText.innerText = isTelugu ? 'తెలుగు కథనం వింటున్నారు...' : (isHindi ? 'हिंदी में वाचन जारी है...' : 'Narrating Broadsheet Dispatch...');
+      },
+      onComplete: () => stopAudioNarration(),
+      onError: () => stopAudioNarration(),
     }
-    stopAudioNarration();
-  };
-
-  // Chromium pause bug workaround:
-  if (window.speechSynthesis.paused) {
-    window.speechSynthesis.resume();
-  }
-
-  window.speechSynthesis.speak(utterance);
+  );
   isSpeaking = true;
   showToast(`🔊 Playing dispatch via ${voiceMeta.displayName}`, 'info');
 }
@@ -4798,52 +4894,29 @@ function startAnchorBroadcast(article) {
 
   // Formulate natural broadcaster script
   const fullText = `Smriti Shuddhi Broadsheet Dispatch. Headline: ${article.title}. Reported by ${article.author || 'Editorial Bureau'}, from ${article.region || article.source || 'National Bureau'}. ${article.text || ''}`;
-  const utterance = new SpeechSynthesisUtterance(fullText);
-  anchorAudioState.utterance = utterance;
-
   const rateSelect = document.getElementById('anchorSpeedSelect');
-  utterance.rate = rateSelect ? parseFloat(rateSelect.value) : anchorAudioState.rate;
-  utterance.pitch = 1.02;
-
+  const rate = rateSelect ? parseFloat(rateSelect.value) : anchorAudioState.rate;
   const isTelugu = /[\u0C00-\u0C7F]/.test(fullText);
   const isHindi = /[\u0900-\u097F]/.test(fullText);
   const targetCode = isTelugu ? 'te' : (isHindi ? 'hi' : 'en');
-
   const voiceMeta = resolveOptimalVoice(targetCode, fullText);
-  if (voiceMeta.voice) {
-    utterance.voice = voiceMeta.voice;
-    utterance.lang = voiceMeta.lang;
-  } else {
-    utterance.lang = isTelugu ? 'te-IN' : (isHindi ? 'hi-IN' : 'en-IN');
+  if (!voiceMeta.lang) {
+    voiceMeta.lang = isTelugu ? 'te-IN' : (isHindi ? 'hi-IN' : 'en-IN');
   }
 
-  utterance.onend = () => {
-    stopAnchorAudio();
-    showToast('Broadsheet audio broadcast complete.', 'info');
-  };
-
-  utterance.onerror = (e) => {
-    console.warn('Anchor audio error:', e);
-    if (e.error === 'language-unavailable' || e.error === 'voice-unavailable' || e.error === 'synthesis-failed') {
-      try {
-        const retry = new SpeechSynthesisUtterance(fullText);
-        retry.rate = utterance.rate;
-        retry.pitch = 1.0;
-        retry.onend = () => stopAnchorAudio();
-        retry.onerror = () => stopAnchorAudio();
-        window.speechSynthesis.speak(retry);
-        return;
-      } catch (err) {}
+  speakTextChunked(
+    fullText,
+    voiceMeta,
+    rate,
+    1.02,
+    {
+      onComplete: () => {
+        stopAnchorAudio();
+        showToast('Broadsheet audio broadcast complete.', 'info');
+      },
+      onError: () => stopAnchorAudio(),
     }
-    stopAnchorAudio();
-  };
-
-  // Chromium pause bug workaround:
-  if (window.speechSynthesis.paused) {
-    window.speechSynthesis.resume();
-  }
-
-  window.speechSynthesis.speak(utterance);
+  );
   showToast(`🎙️ Broadcaster On Air (${voiceMeta.displayName}): "${article.title.slice(0, 30)}..."`, 'info');
 }
 
@@ -4870,6 +4943,7 @@ function toggleAnchorAudio() {
 }
 
 function stopAnchorAudio() {
+  _speechSessionId++;
   if (window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }

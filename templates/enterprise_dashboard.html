@@ -946,42 +946,49 @@
             </p>
           </div>
 
-          <!-- MODE 1: LIVE PRODUCTION UNLEARNING -->
-          <div id="liveProductionUnlearningPanel">
-            <!-- XAI + AUTOMATIC BEST-ALGORITHM ANALYZER CARD -->
-            <div id="articleXaiAnalyzerCard" class="wb-xai-analyzer-card ui-hidden">
-              <div class="flex-between-center-wrap mb-10">
-                <div>
-                  <strong class="fs-090-cyan">🧠 Article XAI Forensics &amp; Automatic Best-Method Analyzer</strong>
-                  <div id="analyzerMetaSub" class="fs-075-dim"></div>
-                </div>
+          <!-- XAI + AUTOMATIC BEST-ALGORITHM ANALYZER CARD (WORKS IN BOTH LIVE & RESEARCH DEMO MODES) -->
+          <div id="articleXaiAnalyzerCard" class="wb-xai-analyzer-card ui-hidden">
+            <div class="flex-between-center-wrap mb-10">
+              <div>
+                <strong class="fs-090-cyan">🧠 Article XAI Forensics &amp; Automatic Best-Method Analyzer</strong>
+                <div id="analyzerMetaSub" class="fs-075-dim"></div>
+              </div>
+              <div class="flex-gap-8-wrap">
                 <button type="button" class="btn btn-primary btn-sm" id="btnExecuteAutoBest"
                   onclick="executeAutoBestUnlearning()">
                   ⚡ Execute Auto-Best Unlearning
                 </button>
-              </div>
-              <div id="analyzerXaiMetricsRow" class="wb-metrics-grid-135"></div>
-              <div id="analyzerXaiExplanation" class="wb-xai-expl-box"></div>
-              <div id="analyzerBestBanner" class="wb-best-banner"></div>
-              <div class="table-responsive">
-                <table class="benchmark-table wb-table-sm">
-                  <thead>
-                    <tr>
-                      <th>Candidate Method</th>
-                      <th>Suitability Score</th>
-                      <th>Pred Acc (B → A)</th>
-                      <th>Compute Cost</th>
-                      <th>State Size (KB)</th>
-                      <th>Latency</th>
-                      <th>L2 Parity</th>
-                      <th>MIA AUC</th>
-                      <th>Why Chosen / Trade-off</th>
-                    </tr>
-                  </thead>
-                  <tbody id="analyzerCandidatesBody"></tbody>
-                </table>
+                <button type="button" class="btn btn-amber btn-sm ui-hidden" id="btnResearchCloneBest"
+                  onclick="prepareResearchDemoFromTarget(true)">
+                  🧪 Spawn 7 Clones &amp; Compare All
+                </button>
               </div>
             </div>
+            <div id="analyzerXaiMetricsRow" class="wb-metrics-grid-135"></div>
+            <div id="analyzerXaiExplanation" class="wb-xai-expl-box"></div>
+            <div id="analyzerBestBanner" class="wb-best-banner"></div>
+            <div class="table-responsive">
+              <table class="benchmark-table wb-table-sm">
+                <thead>
+                  <tr>
+                    <th>Candidate Method</th>
+                    <th>Suitability Score</th>
+                    <th>Pred Acc (B → A)</th>
+                    <th>Compute Cost</th>
+                    <th>State Size (KB)</th>
+                    <th>Latency</th>
+                    <th>L2 Parity</th>
+                    <th>MIA AUC</th>
+                    <th>Why Chosen / Trade-off</th>
+                  </tr>
+                </thead>
+                <tbody id="analyzerCandidatesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- MODE 1: LIVE PRODUCTION UNLEARNING -->
+          <div id="liveProductionUnlearningPanel">
 
             <!-- MANUAL STRATEGY SELECTOR & BATCH CONTROLS -->
             <div class="unlearning-selector-box">

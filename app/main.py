@@ -476,7 +476,7 @@ def _sync_live_articles_into_ml_suite():
             news_col.find(
                 {"status": {"$in": ["PUBLISHED", "PENDING_ADMIN_REVIEW", "BLOCKED_HIGH_RISK_FAKE"]}},
                 projection={"_id": 0, "sample_id": 1, "news_id": 1, "title": 1, "text_preview": 1, "category": 1, "fake_probability": 1},
-            ).sort("created_at", -1).limit(60)
+            ).sort("created_at", -1).limit(150)
         )
         if rows:
             enrolled = multi_model_suite.online_learn_batch(rows)
@@ -1657,17 +1657,35 @@ def get_current_user(role: Optional[str] = "JOURNALIST"):
 
 @app.get("/api/v1/admin/queue")
 def get_admin_queue():
-    """Returns articles requiring admin editorial action or unlearning, plus recently verified submissions."""
+    """Returns articles requiring admin editorial action or unlearning, recently verified dispatches, and real-time DB totals."""
     pending = list(news_col.find({"status": "PENDING_ADMIN_REVIEW"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
     blocked = list(news_col.find({"status": "BLOCKED_HIGH_RISK_FAKE"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
     verified = list(news_col.find({"status": "PUBLISHED"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(20))
     for item in pending + blocked + verified:
         if "_id" in item:
             item["_id"] = str(item["_id"])
+    raw_counts = db.get_telemetry_counts() if hasattr(db, "get_telemetry_counts") else {}
+    if not raw_counts:
+        raw_counts = {
+            "pending_review": news_col.count_documents({"status": "PENDING_ADMIN_REVIEW"}),
+            "blocked_fake_news": news_col.count_documents({"status": "BLOCKED_HIGH_RISK_FAKE"}),
+            "published_news": news_col.count_documents({"status": "PUBLISHED"}),
+            "unlearned_revoked": news_col.count_documents({"status": "REVOKED_AND_UNLEARNED"}),
+            "unlearning_ledger": unlearning_ledger_col.count_documents({}),
+            "removal_requests": requests_col.count_documents({"status": "PENDING_REMOVAL"}),
+        }
     return {
         "pending_review": pending,
         "blocked_fake_news": blocked,
-        "recent_verified_news": verified
+        "recent_verified_news": verified,
+        "counts": {
+            "pending_review": int(raw_counts.get("pending_review", len(pending))),
+            "blocked_fake_news": int(raw_counts.get("blocked_fake_news", len(blocked))),
+            "published_news": int(raw_counts.get("published_news", len(verified))),
+            "unlearned_revoked": int(raw_counts.get("unlearned_revoked", 0)),
+            "unlearning_ledger": int(raw_counts.get("unlearning_ledger", 0)),
+            "removal_requests": int(raw_counts.get("removal_requests", 0)),
+        },
     }
 
 
@@ -1817,6 +1835,7 @@ def approve_removal_request(request_id: str, background_tasks: BackgroundTasks, 
             "unlearned_strategy": selected_strat
         }}
     )
+    _invalidate_api_caches()
     return {
         "success": True,
         "status": "APPROVED_AND_UNLEARNED",
@@ -1837,6 +1856,7 @@ def reject_removal_request(request_id: str):
         {"request_id": request_id},
         {"$set": {"status": "REJECTED_BY_ADMIN", "rejected_at": now()}}
     )
+    _invalidate_api_caches()
     return {"success": True, "status": "REJECTED_BY_ADMIN", "request_id": request_id}
 
 
@@ -2119,7 +2139,12 @@ def get_admin_all_articles(q: Optional[str] = None, origin: Optional[str] = None
         d["article_origin"] = art_origin
         d["is_realtime_article"] = is_sub or is_rss
         items.append(d)
-    return {"articles": items, "total": len(items)}
+    catalog_total = len(items)
+    if not (q and q.strip()) and (not origin or origin == "ALL"):
+        tc = db.get_telemetry_counts() if hasattr(db, "get_telemetry_counts") else {}
+        if tc:
+            catalog_total = int(tc.get("published_news", 0)) + int(tc.get("pending_review", 0)) + int(tc.get("blocked_fake_news", 0))
+    return {"articles": items, "total": len(items), "catalog_total": max(len(items), catalog_total)}
 
 
 @app.get("/api/v1/admin/article-analysis/{news_id}")
@@ -2651,12 +2676,13 @@ def prepare_research_demo(payload: ResearchDemoPrepareRequest):
     doc = _enrich_article_xai_if_missing(dict(doc))
     sandbox = research_demo_manager.prepare_sandbox(doc)
     sandbox["xai"] = doc.get("xai", {})
+    sandbox["article_analysis"] = multi_model_suite.analyze_article_unlearning_suitability(doc)
     return {"success": True, "sandbox": sandbox}
 
 
 @app.post("/api/v1/admin/research-demo/run")
 def run_research_demo_experiment(payload: ResearchDemoRunRequest):
-    """Executes either one chosen unlearning algorithm OR all 5 separately on isolated duplicate clones."""
+    """Executes either one chosen unlearning algorithm OR all 7 separately on isolated duplicate clones."""
     _ensure_ml_ready()
     fallback_doc = None
     if payload.news_id or payload.sample_id:
