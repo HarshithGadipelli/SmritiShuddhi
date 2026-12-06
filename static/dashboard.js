@@ -57,7 +57,7 @@ const UI_TRANSLATIONS = {
     tabWire: "मुख्य पृष्ठ वायर",
     tabIngest: "समाचार प्रेषित व स्कैन",
     tabSubmissions: "मेरे प्रेषित समाचार",
-    tabAdmin: "एडमिन संपादकीय व 3-परिवार अनलर्निंग",
+    tabAdmin: "एडमिन संपादकीय व 7-मॉडल अनलर्निंग",
     tabAudit: "लाइव वेबसॉकेट स्ट्रीम",
     searchPlaceholder: "समाचार, रिपोर्ट व विषय खोजें...",
     sections: "अनुभाग:",
@@ -99,7 +99,7 @@ const UI_TRANSLATIONS = {
     tabWire: "ముఖ్యాంశాల వైర్",
     tabIngest: "వార్త సమర్పించండి & స్కాన్",
     tabSubmissions: "నా సమర్పణలు",
-    tabAdmin: "ఎడిటోరియల్ & 3-కుటుంబ అన్‌లెర్నింగ్",
+    tabAdmin: "ఎడిటోరియల్ & 7-మోడల్ అన్‌లెర్నింగ్",
     tabAudit: "లైవ్ వెబ్‌సాకెట్ స్ట్రీమ్",
     searchPlaceholder: "వార్తా కథనాలు, అంశాలను శోధించండి...",
     sections: "విభాగాలు:",
@@ -527,10 +527,10 @@ function updateUserUI() {
     dRoleBadge.className = `drawer-role-badge ${isAdmin ? 'badge-crimson' : 'badge-green'}`;
   }
 
-  // Pre-fill submit authorInput with user's name
+  // Keep reporter/source inputs empty with placeholders unless the user types or loads a sample
   const authorInput = document.getElementById('authorInput');
-  if (authorInput && !authorInput.value) {
-    authorInput.value = state.currentUser.name || (isAdmin ? 'Krishna' : 'Sanjay');
+  if (authorInput) {
+    authorInput.placeholder = `Reporter name (defaults to ${state.currentUser.name || (isAdmin ? 'Krishna' : 'Sanjay')} if left blank)`;
   }
 
   // Strict role abstraction for Admin tabs & controls
@@ -592,9 +592,8 @@ function updateUserUI() {
     el.style.display = isAdmin ? 'none' : '';
   });
 
-  // Update author input in submission form
-  if (authorInput && state.currentUser.name) {
-    authorInput.value = state.currentUser.name;
+  if (authorInput) {
+    authorInput.placeholder = `Reporter name (defaults to ${state.currentUser.name || 'Reporter'} if left blank)`;
   }
 }
 
@@ -877,7 +876,7 @@ function renderBreakingNewsTicker() {
       <span class="breaking-item" onclick="openFeaturedLeadArticle()">🚨 <strong>PIB FACT CHECK:</strong> Viral WhatsApp claim on currency demonetization is fake and unsubstantiated.</span>
       <span class="breaking-item">🛰️ <strong>ISRO ARCHIVE:</strong> Lunar elemental spectrometry repository released on ISSDC portal for global researchers.</span>
       <span class="breaking-item">📈 <strong>REUTERS INDIA:</strong> Indian capital markets register steady foreign institutional inflows across infrastructure.</span>
-      <span class="breaking-item">⚡ <strong>MACHINE UNLEARNING:</strong> 5 strategies active: Baseline Retrain, SISA Partitioning, Decremental SVM, Modular LoRA & Unified Hybrid.</span>
+      <span class="breaking-item">⚡ <strong>MACHINE UNLEARNING:</strong> 7 strategies active: Baseline Retrain, S3T SISA Partitioning, Cholesky-524d / Woodbury, SIFT-Mask LoRA, Hybrid v1, DaRE-RF &amp; Proposed Unified v2 Master.</span>
     `;
     return;
   }
@@ -1486,15 +1485,19 @@ function loadSample(type) {
 
 // Submit News & Execute Dual-Track Hybrid Scan
 async function submitAndVerifyNews() {
-  const title = document.getElementById('headlineInput').value.trim();
-  const body = document.getElementById('bodyInput').value.trim();
+  const titleEl = document.getElementById('headlineInput');
+  const bodyEl = document.getElementById('bodyInput');
+  const title = titleEl ? titleEl.value.trim() : '';
+  const body = bodyEl ? bodyEl.value.trim() : '';
   const category = document.getElementById('categoryInput').value;
   const source = document.getElementById('sourceInput').value.trim();
   const author = document.getElementById('authorInput').value.trim() || state.currentUser.name;
   const bypassCache = document.getElementById('bypassCache').checked;
 
   if (!title || !body) {
-    alert('Please provide both a headline and article text.');
+    showToast('Please type or paste both a Headline and Article Body before running a scan (no default text is pre-filled).', 'warning');
+    if (!title && titleEl) titleEl.focus();
+    else if (!body && bodyEl) bodyEl.focus();
     return;
   }
 
@@ -1576,6 +1579,16 @@ function renderScanResult(data) {
     }
     if (expTitle) expTitle.innerText = 'Editorial Status: Partial-Truth Breakdown & Review';
     if (expText) expText.innerText = data.message || 'This submission blends verifiable facts with unsubstantiated claims. See the atomic clause verification below.';
+  } else if (tag === 'FUTURE_WATCH') {
+    if (tagBadge) tagBadge.className = 'citizen-3tier-badge tag-likely-fake';
+    if (tagIcon) tagIcon.innerText = '⏳';
+    if (tagText) tagText.innerText = 'FUTURE FORECAST WATCH (STAGED — NOT TRAINED IN MODEL)';
+    if (confVal) {
+      confVal.innerText = `${realPct}%`;
+      confVal.className = 'gauge-value accent-amber';
+    }
+    if (expTitle) expTitle.innerText = 'Editorial Status: Time-Contingent Watchlist (Zero Model Weight Contamination)';
+    if (expText) expText.innerText = data.message || 'This forward-looking prediction is held safely in the DB watchlist without altering trained model weights until the forecast date resolves.';
   } else if (tag === 'LIKELY_FAKE' || tag === 'DEVELOPING_STORY') {
     if (tagBadge) tagBadge.className = 'citizen-3tier-badge tag-likely-fake';
     if (tagIcon) tagIcon.innerText = tag === 'DEVELOPING_STORY' ? '⚡' : '⚖️';
@@ -1947,34 +1960,171 @@ async function loadAdminQueue() {
     if (pendingQueueBadge) pendingQueueBadge.innerText = pending.length < totalPending ? `${pending.length} of ${totalPending}` : `${totalPending} Items`;
 
     // Render Quarantined Fake News
+function formatTtlCountdown(sec, held) {
+  if (held) return '🔒 Admin Held (24h TTL Paused)';
+  const s = Math.max(0, Number(sec || 0));
+  if (s <= 0) return '⏱️ Expired (>24h) — Ready for Purge';
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  return `⏱️ Auto-Unlearn in ${hrs}h ${mins}m`;
+}
+
+function updateSelectedQueueBadge() {
+  state.selectedQueueItems = state.selectedQueueItems || {};
+  const cnt = Object.keys(state.selectedQueueItems).length;
+  const b = document.getElementById('selectedQueueCountBadge');
+  if (b) b.innerText = String(cnt);
+}
+
+function toggleQueueArticleSelection(newsId, sampleId, checked) {
+  state.selectedQueueItems = state.selectedQueueItems || {};
+  if (checked) {
+    state.selectedQueueItems[newsId] = sampleId || newsId;
+  } else {
+    delete state.selectedQueueItems[newsId];
+  }
+  updateSelectedQueueBadge();
+}
+
+function toggleSelectAllQueue(kind, checked) {
+  state.selectedQueueItems = state.selectedQueueItems || {};
+  const list = kind === 'blocked' ? (state.adminBlockedList || []) : (state.adminPendingList || []);
+  list.forEach(item => {
+    if (!item || !item.news_id) return;
+    if (checked) {
+      state.selectedQueueItems[item.news_id] = item.sample_id || item.news_id;
+    } else {
+      delete state.selectedQueueItems[item.news_id];
+    }
+    const cb = document.getElementById(`qCheck_${item.news_id}`);
+    if (cb) cb.checked = Boolean(checked);
+  });
+  updateSelectedQueueBadge();
+}
+
+async function toggleBlockedArticleHold(newsId) {
+  try {
+    const res = await fetch(`/api/v1/admin/news/${encodeURIComponent(newsId)}/hold-ttl`, { method: 'POST' });
+    const data = await safeParseApiResponse(res);
+    showToast(data.ttl_hold_active ? '🔒 Paused 24h auto-unlearn timer for this story.' : '⏱️ Resumed 24h auto-unlearn countdown.', 'info');
+    await loadAdminQueue();
+  } catch (e) {
+    showToast(`Failed to toggle 24h hold: ${e.message}`, 'error');
+  }
+}
+
+async function runExpiredFakeTtlSweep() {
+  try {
+    showToast('⏱️ Checking for quarantined fake news older than 24 hours...', 'info');
+    const res = await fetch('/api/v1/admin/auto-unlearn-expired?ttl_hours=24', { method: 'POST' });
+    const data = await safeParseApiResponse(res);
+    if (data.purged_count > 0) {
+      showToast(`✓ Automatically unlearned ${data.purged_count} expired (>24h) fake article(s)!`, 'success');
+      await loadAdminQueue();
+      await loadAdminAllArticlesCatalog();
+      await loadUnlearningLedger();
+      await loadPublishedNews();
+      await loadLiveShardStats();
+      await refreshDbExplorerTelemetry();
+    } else {
+      showToast(`Checked ${data.checked_count || 0} blocked stories — 0 have reached the 24-hour auto-purge limit yet.`, 'info');
+    }
+  } catch (e) {
+    showToast(`24h TTL sweep failed: ${e.message}`, 'error');
+  }
+}
+
+async function executeCheckedBatchUnlearning() {
+  state.selectedQueueItems = state.selectedQueueItems || {};
+  let newsIds = Object.keys(state.selectedQueueItems);
+  let sampleIds = newsIds.map(nid => state.selectedQueueItems[nid]);
+  if (newsIds.length === 0) {
+    const blocked = state.adminBlockedList || [];
+    if (blocked.length === 0) {
+      showToast('Check one or more articles in the queues first.', 'warning');
+      return;
+    }
+    const fallback = blocked.slice(0, 3);
+    newsIds = fallback.map(b => b.news_id);
+    sampleIds = fallback.map(b => b.sample_id || b.news_id);
+  }
+  const sel = document.getElementById('adminActiveStrategySelect');
+  const strategy = (sel && sel.value) || 'algorithm_6_proposed_hybrid';
+
+  switchAdminSubTab('workbench');
+  runPurgeStepperAnimation();
+  logTerminal('BULK_UNLEARN', `Executing multi-article unlearning across ${sampleIds.length} checked articles via [${strategy}]...`);
+  try {
+    const res = await fetch('/api/v1/admin/unlearn-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sample_ids: sampleIds, news_ids: newsIds, strategy })
+    });
+    const data = await safeParseApiResponse(res);
+    state.selectedQueueItems = {};
+    updateSelectedQueueBadge();
+    renderBenchmarkTable(data.benchmark);
+    renderLiveChosenProcessCard(data.process_steps, strategy);
+    renderLiveBeforeAfterSystemCard(data.system_before, data.system_after, strategy, false, null);
+    renderZeroTraceProofCard(data.zero_trace_verification);
+    if (data.clearance_certificate) {
+      renderClearanceCertificate(data.clearance_certificate, `Bulk Purge (${data.batch_count} articles)`);
+    }
+    await loadAdminQueue();
+    await loadAdminAllArticlesCatalog();
+    await loadUnlearningLedger();
+    await loadPublishedNews();
+    await loadLiveShardStats();
+    await refreshDbExplorerTelemetry();
+    showToast(`✓ Bulk unlearned ${data.batch_count} selected articles cleanly via ${strategy}!`, 'success');
+  } catch (e) {
+    showToast(`Bulk unlearning error: ${e.message}`, 'error');
+  }
+}
+
     const blockedContainer = document.getElementById('adminBlockedList');
     if (blockedContainer) {
+      state.selectedQueueItems = state.selectedQueueItems || {};
       if (blocked.length === 0) {
         blockedContainer.innerHTML = `<div style="text-align: center; padding: 24px; color: var(--text-dim);">No quarantined fake news items. All models clean.</div>`;
       } else {
         state.adminBlockedMap = state.adminBlockedMap || {};
         blocked.forEach(item => { state.adminBlockedMap[item.news_id] = item; });
-        blockedContainer.innerHTML = blocked.map(item => `
+        blockedContainer.innerHTML = blocked.map(item => {
+          const isChecked = Boolean(state.selectedQueueItems[item.news_id]);
+          const sid = item.sample_id || item.news_id;
+          const ttlText = formatTtlCountdown(item.ttl_remaining_seconds, item.ttl_hold_active);
+          return `
           <div class="queue-item-card ${state.selectedTarget && state.selectedTarget.newsId === item.news_id ? 'selected' : ''}" id="queueCard_${item.news_id}" onclick="selectTargetArticleById('${item.news_id}')">
+            <div class="queue-item-select-bar" onclick="event.stopPropagation()">
+              <label class="queue-check-wrap">
+                <input type="checkbox" id="qCheck_${item.news_id}" class="queue-item-check" ${isChecked ? 'checked' : ''} onchange="toggleQueueArticleSelection('${escapeAttr(item.news_id)}', '${escapeAttr(sid)}', this.checked)">
+                <span>Select</span>
+              </label>
+              <span class="ttl-badge">${escapeHtml(ttlText)}</span>
+            </div>
             <div class="queue-item-meta">
-              <span>${item.sample_id || item.news_id}</span>
+              <span>${escapeHtml(sid)}</span>
               <span class="badge-pill badge-crimson">${Math.round((item.fake_probability || 0.95) * 100)}% FAKE</span>
             </div>
             <h5 class="queue-item-title">${escapeHtml(item.title)}</h5>
             <div class="queue-actions-row">
-              <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openEditModal('${item.news_id}')" title="Edit story details & status">
-                ✏️ Edit & Review
+              <button type="button" class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openEditModal('${item.news_id}')" title="Edit story details & status">
+                ✏️ Edit
               </button>
-              <button class="btn btn-crimson btn-xs" onclick="event.stopPropagation(); executeDirectUnlearnById('${item.news_id}')" title="Unlearn this story from ML models">
-                ⚡ Unlearn Story
+              <button type="button" class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); toggleBlockedArticleHold('${item.news_id}')" title="Pause or resume 24h auto-unlearn timer">
+                ${item.ttl_hold_active ? '⏱️ Resume TTL' : '🔒 Hold 24h'}
+              </button>
+              <button type="button" class="btn btn-crimson btn-xs" onclick="event.stopPropagation(); executeDirectUnlearnById('${item.news_id}')" title="Unlearn this story immediately">
+                ⚡ Unlearn Now
               </button>
             </div>
           </div>
-        `).join('');
+        `;}).join('');
       }
     }
 
-    // Render Moderate Risk Queue
+    // Render Moderate Risk / Future Watch / Half-Truth Queue
     const pendingContainer = document.getElementById('adminPendingList');
     if (pendingContainer) {
       if (pending.length === 0) {
@@ -1982,24 +2132,37 @@ async function loadAdminQueue() {
       } else {
         if (!state.adminBlockedMap) state.adminBlockedMap = {};
         pending.forEach(item => { state.adminBlockedMap[item.news_id] = item; });
-        pendingContainer.innerHTML = pending.map(item => `
+        pendingContainer.innerHTML = pending.map(item => {
+          const isChecked = Boolean(state.selectedQueueItems[item.news_id]);
+          const sid = item.sample_id || item.news_id;
+          const tagPill = item.tag === 'FUTURE_WATCH'
+            ? '<span class="badge-pill badge-purple">⏳ Future Watch (Not in ML)</span>'
+            : (item.tag === 'HALF_TRUTH' ? '<span class="badge-pill badge-amber">⚠️ Half-Truth</span>' : '<span class="badge-pill badge-amber">Ambiguous / Moderate</span>');
+          return `
           <div class="queue-item-card ${state.selectedTarget && state.selectedTarget.newsId === item.news_id ? 'selected' : ''}" id="queueCard_${item.news_id}" onclick="selectTargetArticleById('${item.news_id}')">
+            <div class="queue-item-select-bar" onclick="event.stopPropagation()">
+              <label class="queue-check-wrap">
+                <input type="checkbox" id="qCheck_${item.news_id}" class="queue-item-check" ${isChecked ? 'checked' : ''} onchange="toggleQueueArticleSelection('${escapeAttr(item.news_id)}', '${escapeAttr(sid)}', this.checked)">
+                <span>Select</span>
+              </label>
+              ${tagPill}
+            </div>
             <div class="queue-item-meta">
-              <span>${item.sample_id || item.news_id}</span>
-              <span class="badge-pill badge-amber">Ambiguous / Moderate</span>
+              <span>${escapeHtml(sid)}</span>
             </div>
             <h5 class="queue-item-title">${escapeHtml(item.title)}</h5>
             <div class="queue-actions-row">
-              <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openEditModal('${item.news_id}')" title="Edit story details & status">
-                ✏️ Edit & Review
+              <button type="button" class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openEditModal('${item.news_id}')" title="Edit story details & status">
+                ✏️ Edit
               </button>
-              <button class="btn btn-primary btn-xs" onclick="event.stopPropagation(); approveArticle('${item.news_id}')">✓ Approve</button>
-              <button class="btn btn-crimson btn-xs" onclick="event.stopPropagation(); rejectArticle('${item.news_id}')">✕ Reject</button>
-              <button class="btn btn-amber btn-xs" onclick="event.stopPropagation(); sendToWorkbench('${item.news_id}')">⚡ Send to Workbench</button>
+              <button type="button" class="btn btn-primary btn-xs" onclick="event.stopPropagation(); approveArticle('${item.news_id}')">✓ Approve</button>
+              <button type="button" class="btn btn-crimson btn-xs" onclick="event.stopPropagation(); rejectArticle('${item.news_id}')">✕ Reject</button>
+              <button type="button" class="btn btn-amber btn-xs" onclick="event.stopPropagation(); sendToWorkbench('${item.news_id}')">⚡ Workbench</button>
             </div>
           </div>
-        `).join('');
+        `;}).join('');
       }
+      updateSelectedQueueBadge();
     }
 
     // Render Verified Submissions Oversight (All 3 Tiers Visible in Admin)
@@ -2396,6 +2559,7 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
     animateShardPurge(targetShard);
 
     renderBenchmarkTable(data.benchmark);
+    renderLiveChosenProcessCard(data.process_steps, usedAlgo);
     renderLiveBeforeAfterSystemCard(data.system_before, data.system_after, usedAlgo, data.auto_selected, data.analysis_report);
     renderZeroTraceProofCard(data.zero_trace_verification);
     renderFourPillarUnlearnProof(data, usedAlgo);
@@ -2426,15 +2590,13 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
     }
 
     const stratNames = {
-      'baseline_retrain': 'Baseline Full Retraining',
-      'algorithm_1_sisa': 'Algorithm 1: S3T Micro-Slice SISA',
-      'algorithm_2_svm': 'Algorithm 2: Cholesky-524d / Block-Woodbury',
-      'algorithm_3_lora': 'Algorithm 3: SIFT-Mask LoRA',
-      'algorithm_4_hybrid': 'Algorithm 4: Unified Hybrid Engine',
+      'baseline_retrain': 'Baseline: Full Retraining from Scratch',
+      'algorithm_1_sisa': 'Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)',
+      'algorithm_2_svm': 'Algorithm 2: Exact Cholesky-524d / Block-Woodbury',
+      'algorithm_3_lora': 'Algorithm 3: SIFT-Mask Modular LoRA (r=8)',
+      'algorithm_4_hybrid': 'Algorithm 4: Hybrid v1 (SISA + H^-1 + LoRA + Vector)',
       'algorithm_5_dare_forest': 'Algorithm 5: DaRE-RF Exact Forensic Forest (140d)',
       'algorithm_6_proposed_hybrid': 'Algorithm 6: Proposed Unified v2 Master Hybrid',
-      'algorithm_5_dare_forest': 'Algorithm 5: DaRE-RF Exact Forensic Forest',
-      'algorithm_6_proposed_hybrid': 'Algorithm 6: Proposed Unified v2 Master Protocol',
       'all_benchmark': 'All 7 Unlearning Strategies Concurrent Benchmark'
     };
     const stratName = stratNames[usedAlgo] || usedAlgo;
@@ -2694,6 +2856,21 @@ async function analyzeSelectedArticleForUnlearning() {
   }
 }
 
+function renderLiveChosenProcessCard(steps, usedAlgo) {
+  const card = document.getElementById('liveChosenProcessCard');
+  const titleEl = document.getElementById('liveChosenProcessTitle');
+  const grid = document.getElementById('liveChosenProcessGrid');
+  if (!card || !grid || !Array.isArray(steps) || steps.length === 0) return;
+  if (titleEl) titleEl.innerText = `⚙️ Live Pipeline Execution Process: ${usedAlgo}`;
+  grid.innerHTML = steps.map(s => `
+    <div class="process-step-tile">
+      <div class="process-step-title">✓ ${escapeHtml(s.step || '')}</div>
+      <div class="process-step-detail">${escapeHtml(s.detail || '')}</div>
+    </div>
+  `).join('');
+  card.style.display = 'block';
+}
+
 function renderLiveBeforeAfterSystemCard(sysBefore, sysAfter, usedAlgo, autoSelected, analysisReport) {
   const card = document.getElementById('liveSystemBeforeAfterCard');
   const grid = document.getElementById('liveBeforeAfterMetrics');
@@ -2807,8 +2984,10 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false, selectedIds
   if (!state.researchSandboxId) return;
 
   const btnAll = document.getElementById('btnRunAllDemoClones');
+  const btnUnified = document.getElementById('btnSpawnAndCompareAll7');
   const btnSel = document.getElementById('btnRunSelectedDemoClones');
   if (btnAll) btnAll.disabled = true;
+  if (btnUnified) btnUnified.disabled = true;
   if (btnSel) btnSel.disabled = true;
   const fallbackArt = state.lastDemoArticle || (state.selectedTarget ? {
     news_id: state.selectedTarget.newsId,
@@ -2841,6 +3020,7 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false, selectedIds
     showToast(`Research demo execution error: ${e.message}`, 'error');
   } finally {
     if (btnAll) btnAll.disabled = false;
+    if (btnUnified) btnUnified.disabled = false;
     if (btnSel) btnSel.disabled = false;
   }
 }
@@ -2985,6 +3165,23 @@ function renderResearchDemoSandbox(sb) {
   }
 
   const summary = sb.cross_algorithm_summary || {};
+  const processGrid = document.getElementById('researchDemoProcessGrid');
+  if (processGrid && runs.length > 0) {
+    processGrid.innerHTML = runs.map(r => {
+      const steps = Array.isArray(r.process_steps) ? r.process_steps : [];
+      return `
+        <div class="research-process-card">
+          <div class="research-process-head">
+            <strong>${escapeHtml(r.algorithm_name || r.algorithm_id)}</strong>
+            <span class="badge-pill badge-green">${r.execution_time_ms} ms • MIA ${Number(r.mia_auc || 0.5).toFixed(3)}</span>
+          </div>
+          <ol class="research-process-list">
+            ${steps.map(st => `<li><strong>${escapeHtml(st.step || '')}:</strong> ${escapeHtml(st.detail || '')}</li>`).join('')}
+          </ol>
+        </div>
+      `;
+    }).join('');
+  }
   const totalClones = Object.keys(sb.clones || {}).length || 7;
   if (obsBox && summary.executed_count > 0) {
     obsBox.innerHTML = `
@@ -3964,16 +4161,16 @@ async function initBenchmarkTable() {
 
   // Fallback offline schema (used only if backend benchmark endpoint is unreachable)
   const fallback = {
-    executed_strategy: 'algorithm_4_hybrid',
-    recommended_algorithm: 'algorithm_4_hybrid',
-    recommendation_summary: 'Unified Hybrid Engine purges raw SISA partition CSVs, retrains the affected Rank-8 DeBERTa LoRA adapter, downdates SVM inverse Hessian H^-1, deactivates modular LoRA slice, evicts Redis/Qdrant/pgvector, and seals a chained SHA-256 ledger proof.',
+    executed_strategy: 'algorithm_6_proposed_hybrid',
+    recommended_algorithm: 'algorithm_6_proposed_hybrid',
+    recommendation_summary: 'Algorithm 6 (Proposed Unified v2 Master Hybrid) erases vectors (ERASE Qdrant/pgvector/Graph/Redis), executes O(d^2) Cholesky-524d / Block-Woodbury & DaRE-RF pruning, retrains affected S3T S=10 micro-slice & SIFT-Mask LoRA, and seals a Merkle exclusion receipt.',
     results: [
       {
         algorithm_id: 'baseline_retrain',
-        algorithm_name: 'Full Retraining from Scratch (Reference Baseline)',
-        structural_family: 'Complete Optimization Re-computation',
+        algorithm_name: 'Baseline: Full Retraining from Scratch',
+        structural_family: 'Gold Standard Naive Reference',
         execution_time_ms: 820.0,
-        speedup_vs_retrain: '1.0x (Baseline)',
+        speedup_vs_retrain: '1.0x (Reference)',
         retain_accuracy_before: 0.72,
         retain_accuracy_after: 0.72,
         precision_before: 0.72,
@@ -3990,8 +4187,8 @@ async function initBenchmarkTable() {
       },
       {
         algorithm_id: 'algorithm_1_sisa',
-        algorithm_name: 'Algorithm 1: SISA Sharded Data Partitioning',
-        structural_family: 'Data-Partitioning Frameworks',
+        algorithm_name: 'Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)',
+        structural_family: 'Data-Partitioning Family (S3T K=5 x S=10)',
         execution_time_ms: 2100.0,
         speedup_vs_retrain: 'K=5 Isolate',
         retain_accuracy_before: 0.74,
@@ -4010,10 +4207,10 @@ async function initBenchmarkTable() {
       },
       {
         algorithm_id: 'algorithm_2_svm',
-        algorithm_name: 'Algorithm 2: Decremental Closed-Form SVM',
-        structural_family: 'Algebraic & Deterministic Closed-Form Updates',
+        algorithm_name: 'Algorithm 2: Exact Cholesky-524d / Block-Woodbury',
+        structural_family: 'Exact Algebraic (CHOLESKY_WOODBURY)',
         execution_time_ms: 4.5,
-        speedup_vs_retrain: '>150x Faster',
+        speedup_vs_retrain: '>100x',
         retain_accuracy_before: 0.78,
         retain_accuracy_after: 0.78,
         precision_before: 0.78,
@@ -4022,18 +4219,18 @@ async function initBenchmarkTable() {
         recall_after: 0.78,
         f1_before: 0.78,
         f1_after: 0.78,
-        forget_influence_remaining_pct: 0.0001,
-        weight_l2_parity: 1e-8,
+        forget_influence_remaining_pct: 0.0,
+        weight_l2_parity: 1e-14,
         mia_auc: 0.50,
         parameters_modified_pct: 1.5,
         is_recommended: false
       },
       {
         algorithm_id: 'algorithm_3_lora',
-        algorithm_name: 'Algorithm 3: Modular LoRA Sub-Slice Deactivation',
-        structural_family: 'Modular & Parameter-Efficient Deactivation',
+        algorithm_name: 'Algorithm 3: SIFT-Mask Modular LoRA (r=8)',
+        structural_family: 'PEFT Adapter Masking + DaRE-RF (140d)',
         execution_time_ms: 1.8,
-        speedup_vs_retrain: 'Instant Mask',
+        speedup_vs_retrain: '>1000x',
         retain_accuracy_before: 0.73,
         retain_accuracy_after: 0.73,
         precision_before: 0.73,
@@ -4050,8 +4247,8 @@ async function initBenchmarkTable() {
       },
       {
         algorithm_id: 'algorithm_4_hybrid',
-        algorithm_name: 'Algorithm 4: Smriti Shuddhi Unified Hybrid Engine',
-        structural_family: 'Hybrid (SISA LoRA + Decremental SVM + Vector Purge)',
+        algorithm_name: 'Algorithm 4: Hybrid v1 (SISA + H^-1 + LoRA + Vector)',
+        structural_family: 'Hybrid v1 (S3T SISA + H^-1 + LoRA + Vector Purge)',
         execution_time_ms: 2150.0,
         speedup_vs_retrain: '>10x Full Purge',
         retain_accuracy_before: 0.76,
@@ -4062,10 +4259,50 @@ async function initBenchmarkTable() {
         recall_after: 0.76,
         f1_before: 0.76,
         f1_after: 0.76,
-        forget_influence_remaining_pct: 0.0001,
-        weight_l2_parity: 1e-8,
+        forget_influence_remaining_pct: 0.0,
+        weight_l2_parity: 1e-14,
         mia_auc: 0.50,
         parameters_modified_pct: 20.0,
+        is_recommended: false
+      },
+      {
+        algorithm_id: 'algorithm_5_dare_forest',
+        algorithm_name: 'Algorithm 5: DaRE-RF Exact Forensic Forest (140d)',
+        structural_family: 'Exact Tree-Based DaRE Unlearning',
+        execution_time_ms: 6.2,
+        speedup_vs_retrain: '>120x',
+        retain_accuracy_before: 0.77,
+        retain_accuracy_after: 0.77,
+        precision_before: 0.77,
+        precision_after: 0.77,
+        recall_before: 0.77,
+        recall_after: 0.77,
+        f1_before: 0.77,
+        f1_after: 0.77,
+        forget_influence_remaining_pct: 0.0,
+        weight_l2_parity: 0.0,
+        mia_auc: 0.50,
+        parameters_modified_pct: 2.5,
+        is_recommended: false
+      },
+      {
+        algorithm_id: 'algorithm_6_proposed_hybrid',
+        algorithm_name: 'Algorithm 6: Proposed Unified v2 Master Hybrid',
+        structural_family: 'Unified Multi-Layer Protocol v2',
+        execution_time_ms: 48.0,
+        speedup_vs_retrain: '>15x Exact v2',
+        retain_accuracy_before: 0.79,
+        retain_accuracy_after: 0.79,
+        precision_before: 0.79,
+        precision_after: 0.79,
+        recall_before: 0.79,
+        recall_after: 0.79,
+        f1_before: 0.79,
+        f1_after: 0.79,
+        forget_influence_remaining_pct: 0.0,
+        weight_l2_parity: 1e-14,
+        mia_auc: 0.50,
+        parameters_modified_pct: 2.0,
         is_recommended: true
       }
     ]
@@ -5130,26 +5367,32 @@ async function rejectRemovalRequest(requestId) {
 // ==========================================================================
 async function sendCopilotShortcut(action) {
   const box = document.getElementById('copilotResponseBox');
-  if (box) box.innerHTML = `<em>Consulting Chief Fact-Checker AI Copilot...</em>`;
+  if (box) box.innerHTML = `<em>Consulting smritishuddhiAI Chief Assistant...</em>`;
 
   try {
     const res = await fetch('/api/v1/admin/copilot', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: action })
+      body: JSON.stringify({
+        action: action,
+        selected_news_id: state.selectedTarget ? state.selectedTarget.newsId : null,
+        sandbox_id: state.researchSandboxId || null
+      })
     });
-    const data = await res.json();
+    const data = await safeParseApiResponse(res);
     if (box) {
       box.innerHTML = formatCopilotReply(data.reply);
     }
     if (action === 'unlearn_top') {
       await loadAdminQueue();
+      await loadAdminAllArticlesCatalog();
       await loadUnlearningLedger();
       await loadPublishedNews();
+      await loadLiveShardStats();
       await refreshDbExplorerTelemetry();
     }
   } catch (err) {
-    if (box) box.innerText = `Copilot error: ${err.message}`;
+    if (box) box.innerText = `smritishuddhiAI error: ${err.message}`;
   }
 }
 
@@ -5160,21 +5403,25 @@ async function handleCopilotSubmit(e) {
   if (!query) return;
 
   const box = document.getElementById('copilotResponseBox');
-  if (box) box.innerHTML = `<em>Querying Copilot: "${escapeHtml(query)}"...</em>`;
+  if (box) box.innerHTML = `<em>Querying smritishuddhiAI: "${escapeHtml(query)}"...</em>`;
   if (input) input.value = '';
 
   try {
     const res = await fetch('/api/v1/admin/copilot', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: query })
+      body: JSON.stringify({
+        prompt: query,
+        selected_news_id: state.selectedTarget ? state.selectedTarget.newsId : null,
+        sandbox_id: state.researchSandboxId || null
+      })
     });
-    const data = await res.json();
+    const data = await safeParseApiResponse(res);
     if (box) {
       box.innerHTML = formatCopilotReply(data.reply);
     }
   } catch (err) {
-    if (box) box.innerText = `Copilot error: ${err.message}`;
+    if (box) box.innerText = `smritishuddhiAI error: ${err.message}`;
   }
 }
 

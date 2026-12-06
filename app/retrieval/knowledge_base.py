@@ -189,6 +189,15 @@ class QuantitativeAnomalyEngine:
         combined = f"{title} {text}".lower()
         anomalies = []
         anomaly_score = 0.0
+        future_forecast_notes = []
+        is_future_forecast = bool(re.search(
+            r'\b(will\s+(?:be|become|reach|hit|touch|cross|exceed|soar|surge|rise|fall|drop)|might\s+(?:be|become|reach|hit)|could\s+(?:be|become|reach|hit)|may\s+(?:be|become|reach|hit)|expected\s+to|projected\s+to|forecast(?:ed)?|predict(?:ed)?|next\s+(?:day|week|month|quarter|year)|tomorrow|by\s+20(?:2[6-9]|3\d))\b',
+            combined,
+        ))
+        has_coercive_hoax_framing = bool(re.search(
+            r'(share\s+before\s+(?:deleted|removed)|forward\s+to\s+\d+|secret\s+exposed|banned?\s+(?:all|tonight|midnight)|overnight)',
+            combined,
+        ))
 
         # 1. Currency Note Withdrawal & Demonetization Checks
         currency_keywords = ["500", "currency", "note", "rupee", "banknote", "cash", "demonet"]
@@ -227,16 +236,23 @@ class QuantitativeAnomalyEngine:
             except ValueError:
                 pass
 
-        # 3. Gold Price Drastic Deviations
+        # 3. Gold Price Drastic Deviations (handles lakh/crore multipliers + defers future forecasts safely)
         gold_match = re.search(
-            r'gold[\s\w:,()-]*?(?:drop|drops|dropped|crash|crashes|crashed|fall|falls|fell|plummet|plummets|plummeted|plunge|plunges|plunged|slump|slumps|slumped|reach|reaches|reached|trade|trades|traded|hit|hits|rate|rates|price|prices|priced|soar|soars|soared|surge|surges|surged)[\s\w:,-]*?(?:(?:to|at|rs\.?|inr|₹)\s*([0-9,]+)|([0-9,]+)\s*(?:rs\.?|inr|rupees|₹))',
+            r'gold[\s\w:,()-]*?(?:drop|drops|dropped|crash|crashes|crashed|fall|falls|fell|plummet|plummets|plummeted|plunge|plunges|plunged|slump|slumps|slumped|reach|reaches|reached|become|becomes|became|trade|trades|traded|hit|hits|rate|rates|price|prices|priced|soar|soars|soared|surge|surges|surged|to|at|be)[\s\w:,-]*?(?:rs\.?|inr|₹)?\s*([0-9]+(?:[.,][0-9]+)?)\s*(lakh|lakhs|crore|cr\b|k\b|thousand)?',
             combined,
         )
         if gold_match:
             try:
-                price_str = (gold_match.group(1) or gold_match.group(2) or "").replace(",", "")
-                price = float(price_str)
-                is_delta_claim = bool(re.search(rf'\b(?:by|up|down)\s+(?:rs\.?|inr|₹)?\s*{re.escape(gold_match.group(1) or gold_match.group(2) or "")}\b', combined))
+                raw_num = (gold_match.group(1) or "").replace(",", "")
+                price = float(raw_num)
+                mult = (gold_match.group(2) or "").lower()
+                if "lakh" in mult:
+                    price *= 100000.0
+                elif "crore" in mult or mult == "cr":
+                    price *= 10000000.0
+                elif mult in ("k", "thousand"):
+                    price *= 1000.0
+                is_delta_claim = bool(re.search(rf'\b(?:by|up|down)\s+(?:rs\.?|inr|₹)?\s*{re.escape(gold_match.group(1) or "")}\b', combined))
                 is_per_single_gram = bool(re.search(r'\b(?:per\s+1\s*g(?:ram)?|per\s+gram|/\s*1?\s*g\b)\b', combined))
                 is_per_10g = bool(re.search(r'\b(?:10\s*g(?:ram|rams)?|tola)\b', combined))
                 if not is_delta_claim:
@@ -254,15 +270,24 @@ class QuantitativeAnomalyEngine:
 
                     if anomalous_gold:
                         deviation = ((price - ref_price) / ref_price) * 100
-                        anomalies.append({
-                            "dimension": "COMMODITY_PRICE_ANOMALY",
-                            "severity": "CRITICAL",
-                            "claimed": f"Gold price at ₹{price:,.0f} per {unit_label}",
-                            "baseline": baseline_str,
-                            "discrepancy": f"Extreme price deviation ({deviation:.1f}% from benchmark). Mathematically inconsistent with sovereign gold trade.",
-                            "penalty": 0.85
-                        })
-                        anomaly_score = max(anomaly_score, 0.88)
+                        if is_future_forecast and not has_coercive_hoax_framing:
+                            future_forecast_notes.append({
+                                "dimension": "FUTURE_COMMODITY_PROJECTION",
+                                "claimed": f"Projected gold price ₹{price:,.0f} per {unit_label}",
+                                "baseline": baseline_str,
+                                "note": f"Future-tense market outlook ({deviation:+.1f}% vs current MCX spot). Staged in Time-Contingent Watchlist without polluting model weights or falsely flagging as permanent fake."
+                            })
+                            anomaly_score = max(anomaly_score, 0.42)
+                        else:
+                            anomalies.append({
+                                "dimension": "COMMODITY_PRICE_ANOMALY",
+                                "severity": "CRITICAL",
+                                "claimed": f"Gold price at ₹{price:,.0f} per {unit_label}",
+                                "baseline": baseline_str,
+                                "discrepancy": f"Extreme price deviation ({deviation:.1f}% from benchmark). Mathematically inconsistent with sovereign gold trade.",
+                                "penalty": 0.85
+                            })
+                            anomaly_score = max(anomaly_score, 0.88)
             except ValueError:
                 pass
 
@@ -456,7 +481,9 @@ class QuantitativeAnomalyEngine:
             "anomaly_severity": severity,
             "s_quant_anomaly": round(anomaly_score, 4),
             "anomaly_count": len(anomalies),
-            "anomalies": anomalies
+            "anomalies": anomalies,
+            "is_future_forecast": is_future_forecast and not has_anomaly,
+            "future_forecast_notes": future_forecast_notes,
         }
 
 
@@ -1021,6 +1048,10 @@ class ZeroKnowledgeDisambiguator:
             disposition = "ALLOW_BENIGN_ABSTRACT_STATEMENT"
             epistemic_verdict = "UNCERTAIN_BENIGN"
             explanation = "Abstract ungrounded statement (e.g. 'an inventor invented an invention') without manipulative or dangerous panic markers."
+        elif quant_result.get("is_future_forecast"):
+            disposition = "STAGE_FUTURE_FORECAST_WATCH"
+            epistemic_verdict = "TIME_CONTINGENT_FORECAST"
+            explanation = "Future-tense economic/market prediction flagged as time-contingent: staged in watchlist DB without training parametric model weights so unexpected future realizations are not misclassified permanently."
         elif cci >= 0.70 and is_coercive:
             disposition = "BLOCK_ZERO_DAY_PANIC_HOAX"
             epistemic_verdict = "FAKE"

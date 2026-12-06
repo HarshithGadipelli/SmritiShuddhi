@@ -232,16 +232,16 @@
             SISA Partitioning, Cholesky / Woodbury SVM, SIFT-Mask LoRA, Hybrid v1, DaRE-RF &amp; Proposed v2 Master.</span>
         </div>
       </div>
-      <div class="breaking-actions-group">
-        <button type="button" class="live-sync-btn" onclick="syncLiveNews()" title="Fetch live real-time RSS news wire">
+      <div class="breaking-actions-group admin-only-ui">
+        <button type="button" class="live-sync-btn" onclick="syncLiveNews()" title="Admin: Fetch live real-time RSS news wire">
           <span id="syncIcon">🔄</span> <span id="syncBtnText">Sync Live Wire</span>
         </button>
         <button type="button" class="live-sync-btn api-settings-btn" onclick="openApiConfigModal()"
-          title="View live news &amp; fact-check API connections">
+          title="Admin: Configure external news, Fact Check &amp; Gemini API connections">
           <span>⚙️</span> <span>API Settings</span>
         </button>
         <button type="button" class="live-sync-btn graph-visual-btn text-accent-cyan" onclick="openKnowledgeGraphModal()"
-          title="Explore Chronological Entity Knowledge Graph visually">
+          title="Admin: Explore Chronological Entity Knowledge Graph visually">
           <span>🕸️</span> <span>Knowledge Graph</span>
         </button>
       </div>
@@ -267,7 +267,7 @@
           <span class="nav-badge badge-crimson" id="adminPendingBadge">0</span>
         </button>
         <button type="button" class="nav-tab admin-only-tab" id="tabAuditBtn" onclick="switchTab('audit')">
-          <span class="tab-icon">📡</span> <span id="tabAuditText">System Telemetry Stream</span>
+          <span class="tab-icon">📡</span> <span id="tabAuditText">Admin Live Wire Stream</span>
         </button>
       </div>
 
@@ -315,12 +315,33 @@
          TAB 1: FRONT PAGE NEWS WIRE
          ===================================================================== -->
     <section class="view-section active" id="viewWire">
-      <!-- EDITORIAL WIRE BRIEFING & LIVE TOPIC DISCOVERY BAR -->
-      <div class="anime-anchor-broadcast-card grid-1col">
+      <!-- REPORTER & CITIZEN FRONT PAGE EDITION DESK -->
+      <div class="reporter-frontpage-banner user-only-ui" id="reporterFrontPageCard">
+        <div class="reporter-frontpage-main">
+          <div>
+            <div class="reporter-kicker">REPORTER &amp; CITIZEN BROADSHEET DESK • LIVE VERIFIED EDITION</div>
+            <h2 class="reporter-heading">Smriti Shuddhi Daily Newsroom &amp; Reporter Wire</h2>
+            <p class="reporter-desc" id="reporterDeskSummary">
+              Read verified multilingual dispatches verified across official public registries, submit breaking reports for instant 21-track verification, or audit status in My Submissions.
+            </p>
+          </div>
+          <div class="flex-gap-8-wrap">
+            <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('ingest')">
+              <span>✍️</span> File &amp; Scan News Report
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="switchTab('submissions')">
+              <span>📂</span> My Filed Dispatches
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADMIN LIVE WIRE & TOPIC DISCOVERY DESK -->
+      <div class="anime-anchor-broadcast-card grid-1col admin-only-ui">
         <div class="anchor-briefing-box">
           <div class="anchor-identity">
             <div class="anchor-name-row">
-              <span class="anchor-name">Smriti Shuddhi Live Verification Desk</span>
+              <span class="anchor-name">Smriti Shuddhi Admin Live Verification Wire</span>
               <span class="anchor-badge">Automated Multi-Source Newsroom</span>
               <span class="anchor-studio-tag">Real-Time RSS • Guardian • TheNewsAPI • Google Fact Check</span>
             </div>
@@ -559,8 +580,8 @@
             <div class="form-row">
               <div class="form-group flex-2">
                 <label for="headlineInput">Headline / Title *</label>
-                <input type="text" id="headlineInput" placeholder="Enter bold newspaper headline..."
-                  value="PIB Fact Check: Free 5000 Rs Laptop Scheme Under Prime Minister Scheme is Fake">
+                <input type="text" id="headlineInput"
+                  placeholder="Enter headline to verify (e.g. ISRO release, market outlook, or suspicious viral forward)...">
               </div>
               <div class="form-group flex-1">
                 <label for="categoryInput">Category *</label>
@@ -581,18 +602,18 @@
             <div class="form-group">
               <label for="bodyInput">Article Full Body / Viral Forward *</label>
               <textarea id="bodyInput" rows="5"
-                placeholder="Enter article body or paste message here...">Viral WhatsApp message claiming the government has approved 5000 rupees and free laptops for all students under PM Free Laptop Yojana. Register now via link immediately!</textarea>
+                placeholder="Paste full article text, claim, or viral forward here to verify (click any Quick Test Scenario above if you want to preview an example)..."></textarea>
             </div>
 
             <div class="form-row">
               <div class="form-group">
                 <label for="sourceInput">Source / News Agency</label>
-                <input type="text" id="sourceInput" value="Independent Reporter Desk"
+                <input type="text" id="sourceInput"
                   placeholder="e.g. Reuters India, IMD Weather Bureau, or Independent Reporter Desk">
               </div>
               <div class="form-group">
                 <label for="authorInput">Author / Reporter</label>
-                <input type="text" id="authorInput" value="Sanjay">
+                <input type="text" id="authorInput" placeholder="Reporter or correspondent name (optional)">
               </div>
             </div>
 
@@ -852,7 +873,7 @@
           </button>
           <button type="button" role="tab" aria-selected="false" class="admin-subtab-btn"
             id="adminSubTabBtnCopilot" onclick="switchAdminSubTab('copilot')">
-            <span>🤖</span> <span>Chief AI Copilot</span>
+            <span>🤖</span> <span>smritishuddhiAI</span>
           </button>
         </div>
         <div class="flex-align-gap-8-wrap">
@@ -998,16 +1019,22 @@
                   <select id="adminActiveStrategySelect" aria-label="Select active unlearning algorithm"
                     title="Select active unlearning algorithm" class="wb-select-compact wb-strategy-select">
                     <option value="algorithm_6_proposed_hybrid">Algorithm 6: Proposed Unified v2 (Live Master)</option>
-                    <option value="algorithm_4_hybrid">Algorithm 4: Unified Hybrid</option>
-                    <option value="algorithm_5_dare_forest">Algorithm 5: DaRE-RF Exact Tree</option>
-                    <option value="algorithm_2_svm">Algorithm 2: Cholesky-524d / Woodbury</option>
-                    <option value="algorithm_1_sisa">Algorithm 1: S3T Micro-Slice SISA</option>
-                    <option value="algorithm_3_lora">Algorithm 3: SIFT-Mask LoRA</option>
-                    <option value="baseline_retrain">Baseline: Full Retrain</option>
+                    <option value="algorithm_4_hybrid">Algorithm 4: Hybrid v1 (SISA + H^-1 + LoRA + Vector)</option>
+                    <option value="algorithm_5_dare_forest">Algorithm 5: DaRE-RF Exact Forensic Forest (140d)</option>
+                    <option value="algorithm_2_svm">Algorithm 2: Exact Cholesky-524d / Block-Woodbury</option>
+                    <option value="algorithm_1_sisa">Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)</option>
+                    <option value="algorithm_3_lora">Algorithm 3: SIFT-Mask Modular LoRA (r=8)</option>
+                    <option value="baseline_retrain">Baseline: Full Retraining from Scratch</option>
                   </select>
-                  <button type="button" class="btn btn-crimson btn-xs" onclick="executeBatchUnlearning()">⚡ Batch Unlearn Top 3</button>
+                  <button type="button" class="btn btn-crimson btn-xs" id="btnBatchUnlearnSelected" onclick="executeCheckedBatchUnlearning()">
+                    ⚡ Bulk Unlearn Checked (<span id="selectedQueueCountBadge">0</span>)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-xs" id="btnRunExpiredTtlSweep" onclick="runExpiredFakeTtlSweep()"
+                    title="Automatically unlearn all blocked fake stories older than 24 hours without admin hold">
+                    ⏱️ Purge Expired 24h Fakes
+                  </button>
                   <button type="button" class="btn btn-amber btn-xs" onclick="executeSelectedUnlearning('all_benchmark')">
-                    <span>📊</span> Compare All Models
+                    <span>📊</span> Compare All 7 Models
                   </button>
                 </div>
               </div>
@@ -1023,34 +1050,34 @@
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_1_sisa')">
                   <div class="algo-family-tag tag-purple">FAMILY 1: PARTITIONING</div>
-                  <div class="algo-name">🛡️ SISA Sharding</div>
-                  <div class="algo-family">Data-Partitioning System</div>
-                  <div class="algo-complexity">O((N/K) • epochs) • K=5</div>
-                  <div class="algo-desc">Retrains only shard k containing D_f. Sibling shards untouched.</div>
+                  <div class="algo-name">🛡️ S3T Micro-Slice SISA</div>
+                  <div class="algo-family">Temporal Shard Partitioning</div>
+                  <div class="algo-complexity">O(0.02 • N) • K=5 × S=10</div>
+                  <div class="algo-desc">Isolates live/target records into tail slice S=10. Sibling shards untouched.</div>
                 </button>
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_2_svm')">
                   <div class="algo-family-tag tag-cyan">FAMILY 2: ALGEBRAIC</div>
-                  <div class="algo-name">⚡ Decremental SVM</div>
-                  <div class="algo-family">Closed-Form Matrix Updates</div>
-                  <div class="algo-complexity">O(d^2) • Gold L2 Parity</div>
-                  <div class="algo-desc">Sherman-Morrison rank-1 downdate on inverse Hessian matrix.</div>
+                  <div class="algo-name">⚡ Cholesky-524d / Woodbury</div>
+                  <div class="algo-family">Closed-Form Exact Solver</div>
+                  <div class="algo-complexity">O(d^2) / O(m d^2) • L2 &lt; 10⁻¹⁴</div>
+                  <div class="algo-desc">Exact rank-1 Cholesky cholupdate (m=1) &amp; Block-Woodbury batch purge (m&gt;1).</div>
                 </button>
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_3_lora')">
                   <div class="algo-family-tag tag-green">FAMILY 3: MODULAR PEFT</div>
-                  <div class="algo-name">🧩 Modular LoRA</div>
-                  <div class="algo-family">Domain Slice Deactivation</div>
+                  <div class="algo-name">🧩 SIFT-Mask LoRA</div>
+                  <div class="algo-family">Sparse Fisher Slice Masking</div>
                   <div class="algo-complexity">O(1) Mask • W₀ Frozen</div>
-                  <div class="algo-desc">Targeted domain LoRA slice deactivation without touching base weights.</div>
+                  <div class="algo-desc">Zeros domain/slice rank-8 LoRA delta B_k,s without touching frozen base W₀.</div>
                 </button>
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
-                  <div class="algo-family-tag tag-amber">LEGACY HYBRID</div>
-                  <div class="algo-name">🚀 Hybrid Full-Stack</div>
-                  <div class="algo-family">SISA LoRA + H⁻¹ + Vector Purge</div>
+                  <div class="algo-family-tag tag-amber">HYBRID v1</div>
+                  <div class="algo-name">🚀 Hybrid Full-Stack v1</div>
+                  <div class="algo-family">SISA + H⁻¹ + LoRA + Vector Purge</div>
                   <div class="algo-complexity">Single &amp; Batch + Chained Proof</div>
-                  <div class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; pgvector.</div>
+                  <div class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; Qdrant/pgvector.</div>
                 </button>
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_5_dare_forest')">
@@ -1069,6 +1096,15 @@
                   <div class="algo-desc">Live Master Protocol: ERASE Qdrant, 524d Cholesky/Woodbury, DaRE-RF &amp; 2% S3T SIFT-LoRA.</div>
                 </button>
               </div>
+            </div>
+
+            <!-- LIVE CHOSEN MODEL PROCESS PIPELINE TRACKER -->
+            <div id="liveChosenProcessCard" class="wb-process-card ui-hidden">
+              <div class="flex-between-center-wrap mb-10">
+                <strong class="fs-090-cyan" id="liveChosenProcessTitle">⚙️ Live Model Execution Trace</strong>
+                <span class="badge-pill badge-green" id="liveChosenProcessBadge">VERIFIED EXACT PURGE</span>
+              </div>
+              <div id="liveChosenProcessGrid" class="wb-process-steps-grid"></div>
             </div>
 
             <!-- SYSTEM BEFORE VS AFTER PERFORMANCE PROOF CARD -->
@@ -1141,22 +1177,19 @@
             </div>
           </div>
 
-          <!-- MODE 2: RESEARCH DEMO SANDBOX (ISOLATED DUPLICATE CLONES) -->
+          <!-- MODE 2: RESEARCH DEMO SANDBOX (UNIFIED 7-CLONE COMPARISON + PER-ALGORITHM PROCESS) -->
           <div id="researchDemoWorkbenchPanel" class="ui-hidden p-14-16">
             <div class="wb-research-banner">
               <div class="flex-between-center-wrap-10">
                 <div>
-                  <strong class="fs-095-amber">🧪 Research Demo Mode — Isolated Duplicate-Clone Lab</strong>
+                  <strong class="fs-095-amber">🧪 Research Demo Mode — One-Click 7-Clone Model Comparison Lab</strong>
                   <div class="wb-research-subtext">
-                    Tests each unlearning algorithm <strong>separately</strong> on independent duplicate clones of your chosen article. Proves system accuracy/utility stays invariant Before vs After unlearning while keeping the live article &amp; database 100% untouched.
+                    Automatically duplicates your selected article into <strong>7 isolated deep-copy sandboxes</strong>, executes unlearning across all 7 methods on the exact same article, and compares utility, speed, cost, L2 parity, and live execution processes while keeping production DB &amp; weights <strong>100% untouched</strong>.
                   </div>
                 </div>
                 <div class="flex-gap-8-wrap">
-                  <button type="button" class="btn btn-primary btn-sm" onclick="prepareResearchDemoFromTarget()">
-                    🧬 Spawn 7 Duplicate Clones
-                  </button>
-                  <button type="button" class="btn btn-amber btn-sm" id="btnRunAllDemoClones" onclick="runResearchDemoAlgorithm(null, true)" disabled>
-                    📊 Run All 7 Algorithms Separately
+                  <button type="button" class="btn btn-primary btn-sm" id="btnSpawnAndCompareAll7" onclick="prepareResearchDemoFromTarget(true)">
+                    🧬 Clone Article (7×) &amp; Unlearn All Models
                   </button>
                 </div>
               </div>
@@ -1171,51 +1204,61 @@
               <div id="researchDemoBaselineMetrics" class="wb-metrics-grid-145"></div>
             </div>
 
-            <!-- 7 SEPARATE CLONE TEST BUTTONS + MULTI-SELECT COMPARE -->
-            <div id="researchDemoCloneControls" class="ui-hidden mb-14">
-              <div class="flex-between-center-wrap mb-8">
-                <div class="fs-080-bold-dim">
-                  Select Specific Algorithms to Compare (Or Run Any Clone Individually):
+            <!-- OPTIONAL ADVANCED SELECTIVE SUBSET / INDIVIDUAL RE-RUN DRAWER -->
+            <details id="researchDemoCloneControls" class="research-advanced-details ui-hidden mb-14">
+              <summary class="research-advanced-summary">
+                ⚙️ Advanced Option: Compare a Custom Subset or Re-run Any Single Clone Separately
+              </summary>
+              <div class="mt-10">
+                <div class="flex-between-center-wrap mb-8">
+                  <div class="fs-080-bold-dim">
+                    Select Specific Algorithms to Compare (Or Re-run Any Individual Sandbox Clone):
+                  </div>
+                  <div class="flex-gap-8-wrap">
+                    <button type="button" class="btn btn-amber btn-xs" id="btnRunAllDemoClones" onclick="runResearchDemoAlgorithm(null, true)" disabled>
+                      📊 Re-Run All 7 Models
+                    </button>
+                    <button type="button" class="btn btn-primary btn-xs" id="btnRunSelectedDemoClones" onclick="runSelectedResearchAlgorithms()">
+                      ⚖️ Compare Checked Subset
+                    </button>
+                  </div>
                 </div>
-                <button type="button" class="btn btn-primary btn-xs" id="btnRunSelectedDemoClones" onclick="runSelectedResearchAlgorithms()">
-                  ⚖️ Compare Checked Algorithms
-                </button>
+                <div class="algo-multiselect-row" id="researchDemoSelectRow">
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="baseline_retrain" checked> 🔄 Baseline Retrain</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" checked> 🛡️ S3T SISA</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" checked> ⚡ Cholesky-524d / Woodbury</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" checked> 🧩 SIFT-LoRA</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" checked> 🚀 Hybrid v1</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_5_dare_forest" checked> 🌲 DaRE-RF 140d</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_6_proposed_hybrid" checked> 🏛️ Proposed v2 Master</label>
+                </div>
+                <div class="wb-metrics-grid-175">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('baseline_retrain', false)">
+                    Clone 1: 🔄 Baseline Full Retrain
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_1_sisa', false)">
+                    Clone 2: 🛡️ Algo 1 (S3T SISA)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_2_svm', false)">
+                    Clone 3: ⚡ Algo 2 (Cholesky/Woodbury)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_3_lora', false)">
+                    Clone 4: 🧩 Algo 3 (SIFT-LoRA)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_4_hybrid', false)">
+                    Clone 5: 🚀 Algo 4 (Hybrid v1)
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_5_dare_forest', false)">
+                    Clone 6: 🌲 Algo 5 (DaRE-RF 140d)
+                  </button>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_6_proposed_hybrid', false)">
+                    Clone 7: 🏛️ Algo 6 (Proposed v2 Master)
+                  </button>
+                </div>
               </div>
-              <div class="algo-multiselect-row" id="researchDemoSelectRow">
-                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="baseline_retrain" checked> 🔄 Baseline Retrain</label>
-                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" checked> 🛡️ S3T SISA</label>
-                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" checked> ⚡ Cholesky / Woodbury</label>
-                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" checked> 🧩 SIFT-LoRA</label>
-                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" checked> 🚀 Hybrid v1</label>
-                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_5_dare_forest" checked> 🌲 DaRE-RF Tree</label>
-                <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_6_proposed_hybrid" checked> 🏛️ Proposed v2 Master</label>
-              </div>
-              <div class="wb-metrics-grid-175">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('baseline_retrain', false)">
-                  Clone 1: 🔄 Baseline Full Retrain
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_1_sisa', false)">
-                  Clone 2: 🛡️ Algo 1 (S3T SISA)
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_2_svm', false)">
-                  Clone 3: ⚡ Algo 2 (Cholesky/Woodbury)
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_3_lora', false)">
-                  Clone 4: 🧩 Algo 3 (SIFT-LoRA)
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_4_hybrid', false)">
-                  Clone 5: 🚀 Algo 4 (Hybrid v1)
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_5_dare_forest', false)">
-                  Clone 6: 🌲 Algo 5 (DaRE-RF 140d)
-                </button>
-                <button type="button" class="btn btn-primary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_6_proposed_hybrid', false)">
-                  Clone 7: 🏛️ Algo 6 (Proposed v2 Master)
-                </button>
-              </div>
-            </div>
+            </details>
 
-            <!-- RESEARCH DEMO RESULTS, COST/SIZE/PERF CHARTS & DIFFERENCES TABLE -->
+            <!-- RESEARCH DEMO RESULTS, 7-MODEL PROCESS BREAKDOWN, CHARTS & COMPARISON TABLE -->
             <div id="researchDemoResultsBox" class="ui-hidden">
               <div class="research-charts-grid" id="researchDemoChartsBox"></div>
               <div class="table-responsive mb-12">
@@ -1235,6 +1278,13 @@
                   </thead>
                   <tbody id="researchDemoTableBody"></tbody>
                 </table>
+              </div>
+              <div class="wb-process-card mb-12">
+                <div class="flex-between-center-wrap mb-10">
+                  <strong class="fs-090-cyan">🧬 Step-by-Step Unlearning Process Trace Across All 7 Cloned Models</strong>
+                  <span class="badge-pill badge-purple">Isolated Copy Execution</span>
+                </div>
+                <div id="researchDemoProcessGrid" class="wb-research-process-grid"></div>
               </div>
               <div id="researchDemoObservationsBox" class="wb-research-obs-box"></div>
             </div>
@@ -1322,12 +1372,20 @@
         <div class="admin-queues-2col-grid">
           <div class="admin-card">
             <div class="card-header header-crimson">
-              <h3>🚨 Quarantined Fake News (Target for Machine Unlearning)</h3>
-              <span class="badge-pill badge-crimson" id="blockedQueueBadge">2 Items</span>
+              <h3>🚨 Quarantined Fake News (24h Auto-TTL &amp; Multi-Select Unlearn)</h3>
+              <div class="flex-align-gap-8-wrap">
+                <label class="queue-select-all-label">
+                  <input type="checkbox" id="chkSelectAllBlocked" onchange="toggleSelectAllQueue('blocked', this.checked)">
+                  <span>Select All</span>
+                </label>
+                <button type="button" class="btn btn-crimson btn-xs" onclick="executeCheckedBatchUnlearning()">
+                  ⚡ Bulk Unlearn Selected
+                </button>
+                <span class="badge-pill badge-crimson" id="blockedQueueBadge">0 Items</span>
+              </div>
             </div>
             <p class="card-caption">
-              These articles have been mathematically identified as fraudulent. Click an item or "Send to Workbench" to
-              inspect XAI and unlearn cleanly.
+              Check one or multiple fake dispatches to bulk-unlearn cleanly via Block-Woodbury, or leave unheld for automatic 24-hour TTL purge.
             </p>
             <div class="queue-items-container" id="adminBlockedList">
               <!-- Rendered Dynamically -->
@@ -1336,11 +1394,17 @@
 
           <div class="admin-card">
             <div class="card-header header-amber">
-              <h3>⚖️ Ambiguous &amp; Moderate-Risk Queue (Editorial Approval)</h3>
-              <span class="badge-pill badge-amber" id="pendingQueueBadge">1 Item</span>
+              <h3>⚖️ Ambiguous, Future Watch &amp; Half-Truth Queue</h3>
+              <div class="flex-align-gap-8-wrap">
+                <label class="queue-select-all-label">
+                  <input type="checkbox" id="chkSelectAllPending" onchange="toggleSelectAllQueue('pending', this.checked)">
+                  <span>Select All</span>
+                </label>
+                <span class="badge-pill badge-amber" id="pendingQueueBadge">0 Items</span>
+              </div>
             </div>
             <p class="card-caption">
-              Review nuanced or regional dispatches. Approve to publish immediately or reject / send to workbench.
+              Includes developing reports, half-truths, and Time-Contingent Future Forecasts staged in DB without training model weights.
             </p>
             <div class="queue-items-container" id="adminPendingList">
               <!-- Rendered Dynamically -->
@@ -1531,41 +1595,46 @@
         </div>
       </div>
 
-      <!-- SUB-PANEL 4: CHIEF FACT-CHECKER AI COPILOT STUDIO -->
+      <!-- SUB-PANEL 4: smritishuddhiAI INTELLIGENCE ASSISTANT STUDIO -->
       <div class="admin-subpanel" id="adminPanelCopilot">
         <div class="admin-card copilot-card copilot-card-panel">
           <div class="card-header copilot-card-header">
             <div class="flex-align-gap-8">
               <span class="fs-125-icon">🤖</span>
-              <h3 class="fs-105-nomargin">Chief Fact-Checker AI Copilot</h3>
+              <h3 class="fs-105-nomargin">smritishuddhiAI — Editorial &amp; Unlearning Assistant</h3>
               <span class="pulse-indicator copilot-pulse-dot"></span>
             </div>
-            <span class="badge-pill badge-purple">ML Assistant Active</span>
+            <span class="badge-pill badge-purple">smritishuddhiAI Active</span>
           </div>
           <div class="copilot-body p-14-16">
             <div class="copilot-chips-row">
               <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('recommend_model')">⭐
                 Recommend Best Model</button>
               <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('analyze_mia')">🛡️
-                Analyze MIA Risk</button>
+                Analyze 4-Pillar &amp; MIA</button>
               <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('queue_summary')">📊
-                Queue Summary</button>
+                Live Queue Summary</button>
+              <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('ttl_audit')">⏱️
+                24h Fake TTL Audit</button>
+              <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('future_claims')">⏳
+                Future Claims &amp; Main Model</button>
               <button class="btn btn-amber btn-xs" type="button" onclick="sendCopilotShortcut('unlearn_top')">⚡
                 Unlearn Top Story</button>
               <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('inspect_db')">🔍
                 Inspect DB &amp; Cache</button>
+              <button class="btn btn-secondary btn-xs" type="button" onclick="sendCopilotShortcut('api_audit')">🔌
+                APIs &amp; Egress Status</button>
             </div>
             <div id="copilotResponseBox" class="copilot-response-box">
-              👋 <strong>Hello, Chief Editor!</strong> I am your AI Copilot. Ask me to recommend the best unlearning
-              algorithm, audit MIA resilience, summarize editorial queues, or execute one-click unlearning on
-              quarantined stories.
+              👋 <strong>Hello, Chief Editor! I am smritishuddhiAI.</strong> Ask me to recommend the best unlearning
+              algorithm for the active article, audit 4-Pillar &amp; MIA risk, inspect 24h auto-unlearn TTLs, manage future predictions, check external APIs &amp; egress, or execute one-click unlearning.
             </div>
             <form onsubmit="handleCopilotSubmit(event)" class="copilot-input-row">
-              <input type="text" id="copilotQueryInput" aria-label="Ask Chief Fact-Checker AI Copilot"
-                placeholder="Ask Copilot about models, queues, MIA risk, or database state..."
+              <input type="text" id="copilotQueryInput" aria-label="Ask smritishuddhiAI"
+                placeholder="Ask smritishuddhiAI about models, queues, future claims, external APIs, or unlearning..."
                 class="copilot-text-input">
               <button type="submit" class="btn btn-primary btn-sm" id="btnCopilotSend">
-                <span>Send</span> ⚡
+                <span>Ask smritishuddhiAI</span> ⚡
               </button>
             </form>
           </div>

@@ -153,11 +153,13 @@ class EnsembleFusionLayer:
         for c_note in live_corr.get("corroboration_notes", []):
             xai_factors.append(c_note)
 
-        # Quantitative anomaly escalation
+        # Quantitative anomaly escalation & future-forecast watchlist notes
         if quant_res.get("has_anomaly") and quant_res.get("anomalies"):
             top_anomaly = quant_res["anomalies"][0]
             xai_factors.append(f"Quantitative Anomaly [{top_anomaly['dimension']}]: {top_anomaly['discrepancy']}")
             s_quant = max(s_quant, 0.88)
+        for f_note in (quant_res.get("future_forecast_notes") or [])[:2]:
+            xai_factors.append(f"Future Forecast Watchlist [{f_note.get('claimed', 'Outlook')}]: {f_note.get('note', '')}")
 
         s_knowledge = round(max(s_fact_base, s_quant), 4)
 
@@ -380,8 +382,20 @@ class EnsembleFusionLayer:
             "minimal_edits_to_flip_real": cf_edits[:4],
         }
 
-        # 3-Tier Risk Band Determination with Partial Truth Support
-        if sub_res.get("is_half_truth") and fake_prob < 0.75:
+        # 3-Tier Risk Band Determination (+ Half-Truth & Time-Contingent Future Forecast Watchlist)
+        is_future_watch = bool(
+            (quant_res.get("is_future_forecast") or zk_res.get("disposition") == "STAGE_FUTURE_FORECAST_WATCH")
+            and not quant_res.get("has_anomaly")
+            and not contradictions
+            and source_verdict != "UNVERIFIED_VIRAL_CHANNEL"
+        )
+        if is_future_watch and fake_prob < 0.72:
+            fake_prob = round(min(max(fake_prob, 0.42), 0.58), 4)
+            real_prob = round(1.0 - fake_prob, 4)
+            risk_band = "FUTURE_FORECAST_WATCH"
+            prediction = "UNVERIFIED_FUTURE_FORECAST"
+            action_recommended = "STAGE_IN_WATCHLIST_WITHOUT_ML_TRAINING"
+        elif sub_res.get("is_half_truth") and fake_prob < 0.75:
             risk_band = "MODERATE_RISK_HALF_TRUTH"
             prediction = "PARTIALLY_TRUE_MISLEADING"
             action_recommended = "FLAG_PARTIAL_TRUTH_WITH_CORRECTIVE_CONTEXT"
@@ -504,6 +518,7 @@ class EnsembleFusionLayer:
             "real_probability": real_prob,
             "risk_band": risk_band,
             "action_recommended": action_recommended,
+            "skip_ml_enrollment": is_future_watch or risk_band in ("FUTURE_FORECAST_WATCH", "MODERATE_RISK_HALF_TRUTH"),
             # 5-Pillar Dedicated Scores
             "s_content": s_content,
             "s_context": s_context,
