@@ -621,8 +621,8 @@
               <button type="button" class="btn btn-primary" id="publishBtn" onclick="submitAndVerifyNews()">
                 <span class="btn-icon">⚡</span> Run Cognitive Integrity Scan &amp; Verify
               </button>
-              <label class="cache-bypass-label">
-                <input type="checkbox" id="bypassCache"> Bypass Redis Cache
+              <label class="cache-bypass-label" for="bypassCache">
+                <input type="checkbox" id="bypassCache" aria-label="Bypass Redis Cache"> Bypass Redis Cache
               </label>
             </div>
           </div>
@@ -1224,13 +1224,13 @@
                   </div>
                 </div>
                 <div class="algo-multiselect-row" id="researchDemoSelectRow">
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="baseline_retrain" checked> 🔄 Baseline Retrain</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" checked> 🛡️ S3T SISA</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" checked> ⚡ Cholesky-524d / Woodbury</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" checked> 🧩 SIFT-LoRA</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" checked> 🚀 Hybrid v1</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_5_dare_forest" checked> 🌲 DaRE-RF 140d</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_6_proposed_hybrid" checked> 🏛️ Proposed v2 Master</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="baseline_retrain" aria-label="Include Baseline Retrain clone" checked> 🔄 Baseline Retrain</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" aria-label="Include S3T SISA clone" checked> 🛡️ S3T SISA</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" aria-label="Include Cholesky-524d / Woodbury clone" checked> ⚡ Cholesky-524d / Woodbury</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" aria-label="Include SIFT-LoRA clone" checked> 🧩 SIFT-LoRA</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" aria-label="Include Hybrid v1 clone" checked> 🚀 Hybrid v1</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_5_dare_forest" aria-label="Include DaRE-RF 140d clone" checked> 🌲 DaRE-RF 140d</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_6_proposed_hybrid" aria-label="Include Proposed v2 Master clone" checked> 🏛️ Proposed v2 Master</label>
                 </div>
                 <div class="wb-metrics-grid-175">
                   <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('baseline_retrain', false)">
@@ -1374,8 +1374,8 @@
             <div class="card-header header-crimson">
               <h3>🚨 Quarantined Fake News (24h Auto-TTL &amp; Multi-Select Unlearn)</h3>
               <div class="flex-align-gap-8-wrap">
-                <label class="queue-select-all-label">
-                  <input type="checkbox" id="chkSelectAllBlocked" onchange="toggleSelectAllQueue('blocked', this.checked)">
+                <label class="queue-select-all-label" for="chkSelectAllBlocked">
+                  <input type="checkbox" id="chkSelectAllBlocked" aria-label="Select all quarantined fake news items" onchange="toggleSelectAllQueue('blocked', this.checked)">
                   <span>Select All</span>
                 </label>
                 <button type="button" class="btn btn-crimson btn-xs" onclick="executeCheckedBatchUnlearning()">
@@ -1396,8 +1396,8 @@
             <div class="card-header header-amber">
               <h3>⚖️ Ambiguous, Future Watch &amp; Half-Truth Queue</h3>
               <div class="flex-align-gap-8-wrap">
-                <label class="queue-select-all-label">
-                  <input type="checkbox" id="chkSelectAllPending" onchange="toggleSelectAllQueue('pending', this.checked)">
+                <label class="queue-select-all-label" for="chkSelectAllPending">
+                  <input type="checkbox" id="chkSelectAllPending" aria-label="Select all ambiguous, future watch, and half-truth items" onchange="toggleSelectAllQueue('pending', this.checked)">
                   <span>Select All</span>
                 </label>
                 <span class="badge-pill badge-amber" id="pendingQueueBadge">0 Items</span>

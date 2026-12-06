@@ -1185,6 +1185,7 @@ body {
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
@@ -3936,6 +3937,7 @@ body {
   align-items: center;
   gap: 4px;
   white-space: nowrap;
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 
@@ -6940,8 +6942,11 @@ body {
   .quick-samples {
     flex-wrap: nowrap;
     overflow-x: auto;
-    scrollbar-width: none;
     padding-bottom: 4px;
+  }
+
+  .quick-samples::-webkit-scrollbar {
+    display: none;
   }
 
   .sample-btn {
