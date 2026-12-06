@@ -2460,23 +2460,27 @@ body {
 }
 
 .algo-name {
+  display: block;
   font-size: 0.95rem;
   font-weight: 800;
   color: var(--text-headline);
 }
 
 .algo-family {
+  display: block;
   font-size: 0.75rem;
   color: var(--text-muted);
 }
 
 .algo-complexity {
+  display: block;
   font-size: 0.72rem;
   font-family: var(--font-mono);
   color: var(--accent-cyan);
 }
 
 .algo-desc {
+  display: block;
   font-size: 0.7rem;
   color: var(--text-dim);
   margin-top: 2px;

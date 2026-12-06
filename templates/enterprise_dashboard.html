@@ -586,14 +586,14 @@
               <div class="form-group flex-1">
                 <label for="categoryInput">Category *</label>
                 <select id="categoryInput">
-                  <option value="Governance & Policy">Governance &amp; Policy</option>
+                  <option value="Governance &amp; Policy">Governance &amp; Policy</option>
                   <option value="World News">World &amp; Geopolitics</option>
-                  <option value="Banking & Economy">Banking &amp; Economy</option>
-                  <option value="Entertainment & Cinema">Entertainment &amp; Cinema</option>
+                  <option value="Banking &amp; Economy">Banking &amp; Economy</option>
+                  <option value="Entertainment &amp; Cinema">Entertainment &amp; Cinema</option>
                   <option value="Sports">Sports</option>
-                  <option value="Science & Space">Science &amp; Space</option>
-                  <option value="Weather & Safety">Weather &amp; Safety</option>
-                  <option value="Technology & AI">Technology &amp; AI</option>
+                  <option value="Science &amp; Space">Science &amp; Space</option>
+                  <option value="Weather &amp; Safety">Weather &amp; Safety</option>
+                  <option value="Technology &amp; AI">Technology &amp; AI</option>
                   <option value="General">General News</option>
                 </select>
               </div>
@@ -1041,59 +1041,59 @@
 
               <div class="algorithm-cards-grid">
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('baseline_retrain')">
-                  <div class="algo-family-tag tag-gray">REFERENCE BASELINE</div>
-                  <div class="algo-name">🔄 Full Retraining</div>
-                  <div class="algo-family">Exhaustive Optimization</div>
-                  <div class="algo-complexity">O(N • epochs) • 100% Weights</div>
-                  <div class="algo-desc">Gold reference retraining from scratch on D \ D_f.</div>
+                  <span class="algo-family-tag tag-gray">REFERENCE BASELINE</span>
+                  <span class="algo-name">🔄 Full Retraining</span>
+                  <span class="algo-family">Exhaustive Optimization</span>
+                  <span class="algo-complexity">O(N • epochs) • 100% Weights</span>
+                  <span class="algo-desc">Gold reference retraining from scratch on D \ D_f.</span>
                 </button>
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_1_sisa')">
-                  <div class="algo-family-tag tag-purple">FAMILY 1: PARTITIONING</div>
-                  <div class="algo-name">🛡️ S3T Micro-Slice SISA</div>
-                  <div class="algo-family">Temporal Shard Partitioning</div>
-                  <div class="algo-complexity">O(0.02 • N) • K=5 × S=10</div>
-                  <div class="algo-desc">Isolates live/target records into tail slice S=10. Sibling shards untouched.</div>
+                  <span class="algo-family-tag tag-purple">FAMILY 1: PARTITIONING</span>
+                  <span class="algo-name">🛡️ S3T Micro-Slice SISA</span>
+                  <span class="algo-family">Temporal Shard Partitioning</span>
+                  <span class="algo-complexity">O(0.02 • N) • K=5 × S=10</span>
+                  <span class="algo-desc">Isolates live/target records into tail slice S=10. Sibling shards untouched.</span>
                 </button>
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_2_svm')">
-                  <div class="algo-family-tag tag-cyan">FAMILY 2: ALGEBRAIC</div>
-                  <div class="algo-name">⚡ Cholesky-524d / Woodbury</div>
-                  <div class="algo-family">Closed-Form Exact Solver</div>
-                  <div class="algo-complexity">O(d^2) / O(m d^2) • L2 &lt; 10⁻¹⁴</div>
-                  <div class="algo-desc">Exact rank-1 Cholesky cholupdate (m=1) &amp; Block-Woodbury batch purge (m&gt;1).</div>
+                  <span class="algo-family-tag tag-cyan">FAMILY 2: ALGEBRAIC</span>
+                  <span class="algo-name">⚡ Cholesky-524d / Woodbury</span>
+                  <span class="algo-family">Closed-Form Exact Solver</span>
+                  <span class="algo-complexity">O(d^2) / O(m d^2) • L2 &lt; 10⁻¹⁴</span>
+                  <span class="algo-desc">Exact rank-1 Cholesky cholupdate (m=1) &amp; Block-Woodbury batch purge (m&gt;1).</span>
                 </button>
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_3_lora')">
-                  <div class="algo-family-tag tag-green">FAMILY 3: MODULAR PEFT</div>
-                  <div class="algo-name">🧩 SIFT-Mask LoRA</div>
-                  <div class="algo-family">Sparse Fisher Slice Masking</div>
-                  <div class="algo-complexity">O(1) Mask • W₀ Frozen</div>
-                  <div class="algo-desc">Zeros domain/slice rank-8 LoRA delta B_k,s without touching frozen base W₀.</div>
+                  <span class="algo-family-tag tag-green">FAMILY 3: MODULAR PEFT</span>
+                  <span class="algo-name">🧩 SIFT-Mask LoRA</span>
+                  <span class="algo-family">Sparse Fisher Slice Masking</span>
+                  <span class="algo-complexity">O(1) Mask • W₀ Frozen</span>
+                  <span class="algo-desc">Zeros domain/slice rank-8 LoRA delta B_k,s without touching frozen base W₀.</span>
                 </button>
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
-                  <div class="algo-family-tag tag-amber">HYBRID v1</div>
-                  <div class="algo-name">🚀 Hybrid Full-Stack v1</div>
-                  <div class="algo-family">SISA + H⁻¹ + LoRA + Vector Purge</div>
-                  <div class="algo-complexity">Single &amp; Batch + Chained Proof</div>
-                  <div class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; Qdrant/pgvector.</div>
+                  <span class="algo-family-tag tag-amber">HYBRID v1</span>
+                  <span class="algo-name">🚀 Hybrid Full-Stack v1</span>
+                  <span class="algo-family">SISA + H⁻¹ + LoRA + Vector Purge</span>
+                  <span class="algo-complexity">Single &amp; Batch + Chained Proof</span>
+                  <span class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; Qdrant/pgvector.</span>
                 </button>
 
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_5_dare_forest')">
-                  <div class="algo-family-tag tag-green">FAMILY 4: TREE PRUNING</div>
-                  <div class="algo-name">🌲 DaRE-RF Forest</div>
-                  <div class="algo-family">140d Forensic Tree Exact Purge</div>
-                  <div class="algo-complexity">O(log N) • L2 = 0.0</div>
-                  <div class="algo-desc">Cached split histograms prune only subtrees touched by x* (&lt;2.5 ms).</div>
+                  <span class="algo-family-tag tag-green">FAMILY 4: TREE PRUNING</span>
+                  <span class="algo-name">🌲 DaRE-RF Forest</span>
+                  <span class="algo-family">140d Forensic Tree Exact Purge</span>
+                  <span class="algo-complexity">O(log N) • L2 = 0.0</span>
+                  <span class="algo-desc">Cached split histograms prune only subtrees touched by x* (&lt;2.5 ms).</span>
                 </button>
 
                 <button type="button" class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_6_proposed_hybrid')">
-                  <div class="algo-family-tag tag-amber">PROPOSED LIVE MASTER</div>
-                  <div class="algo-name">🏛️ Proposed Unified v2</div>
-                  <div class="algo-family">Cholesky/Woodbury + DaRE + S3T + Merkle</div>
-                  <div class="algo-complexity">L2 &lt; 10⁻¹⁴ + DPDP Merkle Proof</div>
-                  <div class="algo-desc">Live Master Protocol: ERASE Qdrant, 524d Cholesky/Woodbury, DaRE-RF &amp; 2% S3T SIFT-LoRA.</div>
+                  <span class="algo-family-tag tag-amber">PROPOSED LIVE MASTER</span>
+                  <span class="algo-name">🏛️ Proposed Unified v2</span>
+                  <span class="algo-family">Cholesky/Woodbury + DaRE + S3T + Merkle</span>
+                  <span class="algo-complexity">L2 &lt; 10⁻¹⁴ + DPDP Merkle Proof</span>
+                  <span class="algo-desc">Live Master Protocol: ERASE Qdrant, 524d Cholesky/Woodbury, DaRE-RF &amp; 2% S3T SIFT-LoRA.</span>
                 </button>
               </div>
             </div>
