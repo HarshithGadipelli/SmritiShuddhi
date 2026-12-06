@@ -456,12 +456,12 @@
               <div class="flex-align-gap-10-wrap">
                 <span class="read-more-link">Read Full Report with Dual-Track Fact Certificate →</span>
                 <button class="btn btn-secondary btn-xs btn-listen-anchor" type="button"
-                  onclick="event.stopPropagation(); if (state.allNews &amp;&amp; state.allNews.length) playArticleAnchor(state.allNews[0].news_id);"
+                  onclick="playHeroLeadAnchor(event)"
                   title="Listen to Lead Story read by AI News Anchor">
                   🎙️ Listen
                 </button>
                 <button type="button" class="admin-only-ui btn btn-secondary btn-xs ui-hidden" id="btnEditHeroStory"
-                  onclick="event.stopPropagation(); if (state.allNews &amp;&amp; state.allNews.length) openEditModal(state.allNews[0].news_id);"
+                  onclick="editHeroLeadStory(event)"
                   title="Edit front-page lead story">
                   ✏️ Edit Lead Story
                 </button>
@@ -856,8 +856,8 @@
       </div>
 
       <!-- ADMIN SUB-NAVIGATION PILLS (FULL-WIDTH WORKSPACE SWITCHER) -->
-      <div class="admin-subnav-bar" role="tablist" aria-label="Admin workspace sections">
-        <div class="admin-subnav-tabs">
+      <div class="admin-subnav-bar">
+        <div class="admin-subnav-tabs" role="tablist" aria-label="Admin workspace sections">
           <button type="button" role="tab" aria-selected="true" class="admin-subtab-btn active"
             id="adminSubTabBtnWorkbench" onclick="switchAdminSubTab('workbench')">
             <span>🛡️</span> <span>Unlearning Workbench &amp; Research Lab</span>

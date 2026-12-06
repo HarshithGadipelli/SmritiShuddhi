@@ -5487,3 +5487,18 @@ async function refreshDbExplorerTelemetry() {
     console.error('Error refreshing telemetry:', err);
   }
 }
+
+
+function playHeroLeadAnchor(e) {
+  if (e) e.stopPropagation();
+  if (state.allNews && state.allNews.length) {
+    playArticleAnchor(state.allNews[0].news_id);
+  }
+}
+
+function editHeroLeadStory(e) {
+  if (e) e.stopPropagation();
+  if (state.allNews && state.allNews.length) {
+    openEditModal(state.allNews[0].news_id);
+  }
+}
