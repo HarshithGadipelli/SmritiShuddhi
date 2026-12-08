@@ -592,9 +592,17 @@ class CholeskyExactStreamEngine:
         self.y_vector = y_rem
         self.sample_ids = [sid for idx, sid in enumerate(self.sample_ids) if keep_mask[idx]]
         self.sample_id_to_idx = {sid: i for i, sid in enumerate(self.sample_ids)}
+        # Refit Platt calibration strictly on D \ D_f so zero statistical shadow of D_f remains
+        self._fit_platt_scale(X_rem @ self.weights, np.where(y_rem > 0, 1, 0))
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         probs_after = self.predict_probs_matrix(X_f).tolist()
+        gold_scores = X_f @ w_gold
+        probs_gold = [float(1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, float(self.platt_a * s + self.platt_b)))))) for s in gold_scores]
+        prob_diff_vs_gold = float(max((abs(a - b) for a, b in zip(probs_after, probs_gold)), default=0.0))
+        norm_w = float(np.linalg.norm(self.weights))
+        norm_g = float(np.linalg.norm(w_gold))
+        cos_sim = float(np.dot(self.weights, w_gold) / max(norm_w * norm_g, 1e-12)) if (norm_w > 0 and norm_g > 0) else 1.0
         l2_drift = float(np.linalg.norm(self.weights - w_gold))
         return {
             "elapsed_ms": elapsed_ms,
@@ -604,6 +612,8 @@ class CholeskyExactStreamEngine:
             "prob_after": float(np.mean(probs_after)),
             "probs_after_list": probs_after,
             "l2_drift": l2_drift,
+            "cosine_vs_gold": round(cos_sim, 15),
+            "prob_diff_vs_gold": prob_diff_vs_gold,
         }
 
 
