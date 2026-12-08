@@ -513,12 +513,13 @@ class QdrantVectorStore:
             title_low = str(title_or_text or "").strip().lower()[:120]
             for pt in points:
                 pl = pt.payload or {}
+                pl_title_low = " ".join(str(pl.get("title", "")).strip().lower().split())
+                title_norm = " ".join(title_low.split())
                 if (
                     str(pl.get("evidence_id", "")).lower() == ident_low
                     or str(pl.get("news_id", "")).lower() == ident_low
                     or str(pl.get("sample_id", "")).lower() == ident_low
-                    or (ident_low and ident_low in str(pl.get("title", "")).lower())
-                    or (title_low and len(title_low) > 15 and title_low[:45] in str(pl.get("title", "")).lower())
+                    or (title_norm and len(title_norm) >= 12 and pl_title_low == title_norm)
                 ):
                     del_ids.append(pt.id)
                     if pl.get("sample_id"):

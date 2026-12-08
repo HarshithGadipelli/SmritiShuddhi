@@ -373,10 +373,12 @@ class TemporalGraphEngine:
             for node, attrs in list(self.nx_graph.nodes(data=True)):
                 if attrs.get("type") == "ANCHOR_ENTITY":
                     continue
-                node_l = str(node).lower()
+                node_l = " ".join(str(node).lower().split())
+                attr_title_l = " ".join(str(attrs.get("title", "")).lower().split())
+                title_norm = " ".join(title_l.split())
                 if (
-                    (ident_l and (str(attrs.get("sample_id", "")).lower() == ident_l or str(attrs.get("news_id", "")).lower() == ident_l or ident_l in node_l))
-                    or (title_l and len(title_l) >= 10 and (title_l in node_l or title_l in str(attrs.get("title", "")).lower()))
+                    (ident_l and (str(attrs.get("sample_id", "")).lower() == ident_l or str(attrs.get("news_id", "")).lower() == ident_l or node_l == ident_l))
+                    or (title_norm and len(title_norm) >= 12 and (node_l == title_norm or attr_title_l == title_norm))
                 ):
                     nodes_to_drop.append(node)
             for node in nodes_to_drop:

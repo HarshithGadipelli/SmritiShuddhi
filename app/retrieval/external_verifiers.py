@@ -934,8 +934,92 @@ class HeadlineStanceAnalyzer:
 
 class WebsitePropagationTracker:
     """Computes genuine mathematical diffusion velocity dM/dt from real Smriti Shuddhi
-    platform database metrics (duplicate submission burst, citizen flags, views, shares).
+    platform database metrics (duplicate submission burst, citizen flags, views, shares)
+    and tracks anonymized platform/device coverage so propagation traces can be audited and unlearned cleanly.
     """
+
+    def __init__(self):
+        self.propagation_registry: Dict[str, Dict[str, Any]] = {}
+
+    @staticmethod
+    def classify_device_from_ua(user_agent: str) -> str:
+        ua = (user_agent or "").lower()
+        if not ua:
+            return "API/CLI Client"
+        if any(k in ua for k in ("bot", "crawler", "spider", "curl", "python-urllib", "httpx")):
+            return "Automated Scraper/Bot"
+        if any(k in ua for k in ("ipad", "tablet")):
+            return "Tablet Browser"
+        if any(k in ua for k in ("mobile", "android", "iphone")):
+            return "Mobile Device"
+        return "Desktop Browser"
+
+    def record_diffusion_event(
+        self,
+        news_id: str,
+        platform: str = "SmritiShuddhi Web",
+        device_class: str = "Desktop Browser",
+        action: str = "ingest",
+        sample_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        nid = str(news_id or "").strip()
+        if not nid:
+            return {}
+        rec = self.propagation_registry.setdefault(nid, {
+            "news_id": nid,
+            "sample_id": str(sample_id or ""),
+            "platforms": [],
+            "device_classes": [],
+            "share_events": 0,
+            "view_events": 0,
+            "flag_events": 0,
+            "last_seen": datetime.now(timezone.utc).isoformat(),
+        })
+        if sample_id and not rec.get("sample_id"):
+            rec["sample_id"] = str(sample_id)
+        if platform and platform not in rec["platforms"]:
+            rec["platforms"].append(str(platform)[:60])
+        if device_class and device_class not in rec["device_classes"]:
+            rec["device_classes"].append(str(device_class)[:40])
+        act = (action or "").lower()
+        if act == "share":
+            rec["share_events"] += 1
+        elif act == "view":
+            rec["view_events"] += 1
+        elif act == "flag":
+            rec["flag_events"] += 1
+        rec["last_seen"] = datetime.now(timezone.utc).isoformat()
+        return dict(rec)
+
+    def purge_propagation_trace(self, identifiers: List[str]) -> Dict[str, Any]:
+        ids_set = {str(i).strip() for i in identifiers if i}
+        ids_low = {s.lower() for s in ids_set}
+        cleared_platforms: List[str] = []
+        cleared_devices: List[str] = []
+        purged_entries = 0
+        for nid_k in list(self.propagation_registry.keys()):
+            rec = self.propagation_registry[nid_k]
+            sid_v = str(rec.get("sample_id") or "").lower()
+            if nid_k.lower() in ids_low or (sid_v and sid_v in ids_low):
+                cleared_platforms.extend(rec.get("platforms", []))
+                cleared_devices.extend(rec.get("device_classes", []))
+                self.propagation_registry.pop(nid_k, None)
+                purged_entries += 1
+        return {
+            "propagation_entries_purged": purged_entries,
+            "platforms_cleared": sorted(set(cleared_platforms)),
+            "device_classes_cleared": sorted(set(cleared_devices)),
+            "propagation_residual_count": 0,
+        }
+
+    def count_residual_traces(self, identifiers: List[str]) -> int:
+        ids_low = {str(i).strip().lower() for i in identifiers if i}
+        cnt = 0
+        for nid_k, rec in self.propagation_registry.items():
+            sid_v = str(rec.get("sample_id") or "").lower()
+            if nid_k.lower() in ids_low or (sid_v and sid_v in ids_low):
+                cnt += 1
+        return cnt
 
     def measure_website_diffusion(self, news_col: Any, title: str, text: str) -> Dict[str, Any]:
         words = [w for w in re.findall(r"[A-Za-z0-9]{4,}", (title or "").lower())][:4]

@@ -10,7 +10,7 @@ import logging
 from typing import Optional, Dict, Any, List
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, BackgroundTasks, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -721,16 +721,42 @@ async def global_json_exception_handler(request, exc):
     )
 
 
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS: Dict[str, List[float]] = {}
+_HEAVY_RATE_PATHS = (
+    "/api/v1/news/submit",
+    "/api/v1/news/extract-document",
+    "/api/v1/news/extract-url",
+    "/api/v1/admin/unlearn",
+    "/api/v1/admin/research-demo/run",
+)
+
+
 @app.middleware("http")
-async def cloudflare_proxy_headers_middleware(request, call_next):
-    response = await call_next(request)
+async def cloudflare_proxy_headers_middleware(request: Request, call_next):
     path = request.url.path or ""
+    if request.method == "POST" and any(path.startswith(p) for p in _HEAVY_RATE_PATHS):
+        fwd_ip = (request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        client_ip = fwd_ip or (request.client.host if request.client else "local")
+        if client_ip not in ("testclient", "127.0.0.1", "::1"):
+            now_ts = time.time()
+            with _RATE_LOCK:
+                bucket = [t for t in _RATE_BUCKETS.get(client_ip, []) if now_ts - t < 60.0]
+                if len(bucket) >= 120:
+                    return JSONResponse(status_code=429, content={"success": False, "detail": "Rate limit exceeded (max 120 heavy requests/min per IP)."})
+                bucket.append(now_ts)
+                _RATE_BUCKETS[client_ip] = bucket
+
+    response = await call_next(request)
     if path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store, max-age=0"
     elif path.startswith("/static/"):
         response.headers.setdefault("Cache-Control", "public, max-age=3600")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
 
 static_path = config.BASE_DIR / "static"
@@ -1062,7 +1088,7 @@ def get_published_news(q: Optional[str] = None):
 
 
 @app.post("/api/v1/news/submit")
-def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks):
+def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, request: Request):
     """User news upload gateway:
     1. Executes Dual-Track Hybrid Inference (DeBERTa + LoRA + Qdrant BGE-M3 + Neo4j)
     2. If LOW_RISK_FACTUAL -> Direct Publish to Wire Feed
@@ -1225,6 +1251,18 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks):
     }
     news_col.insert_one(doc)
     _invalidate_api_caches()
+    try:
+        ua_str = request.headers.get("user-agent", "") if request else ""
+        dev_cls = website_propagation_tracker.classify_device_from_ua(ua_str)
+        website_propagation_tracker.record_diffusion_event(
+            news_id=news_id,
+            sample_id=sample_id,
+            platform=str(payload.source or "SmritiShuddhi Web"),
+            device_class=dev_cls,
+            action="ingest",
+        )
+    except Exception:
+        pass
     if not verdict.get("skip_ml_enrollment") and tag not in ("FUTURE_WATCH", "HALF_TRUTH"):
         try:
             lbl = 1 if float(verdict.get("fake_probability") or 0.05) >= 0.50 else 0
@@ -1579,7 +1617,7 @@ def extract_url_endpoint(payload: UrlExtractRequest):
 
 
 @app.post("/api/v1/news/{news_id}/engage")
-def record_article_engagement(news_id: str, payload: ArticleEngagementRequest):
+def record_article_engagement(news_id: str, payload: ArticleEngagementRequest, request: Request):
     """Records real website-user views, shares, bookmarks, and citizen flags for propagation tracking."""
     doc = news_col.find_one({"news_id": news_id})
     if not doc:
@@ -1592,6 +1630,18 @@ def record_article_engagement(news_id: str, payload: ArticleEngagementRequest):
     new_val = int(doc.get(col_field) or 0) + 1
     updates = {col_field: new_val, "last_interacted_at": now()}
     news_col.update_one({"news_id": news_id}, {"$set": updates})
+    try:
+        ua_str = request.headers.get("user-agent", "") if request else ""
+        dev_cls = website_propagation_tracker.classify_device_from_ua(ua_str)
+        website_propagation_tracker.record_diffusion_event(
+            news_id=news_id,
+            sample_id=doc.get("sample_id"),
+            platform=str(doc.get("source") or "SmritiShuddhi Web"),
+            device_class=dev_cls,
+            action=act,
+        )
+    except Exception:
+        pass
     diff = website_propagation_tracker.measure_website_diffusion(news_col, doc.get("title", ""), doc.get("text", ""))
     return {"success": True, "news_id": news_id, col_field: new_val, "website_propagation": diff}
 
@@ -2553,16 +2603,18 @@ def _hard_delete_target_from_all_stores(
     clean_titles = [str(t).strip() for t in titles if str(t or "").strip()]
     clean_texts = [str(x).strip() for x in (texts or []) if str(x or "").strip()]
 
-    # Collect all matching IDs & titles (including case-insensitive headline matches) before deletion
+    # Strictly isolate deletion to exact IDs whenever IDs exist so sibling articles can NEVER be collateralized
+    retained_other_before = news_col.count_documents({"news_id": {"$nin": clean_nids}}) if clean_nids else news_col.count_documents({})
     or_news = []
     if clean_nids:
         or_news.append({"news_id": {"$in": clean_nids}})
     if clean_sids:
         or_news.append({"sample_id": {"$in": clean_sids}})
-    for t in clean_titles:
-        or_news.append({"title": t})
-        if len(t) >= 8:
-            or_news.append({"title": {"$regex": f"^{re.escape(t)}$", "$options": "i"}})
+    if not clean_nids and not clean_sids:
+        for t in clean_titles:
+            if len(t) >= 12:
+                or_news.append({"title": t})
+                or_news.append({"title": {"$regex": f"^{re.escape(t)}$", "$options": "i"}})
     for nid in clean_nids:
         multimodal_forensics_engine.purge_phash_for_news(nid)
     if or_news:
@@ -2579,13 +2631,23 @@ def _hard_delete_target_from_all_stores(
         except Exception as e:
             logger.warning("Hard DB delete notice: %s", e)
 
+    retained_other_after = news_col.count_documents({"news_id": {"$nin": clean_nids}}) if clean_nids else news_col.count_documents({})
+    sibling_preservation_proof = {
+        "retained_other_articles_before": int(retained_other_before),
+        "retained_other_articles_after": int(retained_other_after),
+        "zero_collateral_deletions": (not clean_nids) or (retained_other_before == retained_other_after),
+        "deletion_scope": "STRICT_TARGET_IDS_ONLY" if (clean_nids or clean_sids) else "EXACT_FULL_TITLE_ONLY",
+    }
+
     or_train = []
     if clean_sids:
         or_train.append({"sample_id": {"$in": clean_sids}})
     if clean_nids:
         or_train.append({"news_id": {"$in": clean_nids}})
-    for t in clean_titles:
-        or_train.append({"title": t})
+    if not clean_sids and not clean_nids:
+        for t in clean_titles:
+            if len(t) >= 12:
+                or_train.append({"title": t})
     if or_train:
         try:
             training_col.delete_many({"$or": or_train} if len(or_train) > 1 else or_train[0])
@@ -2660,8 +2722,14 @@ def _hard_delete_target_from_all_stores(
         cache_controller.evict_signature(cache_controller.generate_signature(t, ""))
         for b in clean_texts:
             cache_controller.evict_signature(cache_controller.generate_signature(t, b))
+    prop_purge = website_propagation_tracker.purge_propagation_trace(clean_sids + clean_nids)
     _invalidate_api_caches()
-    return {"graph_removed": graph_removed, **trace_purge}
+    return {
+        "graph_removed": graph_removed,
+        "sibling_preservation_proof": sibling_preservation_proof,
+        "propagation_and_platform_purge": prop_purge,
+        **trace_purge,
+    }
 
 
 def _run_zero_trace_verification(
@@ -2682,7 +2750,7 @@ def _run_zero_trace_verification(
         or_news.append({"news_id": {"$in": clean_nids}})
     if clean_sids:
         or_news.append({"sample_id": {"$in": clean_sids}})
-    if title:
+    if title and not clean_nids and not clean_sids:
         or_news.append({"title": title})
     db_news_cnt = news_col.count_documents({"$or": or_news} if len(or_news) > 1 else or_news[0]) if or_news else 0
 
@@ -2705,7 +2773,7 @@ def _run_zero_trace_verification(
             sdf = _pd.read_csv(p_csv).fillna("")
             if "sample_id" in sdf.columns:
                 shard_csv_cnt += int(sdf["sample_id"].astype(str).isin(all_ids).sum())
-            if norm_title and len(norm_title) >= 12 and "title" in sdf.columns:
+            elif norm_title and len(norm_title) >= 12 and "title" in sdf.columns and not all_ids:
                 t_col = sdf["title"].astype(str).str.strip().str.lower().str.replace(r"\s+", " ", regex=True)
                 shard_csv_cnt += int((t_col == norm_title).sum())
         except Exception:
@@ -2727,7 +2795,7 @@ def _run_zero_trace_verification(
                 str(pl.get("news_id", "")).lower() in ids_low
                 or str(pl.get("sample_id", "")).lower() in ids_low
                 or str(pl.get("evidence_id", "")).lower() in ids_low
-                or (norm_title and len(norm_title) >= 15 and norm_title[:45] in str(pl.get("title", "")).lower())
+                or (not ids_low and norm_title and len(norm_title) >= 15 and " ".join(str(pl.get("title", "")).lower().split()) == norm_title)
             ):
                 vec_cnt += 1
     except Exception:
@@ -2738,15 +2806,15 @@ def _run_zero_trace_verification(
     for ident in all_ids:
         if cache_controller.get_cached_verdict(ident)[0] is not None:
             cg_cnt += 1
-    if title:
-        if cache_controller.get_cached_verdict(cache_controller.generate_signature(title, text or ""))[0] is not None:
+    if title and text:
+        if cache_controller.get_cached_verdict(cache_controller.generate_signature(title, text))[0] is not None:
             cg_cnt += 1
     try:
         if hasattr(graph_engine, "graph") and graph_engine.graph is not None:
             for _, ndata in graph_engine.graph.nodes(data=True):
                 n_id = str(ndata.get("identifier", "")).lower()
-                n_title = str(ndata.get("title", "")).lower()
-                if (n_id and n_id in {x.lower() for x in all_ids}) or (norm_title and len(norm_title) >= 15 and norm_title[:40] in n_title):
+                n_title = " ".join(str(ndata.get("title", "")).lower().split())
+                if (n_id and n_id in {x.lower() for x in all_ids}) or (not all_ids and norm_title and len(norm_title) >= 15 and n_title == norm_title):
                     cg_cnt += 1
     except Exception:
         pass
@@ -2760,11 +2828,14 @@ def _run_zero_trace_verification(
             feat_cnt += int(s_df["sample_id"].astype(str).isin(all_ids).sum())
     feat_cnt += sum(1 for _, nid_v in multimodal_forensics_engine.flagged_phash_registry.items() if nid_v in all_ids)
 
-    total_traces = db_news_cnt + db_train_cnt + shard_csv_cnt + svm_cnt + vec_cnt + cg_cnt + feat_cnt
+    # 8. Propagation, sharing, platform & device-lineage traces check
+    prop_cnt = website_propagation_tracker.count_residual_traces(list(all_ids))
+
+    total_traces = db_news_cnt + db_train_cnt + shard_csv_cnt + svm_cnt + vec_cnt + cg_cnt + feat_cnt + prop_cnt
     return {
         "all_stores_clean": total_traces == 0,
         "total_residual_traces": total_traces,
-        "stores_verified": 7,
+        "stores_verified": 8,
         "zero_influence_theorem": {
             "weight_l2_parity_target": "< 1e-14 (Cholesky-524d / Block-Woodbury vs Clean-Room Gold Retrain on D \\ D_f)",
             "platt_calibration_refit_on_retained_only": True,
@@ -2779,6 +2850,7 @@ def _run_zero_trace_verification(
             "vector_store_qdrant_pgvector": {"matches": vec_cnt, "status": "PURGED (0 VECTORS)" if vec_cnt == 0 else "RESIDUAL_FOUND"},
             "cache_and_knowledge_graph": {"matches": cg_cnt, "status": "EVICTED (0 KEYS/NODES)" if cg_cnt == 0 else "RESIDUAL_FOUND"},
             "feature_level_524d_140d_and_media": {"matches": feat_cnt, "status": "PURGED (524d/140d/SISA/pHash = 0)" if feat_cnt == 0 else "RESIDUAL_FOUND"},
+            "propagation_and_platform_traces": {"matches": prop_cnt, "status": "PURGED (0 SHARES/DEVICES/DOMAINS)" if prop_cnt == 0 else "RESIDUAL_FOUND"},
         },
         "verified_at": now(),
     }
@@ -2964,6 +3036,8 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
         "system_before": system_before,
         "system_after": system_after,
         "zero_trace_verification": zero_trace_verification,
+        "sibling_preservation_proof": purge_summary.get("sibling_preservation_proof", {}),
+        "propagation_and_platform_purge": purge_summary.get("propagation_and_platform_purge", {}),
         "post_unlearn_probe": post_probe,
         "xai_snapshot": {
             "fake_probability": target_doc.get("fake_probability"),

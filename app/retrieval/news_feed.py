@@ -766,11 +766,41 @@ def fetch_topic_search(topic_query: str, max_items: int = 12) -> Dict[str, Any]:
     return {"topic": q_clean, "stories": stories, "cached": False}
 
 
+def _assert_safe_public_url(target_url: str) -> str:
+    """Blocks SSRF attacks targeting loopback, link-local, RFC1918 private, or cloud metadata IPs."""
+    import ipaddress
+    import socket
+    parsed = urllib.parse.urlparse(target_url)
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host in ("localhost", "metadata.google.internal", "metadata"):
+        raise ValueError("Blocked unsafe or internal hostname.")
+    try:
+        ip_obj = ipaddress.ip_address(host)
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_multicast or ip_obj.is_reserved or ip_obj.is_unspecified:
+            raise ValueError("Blocked non-public IP address.")
+    except ValueError as ve:
+        if "Blocked" in str(ve):
+            raise
+        # Hostname: resolve and inspect DNS answers so internal hostnames cannot bypass SSRF guard
+        try:
+            infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+            for _, _, _, _, sockaddr in infos:
+                ip_resolved = ipaddress.ip_address(sockaddr[0])
+                if ip_resolved.is_private or ip_resolved.is_loopback or ip_resolved.is_link_local or ip_resolved.is_multicast or ip_resolved.is_reserved or ip_resolved.is_unspecified:
+                    raise ValueError(f"Blocked DNS resolution to internal IP: {ip_resolved}")
+        except ValueError:
+            raise
+        except Exception:
+            pass
+    return host
+
+
 def extract_article_from_url(url: str) -> Dict[str, Any]:
     """Fetches and extracts clean headline, publisher domain, and body text from a live news URL."""
     target = (url or "").strip()
     if not target.startswith(("http://", "https://")):
         raise ValueError("URL must start with http:// or https://")
+    _assert_safe_public_url(target)
     req = urllib.request.Request(
         target,
         headers={
