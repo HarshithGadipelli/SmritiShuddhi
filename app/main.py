@@ -1873,6 +1873,113 @@ def cleanup_stale_wire_queue_items(max_age_hours: float = 48.0, dry_run: bool = 
     }
 
 
+@app.post("/api/v1/admin/audit-existing-news")
+def retroactive_audit_published_articles(background_tasks: BackgroundTasks, limit: int = 20, dry_run: bool = False):
+    """Proactively re-scans already-published articles against updated 21-track KB, staleness,
+    half-truth, and ML signals even without citizen removal requests, escalating any flagged
+    items straight to the Admin Unlearning / Editorial Review Queue.
+    """
+    _ensure_ml_ready()
+    scan_limit = min(40, max(5, int(limit)))
+    published_docs = list(news_col.find(
+        {"status": "PUBLISHED"},
+        projection={
+            "_id": 0, "news_id": 1, "sample_id": 1, "title": 1, "text": 1,
+            "source": 1, "author": 1, "category": 1, "image_url": 1,
+            "fake_probability": 1, "tag": 1, "created_at": 1,
+        },
+    ).sort("created_at", 1).limit(scan_limit))
+
+    escalated: List[Dict[str, Any]] = []
+    for doc in published_docs:
+        nid = doc.get("news_id")
+        title = str(doc.get("title") or "")
+        text = str(doc.get("text") or "")
+        if not nid or not title:
+            continue
+        verdict = execute_hybrid_inference(
+            title,
+            text,
+            source=str(doc.get("source") or ""),
+            author=str(doc.get("author") or ""),
+            image_url=doc.get("image_url"),
+            category=str(doc.get("category") or "General"),
+            fast_mode=True,
+        )
+        p_fake = float(verdict.get("fake_probability", 0.0))
+        risk_band = str(verdict.get("risk_band") or "")
+        pred = str(verdict.get("prediction") or "")
+
+        new_status = None
+        new_tag = None
+        new_tag_display = None
+        if risk_band == "HIGH_RISK_FAKE" or p_fake >= config.FAKE_THRESHOLD_HIGH:
+            new_status = "BLOCKED_HIGH_RISK_FAKE"
+            new_tag = "FAKE"
+            new_tag_display = "⚠️ RETROACTIVE AUDIT: FAKE / OUTDATED (ESCALATED FOR UNLEARNING)"
+        elif pred == "FUTURE_FORECAST_WATCH":
+            new_status = "PENDING_ADMIN_REVIEW"
+            new_tag = "FUTURE_WATCH"
+            new_tag_display = "⏳ RETROACTIVE AUDIT: FUTURE FORECAST (STAGED)"
+        elif pred == "PARTIALLY_TRUE_MISLEADING" or risk_band == "MODERATE_RISK_HALF_TRUTH":
+            new_status = "PENDING_ADMIN_REVIEW"
+            new_tag = "HALF_TRUTH"
+            new_tag_display = "⚠️ RETROACTIVE AUDIT: HALF-TRUTH / MISLEADING CONTEXT"
+        elif risk_band == "MODERATE_RISK" and p_fake >= 0.60:
+            new_status = "PENDING_ADMIN_REVIEW"
+            new_tag = "LIKELY_FAKE"
+            new_tag_display = "⚠️ RETROACTIVE AUDIT: LIKELY FAKE / STALE DISPATCH"
+
+        if new_status:
+            escalated.append({
+                "news_id": nid,
+                "sample_id": doc.get("sample_id"),
+                "title": title,
+                "new_status": new_status,
+                "new_tag": new_tag,
+                "fake_probability": round(p_fake, 4),
+            })
+            if not dry_run:
+                news_col.update_one(
+                    {"news_id": nid},
+                    {
+                        "$set": {
+                            "status": new_status,
+                            "tag": new_tag,
+                            "tag_display": new_tag_display,
+                            "fake_probability": verdict.get("fake_probability", p_fake),
+                            "real_probability": verdict.get("real_probability", round(1.0 - p_fake, 4)),
+                            "risk_band": risk_band,
+                            "action_recommended": "RETROACTIVE_AUDIT_ESCALATED",
+                            "updated_at": now(),
+                        }
+                    },
+                )
+
+    if escalated and not dry_run:
+        _invalidate_api_caches()
+        try:
+            audit_col.insert_one({
+                "action": "RETROACTIVE_PUBLISHED_AUDIT",
+                "details": f"Scanned {len(published_docs)} published articles; escalated {len(escalated)} to Admin queues.",
+                "created_at": now(),
+            })
+        except Exception:
+            pass
+        background_tasks.add_task(
+            ws_manager.broadcast,
+            {"event": "ALERT_PENDING_REVIEW", "escalated_count": len(escalated), "items": escalated[:5]},
+        )
+
+    return {
+        "success": True,
+        "dry_run": dry_run,
+        "scanned_count": len(published_docs),
+        "escalated_count": len(escalated),
+        "escalated_items": escalated,
+    }
+
+
 @app.post("/api/v1/admin/auto-unlearn-expired")
 def trigger_auto_unlearn_expired(ttl_hours: float = 24.0, dry_run: bool = False):
     """Previews or executes the 24-hour automatic exact unlearning sweep for unreviewed fake articles."""

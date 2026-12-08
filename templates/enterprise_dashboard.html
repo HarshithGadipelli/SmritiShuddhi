@@ -1403,6 +1403,9 @@
                 <button type="button" class="btn btn-secondary btn-xs" onclick="cleanupStaleWireQueue()" title="Remove old unreviewed automated RSS wire clutter while preserving all user submissions, Future Watch, and Half-Truths">
                   🧹 Prune Stale Wire
                 </button>
+                <button type="button" class="btn btn-amber btn-xs" id="btnRetroactiveAudit" onclick="runRetroactivePublishedAudit()" title="Proactively re-scan already published articles for hidden fake, outdated, or misleading claims and escalate to Admin">
+                  🔍 Re-Audit Published
+                </button>
                 <span class="badge-pill badge-amber" id="pendingQueueBadge">0 Items</span>
               </div>
             </div>

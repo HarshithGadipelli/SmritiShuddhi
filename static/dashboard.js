@@ -5515,3 +5515,31 @@ async function cleanupStaleWireQueue() {
     showToast(`Stale queue prune failed: ${err.message}`, 'error');
   }
 }
+
+
+async function runRetroactivePublishedAudit() {
+  const btn = document.getElementById('btnRetroactiveAudit');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = '🔍 Auditing Published...';
+  }
+  try {
+    showToast('🔍 Re-auditing published articles against updated 21-track KB & models...', 'info');
+    const res = await fetch('/api/v1/admin/audit-existing-news?limit=20', { method: 'POST' });
+    const data = await safeParseApiResponse(res);
+    const esc = Number(data.escalated_count || 0);
+    if (esc > 0) {
+      showToast(`⚠️ Retroactive audit escalated ${esc} of ${data.scanned_count} published articles to Admin queues!`, 'warning');
+      await Promise.all([loadAdminQueue(), refreshDbExplorerTelemetry(), loadNewsWire()]);
+    } else {
+      showToast(`✓ Retroactive audit scanned ${data.scanned_count} published articles — zero issues found.`, 'success');
+    }
+  } catch (err) {
+    showToast(`Retroactive audit failed: ${err.message}`, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = '🔍 Re-Audit Published';
+    }
+  }
+}

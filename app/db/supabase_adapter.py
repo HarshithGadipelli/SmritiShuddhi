@@ -427,7 +427,7 @@ class SupabaseDB:
         ctx.verify_mode = ssl.CERT_NONE
 
         connect_timeout = float(os.getenv("SUPABASE_CONNECT_TIMEOUT", "4.5"))
-        last_err = None
+        last_err: Optional[Exception] = None
         for attempt in range(2):
             try:
                 return pg8000.native.Connection(
@@ -449,7 +449,9 @@ class SupabaseDB:
                     time.sleep(0.25 * (attempt + 1))
                 else:
                     raise
-        raise last_err
+        if last_err is not None:
+            raise last_err
+        raise RuntimeError("Failed to establish Supabase PostgreSQL connection.")
 
     @contextmanager
     def connection(self):
