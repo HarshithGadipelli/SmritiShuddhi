@@ -2751,11 +2751,20 @@ def _run_zero_trace_verification(
     except Exception:
         pass
 
-    total_traces = db_news_cnt + db_train_cnt + shard_csv_cnt + svm_cnt + vec_cnt + cg_cnt
+    # 7. Feature-level 524d Cholesky, 140d DaRE-RF, SISA Shard DF & Multimodal pHash check
+    feat_cnt = 0
+    feat_cnt += sum(1 for sid in all_ids if sid in multi_model_suite.cholesky_engine.sample_id_to_idx)
+    feat_cnt += sum(1 for sid in all_ids if sid in multi_model_suite.dare_engine.sample_id_to_idx)
+    for k_sh, s_df in multi_model_suite.sisa_engine.shard_data.items():
+        if len(s_df) > 0 and "sample_id" in s_df.columns:
+            feat_cnt += int(s_df["sample_id"].astype(str).isin(all_ids).sum())
+    feat_cnt += sum(1 for _, nid_v in multimodal_forensics_engine.flagged_phash_registry.items() if nid_v in all_ids)
+
+    total_traces = db_news_cnt + db_train_cnt + shard_csv_cnt + svm_cnt + vec_cnt + cg_cnt + feat_cnt
     return {
         "all_stores_clean": total_traces == 0,
         "total_residual_traces": total_traces,
-        "stores_verified": 6,
+        "stores_verified": 7,
         "stores": {
             "database_news_table": {"matches": db_news_cnt, "status": "DELETED (0 ROWS)" if db_news_cnt == 0 else "RESIDUAL_FOUND"},
             "database_training_samples": {"matches": db_train_cnt, "status": "DELETED (0 ROWS)" if db_train_cnt == 0 else "RESIDUAL_FOUND"},
@@ -2763,6 +2772,7 @@ def _run_zero_trace_verification(
             "svm_hessian_matrix": {"matches": svm_cnt, "status": "DOWNDATED (0 VECTORS)" if svm_cnt == 0 else "RESIDUAL_FOUND"},
             "vector_store_qdrant_pgvector": {"matches": vec_cnt, "status": "PURGED (0 VECTORS)" if vec_cnt == 0 else "RESIDUAL_FOUND"},
             "cache_and_knowledge_graph": {"matches": cg_cnt, "status": "EVICTED (0 KEYS/NODES)" if cg_cnt == 0 else "RESIDUAL_FOUND"},
+            "feature_level_524d_140d_and_media": {"matches": feat_cnt, "status": "PURGED (524d/140d/SISA/pHash = 0)" if feat_cnt == 0 else "RESIDUAL_FOUND"},
         },
         "verified_at": now(),
     }

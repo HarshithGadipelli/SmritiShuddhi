@@ -277,12 +277,15 @@ class MultilingualRegionalEncoder:
 
     @staticmethod
     def compute_forensic_128d(title: str, text: str) -> np.ndarray:
-        """Deterministic 128d signed forensic style & phonetic register."""
+        """Deterministic 128d signed forensic style & phonetic register across head + tail of unstructured docs."""
         combined = f"{title or ''} {text or ''}".strip()
+        # Strip noisy HTML tags/brackets common in unstructured web/thread dumps
+        combined = re.sub(r"<[^>]+>", " ", combined)
         canon = IndicPhoneticCanonicalizer.canonicalize(combined)
         vec = np.zeros(128, dtype=np.float32)
         tokens = re.findall(r'\w+', canon.lower())
-        for tok in tokens[:160]:
+        sampled_tokens = tokens if len(tokens) <= 320 else (tokens[:200] + tokens[-120:])
+        for tok in sampled_tokens:
             h = int(hashlib.blake2b(tok.encode("utf-8"), digest_size=8).hexdigest(), 16)
             idx = h % 112
             sign = 1.0 if ((h >> 8) & 1) == 0 else -1.0
