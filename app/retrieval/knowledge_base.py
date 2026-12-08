@@ -1075,11 +1075,30 @@ class ZeroKnowledgeDisambiguator:
 class MultimodalForensicsEngine:
     """Multimodal Asset & Metadata Integrity Forensics Engine:
     Validates non-textual and structured dimensions of real-time digital journalism:
-    1. Image-Headline Topical Congruence (IHTC): Detects cheap-fakes / out-of-context misattributed images
-    2. Structured Metadata Integrity (MIV): Author credibility, domain reputation, and reading-time consistency
-    3. Schema.org ClaimReview JSON-LD Generator: Interoperability with Google Fact Check Tools & open-web standards
+    1. Image-Headline Topical Congruence (IHTC) + Perceptual Hash (pHash) Recycled Image Registry
+    2. Visual ELA Splice & EXIF Editor Software Forensics
+    3. Structured Metadata Integrity (MIV) & Audio/Video Multimodal Flags
+    4. Schema.org ClaimReview JSON-LD Generator
     """
     GENERIC_AUTHORS = {"admin", "anonymous", "staff", "user", "editor", "author", "guest", "unknown"}
+
+    def __init__(self):
+        self.flagged_phash_registry: Dict[str, str] = {}
+
+    def register_flagged_phash(self, phash: str, news_id: str) -> None:
+        if phash:
+            self.flagged_phash_registry[str(phash).strip().lower()] = str(news_id)
+
+    def purge_phash_for_news(self, news_id: str, phash: Optional[str] = None) -> int:
+        removed = 0
+        if phash and str(phash).strip().lower() in self.flagged_phash_registry:
+            self.flagged_phash_registry.pop(str(phash).strip().lower(), None)
+            removed += 1
+        stale_keys = [k for k, v in self.flagged_phash_registry.items() if v == news_id]
+        for k in stale_keys:
+            self.flagged_phash_registry.pop(k, None)
+            removed += 1
+        return removed
 
     def analyze_multimodal(
         self,
@@ -1088,11 +1107,13 @@ class MultimodalForensicsEngine:
         image_url: Optional[str] = None,
         source: Optional[str] = None,
         author: Optional[str] = None,
-        category: Optional[str] = None
+        category: Optional[str] = None,
+        multimodal_meta: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         img_str = (image_url or "").lower()
         src_str = (source or "").lower()
         auth_str = (author or "").lower()
+        mm = multimodal_meta or {}
 
         # 1. Image-Headline Topical Congruence (IHTC)
         if not image_url or "unsplash" in img_str or "placeholder" in img_str:
@@ -1133,11 +1154,37 @@ class MultimodalForensicsEngine:
         if not has_domain and src_str:
             metadata_notes.append("Source lacks formal domain registry or wire accreditation.")
 
+        # 3. Visual ELA, EXIF Software & Recycled pHash Forensics
+        ela_score = float(mm.get("ela_score") or 0.0)
+        editor_tamper = bool(mm.get("editor_tamper_flag"))
+        phash = str(mm.get("phash") or "").strip().lower()
+        media_kind = str(mm.get("media_kind") or ("image" if image_url else "text"))
+        visual_tamper_risk = 0.0
+
+        if ela_score >= 0.48:
+            visual_tamper_risk += 0.35
+            miv_score = max(0.10, miv_score - 0.22)
+            metadata_notes.append(f"High JPEG Error Level Analysis residual ({ela_score:.2f}) indicates possible image splicing.")
+        if editor_tamper:
+            visual_tamper_risk += 0.35
+            miv_score = max(0.10, miv_score - 0.20)
+            metadata_notes.append(f"EXIF software signature indicates image editing tool ({mm.get('exif_software', 'editor')}).")
+        if phash and phash in self.flagged_phash_registry:
+            visual_tamper_risk += 0.45
+            ihtc = min(ihtc, 0.25)
+            image_congruence_status = "RECYCLED_DEBUNKED_IMAGE_PHASH"
+            metadata_notes.append(f"Image perceptual hash ({phash}) matches a previously debunked/recycled viral asset.")
+
         return {
             "image_url": image_url,
+            "media_kind": media_kind,
             "image_headline_congruence_score": round(ihtc, 3),
             "image_congruence_status": image_congruence_status,
             "metadata_integrity_score": round(miv_score, 3),
+            "ela_score": round(ela_score, 4),
+            "phash": phash or None,
+            "editor_tamper_flag": editor_tamper,
+            "visual_tamper_risk": round(min(1.0, visual_tamper_risk), 3),
             "author_accredited": author_valid,
             "domain_verified": has_domain,
             "estimated_reading_minutes": expected_reading_minutes,

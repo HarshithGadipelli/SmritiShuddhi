@@ -20,6 +20,8 @@ import config
 logger = logging.getLogger("DocumentParser")
 
 IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "tif"}
+AUDIO_EXTENSIONS = {"mp3", "wav", "ogg", "m4a", "aac", "flac"}
+VIDEO_EXTENSIONS = {"mp4", "webm", "mov", "avi"}
 TEXT_PLAIN_EXTENSIONS = {"txt", "text", "md", "markdown", "log", "yml", "yaml", "rtf"}
 
 
@@ -73,20 +75,32 @@ def _flatten_json(obj: Any, prefix: str = "", out: Optional[List[str]] = None) -
     return out
 
 
-def _gemini_vision_extract(mime_type: str, raw_bytes: bytes, context_hint: str = "") -> Optional[str]:
-    """Extracts text, headlines, captions, and infographic content from images or PDFs using Gemini Vision."""
+def _gemini_vision_extract(
+    mime_type: str,
+    raw_bytes: bytes,
+    context_hint: str = "",
+    media_kind: str = "image",
+) -> Optional[str]:
+    """Extracts text, transcripts, headlines, and visual/audio claim context using Gemini Multimodal."""
     api_key = (getattr(config, "GEMINI_API_KEY", "") or "").strip()
-    if not api_key or not raw_bytes or len(raw_bytes) > 12_000_000:
+    if not api_key or not raw_bytes or len(raw_bytes) > 15_000_000:
         return None
 
     encoded = base64.b64encode(raw_bytes).decode("ascii")
-    prompt = (
-        "Extract ALL visible readable text, headlines, subheadings, dates, numerical figures, tables, "
-        "captions, stamps, and relevant chart labels from this attached document/image faithfully as plain text. "
-        "Preserve natural reading order (headline first, then body paragraphs). "
-        "If nothing readable is present, describe concisely what factual content/chart is shown. "
-        f"Context hint: {context_hint[:140]}"
-    )
+    if media_kind in ("audio", "video"):
+        prompt = (
+            f"Transcribe all spoken dialogue, voiceover claims, on-screen news tickers, and visible captions "
+            f"from this {media_kind} clip faithfully as plain text. Note any obvious synthetic voice, deepfake, "
+            f"or edited splice cues concisely at the end. Context hint: {context_hint[:140]}"
+        )
+    else:
+        prompt = (
+            "Extract ALL visible readable text, headlines, subheadings, dates, numerical figures, tables, "
+            "captions, stamps, and relevant chart labels from this attached document/image faithfully as plain text. "
+            "Preserve natural reading order (headline first, then body paragraphs). "
+            "If nothing readable is present, describe concisely what factual content/chart is shown. "
+            f"Context hint: {context_hint[:140]}"
+        )
     models = list(dict.fromkeys([
         getattr(config, "GEMINI_MODEL", "gemini-3-flash-preview") or "gemini-3-flash-preview",
         "gemini-flash-latest",
@@ -137,14 +151,74 @@ def _local_ocr_image(raw_bytes: bytes) -> Optional[str]:
         return None
 
 
+def _analyze_image_forensics(raw_bytes: bytes) -> Dict[str, Any]:
+    """Zero-key offline Pillow visual forensics:
+    1. 64-bit Perceptual dHash (phash) for recycled viral meme/photo matching
+    2. JPEG Error Level Analysis (ELA) residual score (0.0-1.0) for splice/edit detection
+    3. EXIF camera/editor software tag inspection
+    """
+    info: Dict[str, Any] = {
+        "media_kind": "image",
+        "image_dims": "",
+        "phash": "",
+        "ela_score": 0.0,
+        "exif_software": "",
+        "has_camera_exif": False,
+        "editor_tamper_flag": False,
+    }
+    try:
+        from PIL import Image, ImageChops, ImageStat
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            info["image_dims"] = f"{img.width}x{img.height} {img.format or ''}".strip()
+            rgb = img.convert("RGB")
+            # 1. 64-bit dHash
+            gray = rgb.convert("L").resize((9, 8))
+            px = list(gray.getdata())
+            bits = []
+            for row in range(8):
+                base = row * 9
+                for col in range(8):
+                    bits.append("1" if px[base + col] > px[base + col + 1] else "0")
+            info["phash"] = f"{int(''.join(bits), 2):016x}"
+
+            # 2. Error Level Analysis (re-compress at Q=90 and measure residual)
+            buf = io.BytesIO()
+            rgb.save(buf, format="JPEG", quality=90)
+            buf.seek(0)
+            with Image.open(buf) as recomp:
+                diff = ImageChops.difference(rgb, recomp.convert("RGB"))
+                stat = ImageStat.Stat(diff)
+                mean_diff = sum(stat.mean) / 3.0
+                max_diff = max(stat.extrema[0][1], stat.extrema[1][1], stat.extrema[2][1])
+                # Normalized ELA anomaly indicator (high localized difference vs mean implies splicing)
+                ela_raw = min(1.0, (mean_diff / 18.0) * 0.55 + (max_diff / 255.0) * 0.45)
+                info["ela_score"] = round(float(ela_raw), 4)
+
+            # 3. EXIF metadata provenance check
+            try:
+                exif = img.getexif()
+                if exif:
+                    sw = str(exif.get(305) or "").strip()
+                    make = str(exif.get(271) or "").strip()
+                    model = str(exif.get(272) or "").strip()
+                    info["exif_software"] = sw[:80]
+                    info["has_camera_exif"] = bool(make or model)
+                    if sw and any(ed in sw.lower() for ed in ("photoshop", "gimp", "canva", "picsart", "midjourney", "dall-e", "stable diffusion", "lightroom", "snapseed")):
+                        info["editor_tamper_flag"] = True
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return info
+
+
 def _extract_image_text(raw_bytes: bytes, mime_type: str, context_hint: str = "") -> Tuple[str, Dict[str, Any]]:
-    """Extracts text from an image using Pillow inspection + Gemini Vision / optional Tesseract."""
-    dims = ""
+    """Extracts text and runs visual forensics (pHash, ELA, EXIF) on an uploaded image."""
+    forensics = _analyze_image_forensics(raw_bytes)
+    dims = forensics.get("image_dims", "")
     try:
         from PIL import Image
         with Image.open(io.BytesIO(raw_bytes)) as img:
-            dims = f"{img.width}x{img.height} {img.format or ''}".strip()
-            # Re-encode non-standard formats (bmp/tiff) to PNG for broad API compatibility
             if mime_type in ("image/bmp", "image/tiff", "application/octet-stream"):
                 buf = io.BytesIO()
                 img.convert("RGB").save(buf, format="PNG")
@@ -153,15 +227,35 @@ def _extract_image_text(raw_bytes: bytes, mime_type: str, context_hint: str = ""
     except Exception:
         pass
 
-    vision_text = _gemini_vision_extract(mime_type, raw_bytes, context_hint=context_hint)
+    vision_text = _gemini_vision_extract(mime_type, raw_bytes, context_hint=context_hint, media_kind="image")
     if vision_text:
-        return vision_text, {"ocr_used": True, "ocr_engine": "Gemini Multimodal Vision", "image_dims": dims}
+        return vision_text, {**forensics, "ocr_used": True, "ocr_engine": "Gemini Multimodal Vision"}
 
     local_text = _local_ocr_image(raw_bytes)
     if local_text:
-        return local_text, {"ocr_used": True, "ocr_engine": "Tesseract OCR", "image_dims": dims}
+        return local_text, {**forensics, "ocr_used": True, "ocr_engine": "Tesseract OCR"}
 
-    return "", {"ocr_used": False, "ocr_engine": "unavailable", "image_dims": dims}
+    return "", {**forensics, "ocr_used": False, "ocr_engine": "unavailable"}
+
+
+def _extract_audio_or_video(raw_bytes: bytes, mime_type: str, media_kind: str, filename: str) -> Tuple[str, Dict[str, Any]]:
+    """Transcribes and extracts factual claims from uploaded audio/video clips via Gemini Multimodal."""
+    meta: Dict[str, Any] = {
+        "media_kind": media_kind,
+        "ocr_used": False,
+        "ocr_engine": "unavailable",
+        "file_size_bytes": len(raw_bytes),
+    }
+    transcript = _gemini_vision_extract(mime_type, raw_bytes, context_hint=filename, media_kind=media_kind)
+    if transcript:
+        meta["ocr_used"] = True
+        meta["ocr_engine"] = f"Gemini Multimodal {media_kind.title()}"
+        return transcript, meta
+    fallback_note = (
+        f"Uploaded {media_kind} media file ({filename}, {round(len(raw_bytes) / 1024, 1)} KB). "
+        f"Configure GEMINI_API_KEY for automatic speech/video transcription, or paste spoken claim transcript."
+    )
+    return fallback_note, meta
 
 
 def _extract_pdf_zlib_fallback(file_bytes: bytes) -> str:
@@ -523,9 +617,23 @@ def extract_document_with_metadata(file_bytes: bytes, filename: str) -> Tuple[st
     elif ext in IMAGE_EXTENSIONS or mime_type.startswith("image/"):
         ocr_txt, img_meta = _extract_image_text(file_bytes, mime_type, context_hint=filename)
         body = ocr_txt
-        meta["extraction_method"] = "image_multimodal_ocr"
+        meta["extraction_method"] = "image_multimodal_ocr_forensics"
         meta["images_detected"] = 1
         meta.update(img_meta)
+
+    elif ext in AUDIO_EXTENSIONS or mime_type.startswith("audio/"):
+        a_mime = mime_type if mime_type.startswith("audio/") else f"audio/{ext or 'mpeg'}"
+        a_txt, a_meta = _extract_audio_or_video(file_bytes, a_mime, "audio", filename)
+        body = a_txt
+        meta["extraction_method"] = "audio_multimodal_transcript"
+        meta.update(a_meta)
+
+    elif ext in VIDEO_EXTENSIONS or mime_type.startswith("video/"):
+        v_mime = mime_type if mime_type.startswith("video/") else f"video/{ext or 'mp4'}"
+        v_txt, v_meta = _extract_audio_or_video(file_bytes, v_mime, "video", filename)
+        body = v_txt
+        meta["extraction_method"] = "video_multimodal_transcript"
+        meta.update(v_meta)
 
     elif ext == "docx":
         suggested_title, body, meta = _extract_docx(file_bytes, filename)

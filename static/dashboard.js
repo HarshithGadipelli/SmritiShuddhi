@@ -159,7 +159,8 @@ const state = {
   selectedTarget: null,
   selectedStrategy: 'algorithm_6_proposed_hybrid',
   ws: null,
-  uploadedFile: null
+  uploadedFile: null,
+  uploadedFileMeta: null
 };
 
 async function initAdminDashboard(force = false) {
@@ -1415,7 +1416,10 @@ function populateExtractedContent(title, body, meta = null) {
 
   const wordCount = (body || '').split(/\s+/).filter(Boolean).length;
   const extraParts = [];
-  if (meta && meta.ocr_used) extraParts.push('Vision OCR');
+  if (meta) state.uploadedFileMeta = meta;
+  if (meta && meta.ocr_used) extraParts.push(meta.media_kind === 'audio' || meta.media_kind === 'video' ? 'Media Transcript' : 'Vision OCR');
+  if (meta && meta.ela_score >= 0.48) extraParts.push(`ELA ${Number(meta.ela_score).toFixed(2)}`);
+  if (meta && meta.editor_tamper_flag) extraParts.push('Editor EXIF');
   if (meta && meta.images_detected > 0) extraParts.push(`${meta.images_detected} img(s)`);
   if (meta && meta.tables_extracted > 0) extraParts.push(`${meta.tables_extracted} table(s)`);
   const extraTag = extraParts.length ? ` • ${extraParts.join(' • ')}` : '';
@@ -1427,6 +1431,7 @@ function populateExtractedContent(title, body, meta = null) {
 
 function clearUploadedFile() {
   state.uploadedFile = null;
+  state.uploadedFileMeta = null;
   const badge = document.getElementById('parsedFileBadge');
   if (badge) badge.style.display = 'none';
   const filePicker = document.getElementById('filePicker');
@@ -1511,7 +1516,15 @@ async function submitAndVerifyNews() {
     const res = await fetch('/api/v1/news/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, text: body, category, source, author, bypass_cache: bypassCache })
+      body: JSON.stringify({
+        title,
+        text: body,
+        category,
+        source,
+        author,
+        bypass_cache: bypassCache,
+        multimodal_meta: state.uploadedFileMeta || null
+      })
     });
     const result = await res.json();
     btn.disabled = false;

@@ -542,14 +542,14 @@
 
           <!-- DOCUMENT UPLOAD DROP-ZONE (VISIBLE IN DOC MODE) -->
           <div class="document-drop-zone ui-hidden" id="docDropZone">
-            <input type="file" id="filePicker" aria-label="Upload news document or screenshot file"
+            <input type="file" id="filePicker" aria-label="Upload multimodal news document, image, audio, or video file"
               class="ui-hidden"
-              accept=".txt,.md,.pdf,.docx,.csv,.tsv,.xlsx,.json,.xml,.html,.htm,.eml,.png,.jpg,.jpeg,.webp"
+              accept=".txt,.md,.pdf,.docx,.csv,.tsv,.xlsx,.json,.xml,.html,.htm,.eml,.png,.jpg,.jpeg,.webp,.gif,.mp3,.wav,.ogg,.m4a,.mp4,.webm"
               onchange="handleFileSelected(event)">
             <div class="drop-icon">📁</div>
-            <div class="drop-title">Drag &amp; Drop News Document, Semi-Structured File, or Screenshot Here</div>
-            <div class="drop-subtitle">Supports .pdf, .docx, .png, .jpg, .webp, .html, .eml, .xlsx, .csv, .json, .txt
-              (Max 10MB)</div>
+            <div class="drop-title">Drag &amp; Drop Multimodal News (Image, Audio, Video, Document, JSON/HTML)</div>
+            <div class="drop-subtitle">Supports .pdf, .docx, .png, .jpg, .webp, .mp3, .wav, .mp4, .webm, .html, .eml, .xlsx, .csv, .json, .txt
+              (Max 15MB)</div>
             <button type="button" class="btn btn-secondary btn-sm"
               onclick="document.getElementById('filePicker').click()">
               Browse Files from Computer

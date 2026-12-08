@@ -17,3 +17,8 @@ jobs:
           echo ""
           curl -fsS --max-time 45 --retry 2 --retry-delay 3 --retry-all-errors "https://smritishuddhi.pages.dev/api/v1/health"
           echo ""
+
+      - name: Run Automated 3-Day Retroactive Published News Integrity Audit
+        run: |
+          curl -fsS -X POST --max-time 90 --retry 2 --retry-delay 5 "https://smritishuddhi-889339834867.asia-south1.run.app/api/v1/admin/audit-existing-news?limit=20"
+          echo ""

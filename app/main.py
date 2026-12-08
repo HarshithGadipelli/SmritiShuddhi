@@ -84,6 +84,7 @@ class NewsSubmitRequest(BaseModel):
     author: Optional[str] = "User Journalist"
     image_url: Optional[str] = None
     bypass_cache: Optional[bool] = False
+    multimodal_meta: Optional[Dict[str, Any]] = None
 
 
 class DocumentExtractRequest(BaseModel):
@@ -748,7 +749,8 @@ def execute_hybrid_inference(
     author: str = "",
     image_url: Optional[str] = None,
     category: Optional[str] = "General",
-    fast_mode: bool = False
+    fast_mode: bool = False,
+    multimodal_meta: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Concurrent Multi-Aspect 21-Track Hybrid Inference Pipeline:
     Core Foundational Tracks (5-Pillar SMRITI Base):
@@ -888,8 +890,13 @@ def execute_hybrid_inference(
         image_url=image_url,
         source=source,
         author=author,
-        category=category
+        category=category,
+        multimodal_meta=multimodal_meta,
     )
+    if float(multi_res.get("visual_tamper_risk") or 0.0) >= 0.35:
+        v_risk = float(multi_res["visual_tamper_risk"])
+        style_res["s_style"] = round(min(0.99, max(float(style_res.get("s_style", 0.2)), v_risk)), 4)
+        retrieval_res["s_fact"] = round(min(0.99, max(float(retrieval_res.get("s_fact", 0.2)), v_risk * 0.90)), 4)
 
     # Track A2 & A3: 524d Cholesky + 140d DaRE-RF exact scoring when suite is ready
     if multi_model_suite.is_ready and multi_model_suite.cholesky_engine.is_trained:
@@ -1080,14 +1087,16 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks):
         else:
             verdict = execute_hybrid_inference(
                 payload.title, payload.text, source=payload.source,
-                author=payload.author, image_url=payload.image_url, category=effective_category
+                author=payload.author, image_url=payload.image_url, category=effective_category,
+                multimodal_meta=payload.multimodal_meta,
             )
             cache_hit = False
             cache_controller.cache_verdict(signature, verdict, ttl=86400)
     else:
         verdict = execute_hybrid_inference(
             payload.title, payload.text, source=payload.source,
-            author=payload.author, image_url=payload.image_url, category=effective_category
+            author=payload.author, image_url=payload.image_url, category=effective_category,
+            multimodal_meta=payload.multimodal_meta,
         )
         cache_hit = False
         cache_controller.cache_verdict(signature, verdict, ttl=86400)
@@ -1251,6 +1260,9 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks):
             {"event": "NEW_ARTICLE_PUBLISHED", "article": {**doc, "_id": str(doc.get("_id", ""))}}
         )
     elif status == "BLOCKED_HIGH_RISK_FAKE":
+        mm_phash = (verdict.get("multimodal_forensics") or {}).get("phash")
+        if mm_phash:
+            multimodal_forensics_engine.register_flagged_phash(mm_phash, news_id)
         background_tasks.add_task(
             ws_manager.broadcast,
             {"event": "ALERT_HIGH_RISK_FAKE", "article": {**doc, "_id": str(doc.get("_id", ""))}}
@@ -1929,6 +1941,14 @@ def retroactive_audit_published_articles(background_tasks: BackgroundTasks, limi
             new_status = "PENDING_ADMIN_REVIEW"
             new_tag = "LIKELY_FAKE"
             new_tag_display = "⚠️ RETROACTIVE AUDIT: LIKELY FAKE / STALE DISPATCH"
+        else:
+            # Temporal staleness check (>180 days old with time-sensitive price/policy claims)
+            cts = _parse_iso_ts(doc.get("created_at"))
+            age_days = ((time.time() - cts) / 86400.0) if cts else 0.0
+            if age_days > 180.0 and re.search(r"\b(today|currently|this week|price|rate|forecast|lakh|crore|cpi|inflation|rbi|repo)\b", f"{title} {text}".lower()):
+                new_status = "PENDING_ADMIN_REVIEW"
+                new_tag = "OUTDATED_REVIEW"
+                new_tag_display = "⏳ RETROACTIVE AUDIT: POTENTIALLY OUTDATED (>180d)"
 
         if new_status:
             escalated.append({
@@ -2543,6 +2563,8 @@ def _hard_delete_target_from_all_stores(
         or_news.append({"title": t})
         if len(t) >= 8:
             or_news.append({"title": {"$regex": f"^{re.escape(t)}$", "$options": "i"}})
+    for nid in clean_nids:
+        multimodal_forensics_engine.purge_phash_for_news(nid)
     if or_news:
         try:
             q_news = {"$or": or_news} if len(or_news) > 1 else or_news[0]
