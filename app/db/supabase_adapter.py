@@ -743,7 +743,7 @@ class SupabaseDB:
                 other = conn.run(
                     """SELECT
                         (SELECT COUNT(*) FROM training_samples),
-                        (SELECT COUNT(*) FROM removal_requests),
+                        (SELECT COUNT(*) FROM removal_requests WHERE status = 'PENDING_REVIEW'),
                         (SELECT COUNT(*) FROM users),
                         (SELECT COUNT(*) FROM unlearning_ledger),
                         (SELECT COUNT(*) FROM audit_logs);"""
