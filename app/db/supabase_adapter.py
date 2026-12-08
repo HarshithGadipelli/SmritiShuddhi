@@ -244,7 +244,7 @@ class SupabaseCollection:
                 is_quota_or_conn = any(tok in msg for tok in (
                     "quota", "egress", "exceeded", "402", "payment",
                     "restricted", "suspended", "max clients", "timeout",
-                    "connection", "closed", "refused", "could not"
+                    "read-only", "read only", "connection", "closed", "refused", "could not"
                 ))
                 if is_quota_or_conn:
                     self.db.mark_degraded(str(e))

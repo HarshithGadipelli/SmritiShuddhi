@@ -5502,3 +5502,16 @@ function editHeroLeadStory(e) {
     openEditModal(state.allNews[0].news_id);
   }
 }
+
+
+async function cleanupStaleWireQueue() {
+  try {
+    showToast('🧹 Pruning stale automated RSS wire items from review queue...', 'info');
+    const res = await fetch('/api/v1/admin/cleanup-stale-queue?max_age_hours=24', { method: 'POST' });
+    const data = await safeParseApiResponse(res);
+    showToast(`✓ Pruned ${data.pruned_count || 0} stale wire items (preserved user submissions, Future Watch & Half-Truths).`, 'success');
+    await Promise.all([loadAdminQueue(), refreshDbExplorerTelemetry()]);
+  } catch (err) {
+    showToast(`Stale queue prune failed: ${err.message}`, 'error');
+  }
+}

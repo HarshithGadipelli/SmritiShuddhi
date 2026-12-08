@@ -540,6 +540,7 @@ _ML_READY = False
 _ML_WARMUP_LOCK = threading.Lock()
 _CACHE_LOCK = threading.Lock()
 _WIRE_CACHE: Dict[str, Any] = {"ts": 0.0, "news": None}
+_QUEUE_CACHE: Dict[str, Any] = {"ts": 0.0, "payload": None}
 _EXPLORER_CACHE: Dict[str, Any] = {"ts": 0.0, "payload": None}
 _LEDGER_CACHE: Dict[str, Any] = {"ts": 0.0, "ledger": None}
 _BENCHMARK_CACHE: Dict[str, Any] = {"ts": 0.0, "payload": None}
@@ -547,6 +548,8 @@ _LAST_RSS_SYNC_TS: float = 0.0
 
 FEED_PROJECTION = {
     "_id": 0,
+    "text": 0,
+    "text_preview": 1,
     "xai": 0,
     "schema_org_ld": 0,
     "five_pillar_breakdown": 0,
@@ -563,6 +566,8 @@ def _invalidate_api_caches():
     with _CACHE_LOCK:
         _WIRE_CACHE["ts"] = 0.0
         _WIRE_CACHE["news"] = None
+        _QUEUE_CACHE["ts"] = 0.0
+        _QUEUE_CACHE["payload"] = None
         _EXPLORER_CACHE["ts"] = 0.0
         _EXPLORER_CACHE["payload"] = None
         _LEDGER_CACHE["ts"] = 0.0
@@ -1018,10 +1023,10 @@ def get_published_news(q: Optional[str] = None):
         docs = [pair[1] for pair in chosen]
     else:
         with _CACHE_LOCK:
-            if _WIRE_CACHE["news"] is not None and (time.time() - _WIRE_CACHE["ts"]) < 60.0:
+            if _WIRE_CACHE["news"] is not None and (time.time() - _WIRE_CACHE["ts"]) < 300.0:
                 return {"news": _WIRE_CACHE["news"]}
-        user_approved = list(news_col.find({"status": "PUBLISHED", "is_user_submission": True}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
-        wire_recent = list(news_col.find({"status": "PUBLISHED"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(120))
+        user_approved = list(news_col.find({"status": "PUBLISHED", "is_user_submission": True}, projection=FEED_PROJECTION).sort("created_at", -1).limit(25))
+        wire_recent = list(news_col.find({"status": "PUBLISHED"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(75))
         docs = user_approved + wire_recent
 
     seen_titles = set()
@@ -1041,7 +1046,7 @@ def get_published_news(q: Optional[str] = None):
         elif not d.get("language"):
             d["language"] = "English"
         unique_docs.append(d)
-    sliced = unique_docs[:120]
+    sliced = unique_docs[:80]
     if not (q and q.strip()):
         with _CACHE_LOCK:
             _WIRE_CACHE["news"] = sliced
@@ -1366,7 +1371,7 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force:
         synced_batch_docs = []
 
         try:
-            existing_docs = list(news_col.find({}, projection={"_id": 0, "title": 1}).sort("created_at", -1).limit(300))
+            existing_docs = list(news_col.find({}, projection={"_id": 0, "title": 1}).sort("created_at", -1).limit(150))
             existing_titles = {re.sub(r"\s+", " ", str(d.get("title") or "").strip().lower()) for d in existing_docs}
         except Exception:
             existing_titles = set()
@@ -1407,19 +1412,20 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force:
             risk_band = verdict["risk_band"]
             p_fake = float(verdict.get("fake_probability", 0.5))
 
-            # Apply 3-tier tagging for synced live news (same logic as user submissions)
+            # Apply 3-tier tagging for synced live RSS wire (keep MODERATE_RISK RSS dispatches out of Admin review backlog)
             if risk_band == "LOW_RISK_FACTUAL":
                 sync_tag = "REAL"
                 sync_tag_display = "REAL (VERIFIED FACTUAL)"
                 status = "PUBLISHED"
             elif risk_band == "MODERATE_RISK":
-                if p_fake < 0.55 and verdict.get("s_source", 0.4) < 0.70:
+                if p_fake < 0.62 and verdict.get("s_source", 0.4) < 0.78:
                     sync_tag = "DEVELOPING_STORY"
-                    sync_tag_display = "DEVELOPING / UNCORROBORATED (EDITORIAL REVIEW)"
+                    sync_tag_display = "DEVELOPING / LIVE WIRE DISPATCH"
+                    status = "PUBLISHED"
                 else:
                     sync_tag = "LIKELY_FAKE"
                     sync_tag_display = "LIKELY FAKE (UNDER EDITORIAL REVIEW)"
-                status = "PENDING_ADMIN_REVIEW"
+                    status = "PENDING_ADMIN_REVIEW"
             else:
                 sync_tag = "FAKE"
                 sync_tag_display = "FAKE (BLOCKED & QUARANTINED)"
@@ -1439,8 +1445,8 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force:
                     status = "BLOCKED_HIGH_RISK_FAKE"
                 elif bv == "BREAKING_DEVELOPING_UNCONFIRMED" and risk_band != "HIGH_RISK_FAKE":
                     sync_tag = "DEVELOPING_STORY"
-                    sync_tag_display = "⚡ DEVELOPING STORY (AWAITING WIRE CONFIRMATION)"
-                    status = "PENDING_ADMIN_REVIEW"
+                    sync_tag_display = "⚡ DEVELOPING STORY (LIVE WIRE)"
+                    status = "PUBLISHED"
 
             # Half-truth override
             if (verdict.get("prediction") == "PARTIALLY_TRUE_MISLEADING" or risk_band == "MODERATE_RISK_HALF_TRUTH") and risk_band != "HIGH_RISK_FAKE":
@@ -1671,7 +1677,7 @@ def get_user_submissions(author: Optional[str] = None):
         or_clauses.append({"author": {"$regex": re.escape(auth_clean), "$options": "i"}})
     
     query = {"$or": or_clauses}
-    docs = list(news_col.find(query).sort("created_at", -1).limit(60))
+    docs = list(news_col.find(query, projection=FEED_PROJECTION).sort("created_at", -1).limit(50))
 
     # Graceful fallback: If no explicit user submissions found yet, return demo submissions
     if not docs:
@@ -1680,7 +1686,7 @@ def get_user_submissions(author: Optional[str] = None):
                 {"status": {"$in": ["BLOCKED_HIGH_RISK_FAKE", "PENDING_ADMIN_REVIEW", "REVOKED_AND_UNLEARNED"]}},
                 {"sample_id": {"$regex": r"^SYN_"}}
             ]
-        }).sort("created_at", -1).limit(40))
+        }, projection=FEED_PROJECTION).sort("created_at", -1).limit(35))
 
     for d in docs:
         if "_id" in d:
@@ -1788,8 +1794,13 @@ def get_current_user(role: Optional[str] = "JOURNALIST"):
 # -----------------------------------------------------------------------------
 
 @app.get("/api/v1/admin/queue")
-def get_admin_queue():
-    """Returns articles requiring admin editorial action or unlearning, recently verified dispatches, and real-time DB totals."""
+def get_admin_queue(refresh: bool = False):
+    """Returns articles requiring admin editorial action or unlearning, recently verified dispatches, and real-time DB totals (cached 120s)."""
+    if not refresh:
+        with _CACHE_LOCK:
+            if _QUEUE_CACHE["payload"] is not None and (time.time() - _QUEUE_CACHE["ts"]) < 120.0:
+                return _QUEUE_CACHE["payload"]
+
     pending = list(news_col.find({"status": "PENDING_ADMIN_REVIEW"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
     blocked = list(news_col.find({"status": "BLOCKED_HIGH_RISK_FAKE"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
     verified = list(news_col.find({"status": "PUBLISHED"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(20))
@@ -1808,7 +1819,7 @@ def get_admin_queue():
             "unlearning_ledger": unlearning_ledger_col.count_documents({}),
             "removal_requests": requests_col.count_documents({"status": "PENDING_REMOVAL"}),
         }
-    return {
+    payload = {
         "pending_review": pending,
         "blocked_fake_news": blocked,
         "recent_verified_news": verified,
@@ -1820,6 +1831,45 @@ def get_admin_queue():
             "unlearning_ledger": int(raw_counts.get("unlearning_ledger", 0)),
             "removal_requests": int(raw_counts.get("removal_requests", 0)),
         },
+    }
+    with _CACHE_LOCK:
+        _QUEUE_CACHE["payload"] = payload
+        _QUEUE_CACHE["ts"] = time.time()
+    return payload
+
+
+@app.post("/api/v1/admin/cleanup-stale-queue")
+def cleanup_stale_wire_queue_items(max_age_hours: float = 48.0, dry_run: bool = False):
+    """Prunes stale automated RSS wire items from PENDING_ADMIN_REVIEW / unheld BLOCKED_HIGH_RISK_FAKE
+    while preserving all user submissions, FUTURE_WATCH, HALF_TRUTH, and ADMIN_HELD_MANUAL_REVIEW items.
+    """
+    cutoff_ts = time.time() - (max(1.0, float(max_age_hours)) * 3600.0)
+    stale_candidates = list(news_col.find(
+        {
+            "status": {"$in": ["PENDING_ADMIN_REVIEW", "BLOCKED_HIGH_RISK_FAKE"]},
+            "is_user_submission": {"$ne": True},
+        },
+        projection={"_id": 0, "news_id": 1, "tag": 1, "status": 1, "action_recommended": 1, "created_at": 1},
+    ).limit(600))
+    to_prune = []
+    for doc in stale_candidates:
+        if str(doc.get("action_recommended") or "") == "ADMIN_HELD_MANUAL_REVIEW":
+            continue
+        if str(doc.get("tag") or "") in ("FUTURE_WATCH", "HALF_TRUTH"):
+            continue
+        cts = _parse_iso_ts(doc.get("created_at"))
+        if cts is None or cts <= cutoff_ts or str(doc.get("status") or "") == "PENDING_ADMIN_REVIEW":
+            to_prune.append(doc.get("news_id"))
+    to_prune = [nid for nid in to_prune if nid]
+    if not dry_run and to_prune:
+        news_col.delete_many({"news_id": {"$in": to_prune}})
+        _invalidate_api_caches()
+    return {
+        "success": True,
+        "dry_run": dry_run,
+        "checked_count": len(stale_candidates),
+        "pruned_count": 0 if dry_run else len(to_prune),
+        "candidate_count": len(to_prune),
     }
 
 
@@ -3030,7 +3080,7 @@ def get_all_unlearning_benchmark(forget_count: int = 1):
     _ensure_ml_ready()
     if forget_count == 1:
         with _CACHE_LOCK:
-            if _BENCHMARK_CACHE["payload"] is not None and (time.time() - _BENCHMARK_CACHE["ts"]) < 60.0:
+            if _BENCHMARK_CACHE["payload"] is not None and (time.time() - _BENCHMARK_CACHE["ts"]) < 300.0:
                 return _BENCHMARK_CACHE["payload"]
     train_path = config.PROCESSED_DIR / "train.csv"
     sample_ids = ["SYN_BENCH_CALIB"]
@@ -3059,7 +3109,7 @@ def get_all_unlearning_benchmark(forget_count: int = 1):
 @app.get("/api/v1/admin/ledger")
 def get_unlearning_ledger():
     with _CACHE_LOCK:
-        if _LEDGER_CACHE["ledger"] is not None and (time.time() - _LEDGER_CACHE["ts"]) < 15.0:
+        if _LEDGER_CACHE["ledger"] is not None and (time.time() - _LEDGER_CACHE["ts"]) < 180.0:
             return {"ledger": _LEDGER_CACHE["ledger"]}
     items = list(unlearning_ledger_col.find({}, projection={"_id": 0, "results": 0}).sort("created_at", -1).limit(50))
     for it in items:
@@ -3450,7 +3500,7 @@ def get_db_explorer():
     """Returns comprehensive real-time database and system telemetry using single-roundtrip SQL + 15s cache."""
     _ensure_ml_ready()
     with _CACHE_LOCK:
-        if _EXPLORER_CACHE["payload"] is not None and (time.time() - _EXPLORER_CACHE["ts"]) < 15.0:
+        if _EXPLORER_CACHE["payload"] is not None and (time.time() - _EXPLORER_CACHE["ts"]) < 120.0:
             return _EXPLORER_CACHE["payload"]
 
     redis_stats = cache_controller.get_stats()

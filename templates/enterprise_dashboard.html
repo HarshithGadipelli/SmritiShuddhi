@@ -1400,6 +1400,9 @@
                   <input type="checkbox" id="chkSelectAllPending" aria-label="Select all ambiguous, future watch, and half-truth items" onchange="toggleSelectAllQueue('pending', this.checked)">
                   <span>Select All</span>
                 </label>
+                <button type="button" class="btn btn-secondary btn-xs" onclick="cleanupStaleWireQueue()" title="Remove old unreviewed automated RSS wire clutter while preserving all user submissions, Future Watch, and Half-Truths">
+                  🧹 Prune Stale Wire
+                </button>
                 <span class="badge-pill badge-amber" id="pendingQueueBadge">0 Items</span>
               </div>
             </div>
