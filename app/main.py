@@ -1369,16 +1369,22 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
         )
     except Exception:
         pass
-    # Only enroll verified PUBLISHED articles at submission time so unverified rumors / uncertain
-    # items never pollute active ML weights prior to editorial verification.
-    should_enroll_now = (status == "PUBLISHED") and not verdict.get("skip_ml_enrollment") and tag not in ("FUTURE_WATCH", "HALF_TRUTH")
+    # Confidence-Gated Active Online Learning:
+    # - PUBLISHED real news -> immediately learned as label=0 (REAL)
+    # - High-confidence grounded FAKE (p_fake >= 0.78) -> learned as label=1 (FAKE) so ML adapts symmetrically,
+    #   with instant Exact Label-Flip on Admin override & exact 0.0000% erasure on Unlearn / 24h TTL
+    # - Ambiguous / Future Watch / Half-Truth / Developing stories -> staged in DB without polluting weights until Admin resolves
+    p_fake_val = float(verdict.get("fake_probability") or 0.05)
+    is_grounded_fake = (status == "BLOCKED_HIGH_RISK_FAKE" and p_fake_val >= 0.78)
+    should_enroll_now = (status == "PUBLISHED" or is_grounded_fake) and not verdict.get("skip_ml_enrollment") and tag not in ("FUTURE_WATCH", "HALF_TRUTH")
     if should_enroll_now:
         try:
+            lbl = 1 if is_grounded_fake else 0
             multi_model_suite.online_learn_article(
                 sample_id=sample_id,
                 title=payload.title,
                 text=payload.text,
-                label=0,
+                label=lbl,
                 category=effective_category,
                 refit_sisa=True,
                 refit_baseline=False,
@@ -2231,8 +2237,17 @@ def approve_news(news_id: str, background_tasks: BackgroundTasks):
 
     try:
         cache_controller.evict_signature(cache_controller.generate_signature(doc.get("title", ""), doc.get("text", "")))
+        sid_str = str(doc.get("sample_id") or news_id)
+        # If previously provisionally learned as label=1 (FAKE), flip exact Cholesky sign cleanly & refresh residual traces
+        flip_res = multi_model_suite.cholesky_engine.label_flip_exact(sid_str, 0)
+        if flip_res.get("flipped") and not flip_res.get("unchanged"):
+            if sid_str in multi_model_suite.dare_engine.sample_id_to_idx:
+                multi_model_suite.dare_engine.unlearn_indices({multi_model_suite.dare_engine.sample_id_to_idx[sid_str]})
+                multi_model_suite.dare_engine.sample_id_to_idx.pop(sid_str, None)
+            if sid_str in multi_model_suite.svm_engine.sample_id_to_idx:
+                multi_model_suite.svm_engine.unlearn_batch([sid_str])
         multi_model_suite.online_learn_article(
-            sample_id=str(doc.get("sample_id") or news_id),
+            sample_id=sid_str,
             title=doc.get("title", ""),
             text=doc.get("text", ""),
             label=0,

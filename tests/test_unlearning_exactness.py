@@ -288,6 +288,24 @@ def test_unlearned_history_archive_and_restore():
         assert res["success"] is True and res["news_id"] == nid
         assert sid not in set(unlearning_engine.get_purged_ids())
         assert news_col.find_one({"news_id": nid}) is not None
+
+        # Verify confidence-gated REAL news IS learned online + provisional FAKE can exact-flip cleanly
+        from app.main import multi_model_suite
+        sid_live_real = "SYN_U_LIVEREAL_01"
+        enroll_r = multi_model_suite.online_learn_article(
+            sample_id=sid_live_real,
+            title="Dodla Dairy opens new solar pasteurization unit in Andhra Pradesh",
+            text="Dodla Dairy Limited inaugurated a 2 MW rooftop solar facility supporting cold-chain milk processing across Andhra Pradesh.",
+            label=0,
+            category="Banking & Economy",
+            refit_sisa=False,
+            refit_baseline=False,
+        )
+        assert enroll_r["enrolled"] is True and sid_live_real in multi_model_suite.cholesky_engine.sample_id_to_idx
+        flip = multi_model_suite.cholesky_engine.label_flip_exact(sid_live_real, 1)
+        assert flip["flipped"] is True and multi_model_suite.cholesky_engine.y_vector[multi_model_suite.cholesky_engine.sample_id_to_idx[sid_live_real]] == 1.0
+        multi_model_suite.purge_residual_target_traces([sid_live_real])
+        assert sid_live_real not in multi_model_suite.cholesky_engine.sample_id_to_idx
         # Verify purged_tombstones setting also removed nid/sid
         tomb_row = settings_col.find_one({"setting_key": "purged_tombstones"})
         if tomb_row and tomb_row.get("setting_value"):

@@ -1882,6 +1882,10 @@ class MultiModelUnlearningSuite:
                 sh = self.sisa_engine.incremental_learn(sid, title, text, label=lbl, refit_shard=False)
                 self.lora_engine.incremental_learn(sid, title, text, label=lbl, category=cat)
                 self.baseline_engine.incremental_learn(sid, title, text, label=lbl, refit=False)
+                if sid not in self.cholesky_engine.sample_id_to_idx or sid not in self.dare_engine.sample_id_to_idx:
+                    x524 = regional_encoder.encode_unified_524d(title, text)
+                    self.cholesky_engine.incremental_learn_vec(sid, x524, label=lbl)
+                    self.dare_engine.incremental_learn_subspace(sid, x524[384:], label=lbl)
                 if sh >= 0:
                     touched_shards.add(sh)
                 if ok_svm:
