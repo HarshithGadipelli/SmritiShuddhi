@@ -242,6 +242,15 @@ class UnlearningEngine:
                     {"setting_key": "purged_title_hashes"},
                     {"$set": {"setting_value": payload_h, "updated_by": "ADMIN_RESTORE", "updated_at": now()}},
                 )
+            tomb_row = settings_col.find_one({"setting_key": "purged_tombstones"})
+            if tomb_row and tomb_row.get("setting_value"):
+                tomb = json.loads(tomb_row["setting_value"])
+                t_ids = [str(x) for x in tomb.get("ids", []) if str(x) not in drop_ids]
+                t_hashes = [str(x) for x in tomb.get("title_hashes", []) if str(x) not in drop_hashes]
+                settings_col.update_one(
+                    {"setting_key": "purged_tombstones"},
+                    {"$set": {"setting_value": json.dumps({"ids": t_ids, "title_hashes": t_hashes}), "updated_by": "ADMIN_RESTORE", "updated_at": now()}},
+                )
         except Exception as e:
             logger.debug("Tombstone title restore cleanup notice: %s", e)
 

@@ -446,10 +446,12 @@ def auto_unlearn_expired_fake_articles(ttl_hours: float = 24.0, dry_run: bool = 
         auto_mode=False,
     )
     unlearning_engine.execute_batch_unlearning_sequence(sample_ids=sids, sample_texts=sample_texts)
-    purge_sum = _hard_delete_target_from_all_stores(sample_ids=sids, news_ids=nids, titles=titles, texts=texts)
     exec_row = next((r for r in bench.get("results", []) if r["algorithm_id"] == "algorithm_6_proposed_hybrid"), bench["results"][0])
     res_inf = float(exec_row.get("forget_influence_remaining_pct", 0.0))
     proof_hash = _next_chained_proof_hash(",".join(sids), "algorithm_6_proposed_hybrid", res_inf)
+    for d in expired:
+        _record_unlearned_history_entry(d, strategy="algorithm_6_proposed_hybrid", proof_hash=proof_hash, unlearn_origin="MODEL_AUTO_UNLEARN")
+    purge_sum = _hard_delete_target_from_all_stores(sample_ids=sids, news_ids=nids, titles=titles, texts=texts)
     try:
         unlearning_ledger_col.insert_one({
             "sample_id": ",".join(sids)[:64],
@@ -606,8 +608,8 @@ def _load_unlearned_history() -> List[Dict[str, Any]]:
 
 
 def _save_unlearned_history(items: List[Dict[str, Any]]) -> None:
-    """Persists bounded (max 80 entries) unlearned history vault into settings_col."""
-    capped = list(items)[:80]
+    """Persists bounded (max 50 entries) isolated cold-backup vault into settings_col."""
+    capped = list(items)[:50]
     try:
         payload_str = json.dumps(capped)
         if settings_col.find_one({"setting_key": "unlearned_history_vault"}):
@@ -629,8 +631,15 @@ def _save_unlearned_history(items: List[Dict[str, Any]]) -> None:
         _UNLEARNED_HISTORY_CACHE["ts"] = time.time()
 
 
-def _record_unlearned_history_entry(doc: Optional[Dict[str, Any]], strategy: str, proof_hash: str) -> None:
-    """Archives an isolated recovery snapshot BEFORE zero-trace purge deletes active stores & ML weights."""
+def _record_unlearned_history_entry(
+    doc: Optional[Dict[str, Any]],
+    strategy: str,
+    proof_hash: str,
+    unlearn_origin: str = "ADMIN_MANUAL_UNLEARN",
+) -> None:
+    """Archives an isolated zlib-compressed cold recovery snapshot BEFORE zero-trace purge wipes active ML weights & stores.
+    Never read during training, inference, vector retrieval, graph lookup, or memory probing so model influence stays 0.0000%.
+    """
     if not isinstance(doc, dict):
         return
     nid = str(doc.get("news_id") or "").strip()
@@ -638,11 +647,15 @@ def _record_unlearned_history_entry(doc: Optional[Dict[str, Any]], strategy: str
     title = str(doc.get("title") or "").strip()
     if not (nid or sid or title):
         return
+    import base64
+    import zlib
+    raw_txt = str(doc.get("text") or "")[:4000]
+    payload_z = base64.b64encode(zlib.compress(raw_txt.encode("utf-8"), level=6)).decode("ascii") if raw_txt else ""
     entry = {
         "news_id": nid or f"NEWS_{sid}",
         "sample_id": sid,
         "title": title[:280],
-        "text": str(doc.get("text") or "")[:4000],
+        "payload_z": payload_z,
         "category": str(doc.get("category") or "General")[:60],
         "source": str(doc.get("source") or "Restored Archive")[:120],
         "author": str(doc.get("author") or "Editorial Desk")[:100],
@@ -653,7 +666,9 @@ def _record_unlearned_history_entry(doc: Optional[Dict[str, Any]], strategy: str
         "fake_probability": round(float(doc.get("fake_probability") or 0.5), 4),
         "tag": str(doc.get("tag") or "UNLEARNED")[:40],
         "original_status": str(doc.get("status") or "BLOCKED_HIGH_RISK_FAKE")[:40],
-        "unlearned_strategy": str(strategy or "algorithm_4_hybrid"),
+        "unlearned_strategy": str(strategy or "algorithm_6_proposed_hybrid"),
+        "unlearn_origin": str(unlearn_origin or "ADMIN_MANUAL_UNLEARN"),
+        "model_influence_status": "0.0000% (Isolated Vault Only)",
         "proof_hash": str(proof_hash or ""),
         "unlearned_at": now(),
         "restored": False,
@@ -1354,21 +1369,23 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
         )
     except Exception:
         pass
-    if not verdict.get("skip_ml_enrollment") and tag not in ("FUTURE_WATCH", "HALF_TRUTH"):
+    # Only enroll verified PUBLISHED articles at submission time so unverified rumors / uncertain
+    # items never pollute active ML weights prior to editorial verification.
+    should_enroll_now = (status == "PUBLISHED") and not verdict.get("skip_ml_enrollment") and tag not in ("FUTURE_WATCH", "HALF_TRUTH")
+    if should_enroll_now:
         try:
-            lbl = 1 if float(verdict.get("fake_probability") or 0.05) >= 0.50 else 0
             multi_model_suite.online_learn_article(
                 sample_id=sample_id,
                 title=payload.title,
                 text=payload.text,
-                label=lbl,
+                label=0,
                 category=effective_category,
                 refit_sisa=True,
                 refit_baseline=False,
             )
         except Exception:
             pass
-    doc_enrolled_in_ml = not verdict.get("skip_ml_enrollment") and tag not in ("FUTURE_WATCH", "HALF_TRUTH")
+    doc_enrolled_in_ml = should_enroll_now
     if status == "PUBLISHED":
         try:
             vector_store.index_live_dispatch(
@@ -1638,7 +1655,8 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force:
                 "created_at": now()
             }
             news_col.insert_one(doc)
-            synced_batch_docs.append(doc)
+            if status == "PUBLISHED":
+                synced_batch_docs.append(doc)
             if status == "PUBLISHED" and synced_count < 5:
                 try:
                     vector_store.index_live_dispatch(
@@ -3329,7 +3347,7 @@ def execute_batch_unlearning(payload: BatchUnlearningRequest, background_tasks: 
     retain_pct = round(float(exec_row.get("retain_accuracy_after", 0.90)) * 100.0, 2)
     proof_hash = _next_chained_proof_hash(",".join(sample_ids), strategy, res_inf)
     for b_doc in batch_docs:
-        _record_unlearned_history_entry(b_doc, strategy=strategy, proof_hash=proof_hash)
+        _record_unlearned_history_entry(b_doc, strategy=strategy, proof_hash=proof_hash, unlearn_origin="BATCH_ADMIN_UNLEARN")
 
     purge_summary = _hard_delete_target_from_all_stores(
         sample_ids=sample_ids,
@@ -3488,7 +3506,15 @@ def restore_unlearned_article(identifier: str, background_tasks: BackgroundTasks
     nid = str(entry.get("news_id") or f"NEWS_{uuid.uuid4().hex[:8].upper()}")
     sid = str(entry.get("sample_id") or nid)
     title = str(entry.get("title") or "Restored News Dispatch")
-    text = str(entry.get("text") or title)
+    text = str(entry.get("text") or "")
+    if not text and entry.get("payload_z"):
+        try:
+            import base64
+            import zlib
+            text = zlib.decompress(base64.b64decode(str(entry["payload_z"]))).decode("utf-8", errors="ignore")
+        except Exception:
+            text = title
+    text = text or title
 
     unlearning_engine.remove_tombstones(identifiers=[nid, sid], titles=[title])
 

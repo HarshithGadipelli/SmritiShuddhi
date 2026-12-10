@@ -3457,15 +3457,19 @@ async function loadUnlearnedHistory() {
       const nid = item.news_id || item.sample_id || '';
       const ts = (item.unlearned_at || '').slice(0, 19).replace('T', ' ');
       const isRestored = Boolean(item.restored);
+      const origin = item.unlearn_origin || 'ADMIN_MANUAL_UNLEARN';
+      const originBadge = origin === 'MODEL_AUTO_UNLEARN'
+        ? `<span class="badge-pill badge-purple">🤖 Model Auto-Unlearn</span>`
+        : (origin === 'BATCH_ADMIN_UNLEARN' ? `<span class="badge-pill badge-cyan">⚡ Batch Unlearn</span>` : `<span class="badge-pill badge-cyan">🛡️ Admin Unlearn</span>`);
       const statusBadge = isRestored
         ? `<span class="badge-pill badge-green">RESTORED (${escapeHtml(item.restored_status || 'ACTIVE')})</span>`
-        : `<span class="badge-pill badge-amber">PURGED (0% WEIGHT)</span>`;
+        : `<span class="badge-pill badge-amber">0.0000% MODEL INFLUENCE</span>`;
       const actionBtn = isRestored
         ? `<span class="badge-pill badge-green">Restored</span>`
         : `<button type="button" class="btn btn-primary btn-xs" onclick="restoreUnlearnedArticle('${escapeAttr(nid)}', this)">♻️ Restore Article</button>`;
       return `
         <tr>
-          <td><code>${escapeHtml(ts || 'Recent')}</code></td>
+          <td><code>${escapeHtml(ts || 'Recent')}</code><br>${originBadge}</td>
           <td><strong>${escapeHtml(nid)}</strong><br><small>${escapeHtml(item.sample_id || '')}</small></td>
           <td><strong>${escapeHtml((item.title || 'Archived Article').slice(0, 56))}</strong><br><small>${escapeHtml(item.category || 'General')} • ${escapeHtml(item.source || 'Wire')}</small></td>
           <td><span class="badge-pill badge-cyan">${escapeHtml(item.unlearned_strategy || 'Hybrid')}</span></td>

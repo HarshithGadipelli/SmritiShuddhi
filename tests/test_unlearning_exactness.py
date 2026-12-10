@@ -232,10 +232,13 @@ def test_zero_egress_propagation_and_document_title():
 
 
 def test_unlearned_history_archive_and_restore():
-    """Verify unlearning archives a recoverable snapshot and restore clears tombstones & restores article."""
+    """Verify unlearning (manual + auto) archives an isolated compressed backup with ZERO model influence and clean restore."""
     from fastapi import BackgroundTasks
     from app.main import (
         news_col,
+        settings_col,
+        auto_unlearn_expired_fake_articles,
+        _compute_model_probe,
         _record_unlearned_history_entry,
         _load_unlearned_history,
         _save_unlearned_history,
@@ -248,34 +251,55 @@ def test_unlearned_history_archive_and_restore():
     nid = "NEWS_RESTORE_TEST_99"
     sid = "SYN_U_RESTORE99"
     title = "Restorable Official Corporate Test Release"
-    doc = {
-        "news_id": nid,
-        "sample_id": sid,
-        "title": title,
-        "text": "Dodla Dairy Limited corporate filing test verification body text.",
-        "category": "Banking & Economy",
-        "source": "Uploaded Document",
-        "author": "Editorial Tester",
-        "fake_probability": 0.14,
-        "tag": "REAL",
-        "status": "PUBLISHED",
-    }
-    _record_unlearned_history_entry(doc, strategy="algorithm_6_proposed_hybrid", proof_hash="abcd1234" * 4)
-    unlearning_engine.record_purged_ids([sid, nid])
-    unlearning_engine.record_purged_titles([title])
+    body = "Dodla Dairy Limited corporate filing test verification body text."
+    # Simulate an old BLOCKED_HIGH_RISK_FAKE item that triggers 24h MODEL_AUTO_UNLEARN
+    try:
+        news_col.insert_one({
+            "news_id": nid,
+            "sample_id": sid,
+            "title": title,
+            "text": body,
+            "category": "Banking & Economy",
+            "source": "Uploaded Document",
+            "author": "Editorial Tester",
+            "fake_probability": 0.85,
+            "tag": "FAKE",
+            "status": "BLOCKED_HIGH_RISK_FAKE",
+            "action_recommended": "FLAG_FOR_ADMIN_REVIEW_OR_REVOCATION",
+            "created_at": "2020-01-01T00:00:00+00:00",
+        })
+        ttl_res = auto_unlearn_expired_fake_articles(ttl_hours=1.0, dry_run=False)
+        assert nid in ttl_res.get("expired_news_ids", []), ttl_res
 
-    hist = get_unlearned_history()
-    assert any(it.get("news_id") == nid for it in hist.get("history", []))
+        # Confirm 0 residual influence on models while sitting in isolated backup vault
+        probe = _compute_model_probe(title, skip_resync=True)
+        assert probe.get("memorization_status") == "ZERO_RESIDUAL_MEMORIZATION", probe
+        assert float(probe.get("residual_influence_score", 1.0)) == 0.0, probe
+        assert probe.get("database_matches") == 0 and probe.get("svm_matrix_matches") == 0
 
-    res = restore_unlearned_article(nid, BackgroundTasks())
-    assert res["success"] is True and res["news_id"] == nid
-    assert sid not in set(unlearning_engine.get_purged_ids())
-    assert news_col.find_one({"news_id": nid}) is not None
+        hist = get_unlearned_history()
+        matched = [it for it in hist.get("history", []) if it.get("news_id") == nid]
+        assert len(matched) == 1, hist
+        assert matched[0].get("unlearn_origin") == "MODEL_AUTO_UNLEARN"
+        assert "payload_z" in matched[0] and "text" not in matched[0]
 
-    # Clean up test artifacts from SQLite/stores/history vault
-    _hard_delete_target_from_all_stores(sample_ids=[sid], news_ids=[nid], titles=[title], texts=[doc["text"]])
-    _save_unlearned_history([it for it in _load_unlearned_history() if it.get("news_id") != nid])
-    unlearning_engine.remove_tombstones([nid, sid], [title])
+        # Admin restores mistakenly auto-unlearned article cleanly
+        res = restore_unlearned_article(nid, BackgroundTasks())
+        assert res["success"] is True and res["news_id"] == nid
+        assert sid not in set(unlearning_engine.get_purged_ids())
+        assert news_col.find_one({"news_id": nid}) is not None
+        # Verify purged_tombstones setting also removed nid/sid
+        tomb_row = settings_col.find_one({"setting_key": "purged_tombstones"})
+        if tomb_row and tomb_row.get("setting_value"):
+            import json as _json
+            tomb_data = _json.loads(tomb_row["setting_value"])
+            assert sid not in tomb_data.get("ids", [])
+            assert nid not in tomb_data.get("ids", [])
+    finally:
+        # Clean up test artifacts from SQLite/stores/history vault
+        _hard_delete_target_from_all_stores(sample_ids=[sid], news_ids=[nid], titles=[title], texts=[body])
+        _save_unlearned_history([it for it in _load_unlearned_history() if it.get("news_id") != nid])
+        unlearning_engine.remove_tombstones([nid, sid], [title])
 
 
 if __name__ == "__main__":
