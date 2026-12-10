@@ -225,6 +225,20 @@ def test_official_corporate_document_accuracy():
     )
     assert atm_hoax["prediction"] == "FAKE" and atm_hoax["fake_probability"] >= 0.70, atm_hoax
 
+    sc_ruling = execute_hybrid_inference(
+        title="Supreme Court Bars Thiruparankundram Sikandar Dargah From Hoisting Flag At Disputed Tree For Urs Festival",
+        text=(
+            "On December 10, 2026, the Supreme Court barred the Thiruparankundram Sikandar Badushah Dargah in Madurai "
+            "from hoisting its ceremonial flag at a disputed tree outside the dargah for the Urs and Sandanakoodu "
+            "festivals, while permitting the festivals and banning animal sacrifice or non-vegetarian food on the hill."
+        ),
+        source="Independent Reporter",
+        author="Legal Correspondent",
+        fast_mode=True,
+    )
+    assert sc_ruling["prediction"] == "REAL" and sc_ruling["risk_band"] == "LOW_RISK_FACTUAL", sc_ruling
+    assert sc_ruling["subclaim_analysis"]["is_half_truth"] is False, sc_ruling["subclaim_analysis"]
+
 
 def test_zero_egress_propagation_and_document_title():
     """Verify WebsitePropagationTracker triggers zero SQL find() scans and PDF title heuristic skips raw CIN header lines."""

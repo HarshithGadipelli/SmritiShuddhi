@@ -1646,8 +1646,12 @@ function renderScanResult(data) {
       : '';
     if (sub && sub.total_clauses_analyzed > 0) {
       const okClauses = (sub.verified_clauses || []).map(c => `<div style="color: var(--accent-green);">✓ Verified: "${escapeHtml(c.clause)}"</div>`).join('');
-      const badClauses = (sub.contradicted_clauses || []).concat(sub.unverified_clauses || []).map(c => `<div style="color: var(--accent-crimson);">⚠️ Contested: "${escapeHtml(c.clause)}"</div>`).join('');
-      subBox.innerHTML = `<strong>🔬 Atomic Clause Check (${Math.round((sub.partial_truth_ratio || 0) * 100)}% Verified Clauses):</strong><div style="margin-top: 6px; display: flex; flex-direction: column; gap: 4px;">${okClauses}${badClauses}</div>${cfHtml}`;
+      const unvList = sub.unverified_clauses || [];
+      const contestedList = (sub.contradicted_clauses || []).concat(unvList.filter(c => c.status === 'UNVERIFIED_HIGH_SENSATIONALISM'));
+      const neutralList = unvList.filter(c => c.status !== 'UNVERIFIED_HIGH_SENSATIONALISM');
+      const badClauses = contestedList.map(c => `<div style="color: var(--accent-crimson);">⚠️ Contested: "${escapeHtml(c.clause)}"</div>`).join('');
+      const neutralClauses = neutralList.map(c => `<div style="color: var(--text-dim);">📝 Neutral Clause (No Contradiction): "${escapeHtml(c.clause)}"</div>`).join('');
+      subBox.innerHTML = `<strong>🔬 Atomic Clause Check (${Math.round((sub.partial_truth_ratio || 0) * 100)}% Verified Clauses):</strong><div style="margin-top: 6px; display: flex; flex-direction: column; gap: 4px;">${okClauses}${badClauses}${neutralClauses}</div>${cfHtml}`;
       subBox.style.display = 'block';
     } else if (cfHtml) {
       subBox.innerHTML = cfHtml;
@@ -3662,11 +3666,20 @@ async function openArticleModal(newsId) {
           });
           breakdownHtml += `</ul>`;
         }
-        const distorted = (subclaim.contradicted_clauses || []).concat(subclaim.unverified_clauses || []);
+        const unvModal = subclaim.unverified_clauses || [];
+        const distorted = (subclaim.contradicted_clauses || []).concat(unvModal.filter(c => c.status === 'UNVERIFIED_HIGH_SENSATIONALISM'));
+        const neutralModal = unvModal.filter(c => c.status !== 'UNVERIFIED_HIGH_SENSATIONALISM');
         if (distorted.length > 0) {
-          breakdownHtml += `<div style="color:#ef4444; font-weight:600; font-size:0.76rem; margin-top:4px;">⚠️ Distorted / Unsubstantiated Clauses:</div><ul style="margin:2px 0 6px 18px; padding:0; font-size:0.76rem;">`;
+          breakdownHtml += `<div style="color:#ef4444; font-weight:600; font-size:0.76rem; margin-top:4px;">⚠️ Distorted / Contested Clauses:</div><ul style="margin:2px 0 6px 18px; padding:0; font-size:0.76rem;">`;
           distorted.forEach(c => {
             breakdownHtml += `<li>"${escapeHtml(c.clause)}" <span style="opacity:0.7;">— ${escapeHtml(c.reason || c.source || 'Alarmist Framing')}</span></li>`;
+          });
+          breakdownHtml += `</ul>`;
+        }
+        if (neutralModal.length > 0) {
+          breakdownHtml += `<div style="color:var(--text-dim); font-weight:600; font-size:0.76rem; margin-top:4px;">📝 Contextual Clauses (No Contradiction):</div><ul style="margin:2px 0 6px 18px; padding:0; font-size:0.76rem; opacity:0.85;">`;
+          neutralModal.forEach(c => {
+            breakdownHtml += `<li>"${escapeHtml(c.clause)}"</li>`;
           });
           breakdownHtml += `</ul>`;
         }

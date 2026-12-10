@@ -925,8 +925,10 @@ class SubClaimDecompositionEngine:
         anomaly_engine: Any
     ) -> Dict[str, Any]:
         combined = f"{title}. {text}".strip()
-        raw_clauses = re.split(r'[,;\.\n]+|\b(?:and|but|however|while|although)\b', combined, flags=re.IGNORECASE)
-        clauses = [c.strip() for c in raw_clauses if len(c.strip().split()) >= 3]
+        # Protect "Month Day, Year" commas (e.g., "December 10, 2026") from fragment splitting
+        protected = re.sub(r'(\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}),\s+(\d{4}\b)', r'\1 \2', combined, flags=re.IGNORECASE)
+        raw_clauses = re.split(r'[;\.\n]+|\b(?:but|however|although|meanwhile|whereas|despite|while)\b', protected, flags=re.IGNORECASE)
+        clauses = [c.strip() for c in raw_clauses if len(c.strip().split()) >= 4]
 
         if not clauses:
             clauses = [combined]
@@ -967,12 +969,12 @@ class SubClaimDecompositionEngine:
                     })
                 continue
 
-            # 3. Check for obvious sensationalism / alarmism markers vs grounded factual premises
+            # 3. Check for obvious sensationalism / panic hoax markers (never flag normal judicial/policy rulings)
             has_panic = bool(re.search(
-                r'\b(panic|midnight|curfew|ban(?:s|ned|ning)?|freeze|emergency|destroy|secret\s+(?:exposed|order)|alert|forward before|share before|overnight lockdown|evacuated tonight|permanently\s+(?:grounded|closed|suspended|sealed|banned)|(?:flights?|airspace)\s+(?:worldwide\s+)?(?:are\s+)?(?:permanently\s+)?(?:grounded|closed|shut)|shut(?:s|ting)?\s+down\s+(?:globally|worldwide|overnight)|unverified\s+(?:social\s+)?posts?|total\s+blackout)\b',
+                r'\b(panic|midnight|curfew|emergency\s+(?:lockdown|alert|warning)|destroy|secret\s+(?:exposed|order|ban)|urgent\s+alert|forward\s+before|share\s+before|overnight\s+lockdown|evacuated\s+tonight|bank(?:ing)?\s+freeze|freeze\s+(?:all\s+)?bank\s+accounts?|banned?\s+(?:all\s+ott|all\s+satellites|overnight|worldwide|forever|tonight)|permanently\s+(?:grounded|closed|sealed|banned)|(?:flights?|airspace|satellites?)\s+(?:worldwide\s+)?(?:are\s+)?(?:permanently\s+)?(?:grounded|closed|shut|banned)|shut(?:s|ting)?\s+down\s+(?:globally|worldwide|overnight)|unverified\s+(?:social\s+)?posts?|total\s+blackout)\b',
                 clause_lower,
             ))
-            has_entity_or_anchor = bool(re.search(r'\b(?:isro|rbi|pib|imd|who|un|nato|unesco|nasa|sebi|bse|nse|icc|fifa|bcci|cbfc|india|delhi|hyderabad|mumbai|london|tokyo|washington|government|ministry|supreme court|parliament|festival|released|announced|signed|reported|limited|board|auditors|regulation|ebitda|revenue|profit|dividend|company|dairy|bank|university|hospital)\b', clause_lower))
+            has_entity_or_anchor = bool(re.search(r'\b(?:isro|rbi|pib|imd|who|un|nato|unesco|nasa|sebi|bse|nse|icc|fifa|bcci|cbfc|india|delhi|hyderabad|madurai|chennai|mumbai|london|tokyo|washington|government|ministry|supreme court|high court|court|bench|ruling|order|parliament|festival|dargah|temple|municipal|district|released|announced|barred|permitting|signed|reported|limited|board|auditors|regulation|ebitda|revenue|profit|dividend|company|dairy|bank|university|hospital)\b', clause_lower))
             if has_panic:
                 unverified_clauses.append({
                     "clause": clause,
