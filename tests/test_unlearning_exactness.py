@@ -362,6 +362,111 @@ def test_unlearned_history_archive_and_restore():
         unlearning_engine.remove_tombstones([nid, sid], [title])
 
 
+def test_submissions_dynamic_count_edit_reverify_and_multidomain():
+    """Verify dynamic per-author submission counts, post-publish edit fake detection & quarantine, 13-class routing, and justified XAI statements."""
+    from fastapi import BackgroundTasks
+    from app.main import (
+        news_col,
+        get_user_submissions,
+        update_news_article,
+        NewsUpdateRequest,
+        _invalidate_api_caches,
+        _hard_delete_target_from_all_stores,
+        multi_model_suite,
+        execute_hybrid_inference,
+    )
+    from app.retrieval.news_feed import categorize_headline
+
+    # 1. Universal 13-class classification accuracy check
+    assert categorize_headline("ICMR releases dengue clinical vaccine protocol", "National hospital immunization guidelines issued.") == "Health & Medical"
+    assert categorize_headline("Delhi AQI pollution rises while green hydrogen solar targets accelerate", "Carbon emission report published.") == "Environment & Climate"
+    assert categorize_headline("Supreme Court constitutional bench hears arbitration petition", "High Court judgment upheld in tribunal appeal.") == "Legal & Judiciary"
+    assert categorize_headline("NTA announces JEE and UPSC university scholarship exam schedule", "CBSE syllabus and placement guidelines released.") == "Education & Jobs"
+    assert categorize_headline("Hyderabad municipal corporation starts metro rail drainage upgrade", "District collector reviewed local ward water supply.") == "Local & Civic"
+
+    # 2. Justified verdict statement + 21-track metrics inside fusion output
+    inf = execute_hybrid_inference(
+        title="ICMR publishes updated clinical immunization protocol for public hospitals",
+        text="Ministry of Health and Family Welfare confirmed phased rollout across medical colleges with standard safety checks.",
+        source="PIB Fact Check",
+        author="Health Desk",
+        fast_mode=True,
+    )
+    assert inf["xai"].get("justified_verdict_statement"), inf["xai"]
+    ms = inf["xai"].get("metrics_summary", {})
+    assert ms.get("active_tracks") == 21 and "hsdi" in ms and "ece" in ms, ms
+
+    # 3. Dynamic per-author submissions count + post-publish altered fake quarantine
+    nid = "NEWS_EDIT_QUARANTINE_01"
+    sid = "SYN_U_EDITQ_01"
+    orig_title = "Chennai civic water supply maintenance completed ahead of schedule"
+    orig_body = "Local engineers restored full pipeline pressure across southern wards without disruption."
+    fake_title = "URGENT SECRET SHOCK! FREEZE ALL BANK ACCOUNTS ATM CLOSING NATIONWIDE TONIGHT!"
+    fake_body = "Forward to 10 groups immediately! Government ordering midnight banking shutdown and currency seizure before deleted!"
+    author_unique = "UniqueReporter_VerifyCount_91"
+
+    try:
+        before_cnt = len(get_user_submissions(author=author_unique)["submissions"])
+        assert before_cnt == 0, "Expected zero unrelated submissions for new author (no 35-article fallback)"
+
+        news_col.insert_one({
+            "news_id": nid,
+            "sample_id": sid,
+            "title": orig_title,
+            "text": orig_body,
+            "category": "Local & Civic",
+            "source": "District Bulletin",
+            "author": author_unique,
+            "is_user_submission": True,
+            "fake_probability": 0.12,
+            "real_probability": 0.88,
+            "risk_band": "LOW_RISK_FACTUAL",
+            "tag": "REAL",
+            "status": "PUBLISHED",
+            "created_at": "2026-12-10T10:00:00+00:00",
+        })
+        _invalidate_api_caches()
+        after_sub = get_user_submissions(author=author_unique)
+        assert after_sub["count"] == 1 and len(after_sub["submissions"]) == 1, after_sub
+
+        # Enroll old published version into ML model, then simulate Citizen editing it to inject FAKE news while requesting status="PUBLISHED"
+        multi_model_suite.online_learn_article(
+            sample_id=sid,
+            title=orig_title,
+            text=orig_body,
+            category="Local & Civic",
+            label=0,
+            refit_sisa=False,
+            refit_baseline=False,
+        )
+        assert sid in multi_model_suite.cholesky_engine.sample_id_to_idx
+
+        edit_res = update_news_article(
+            nid,
+            NewsUpdateRequest(
+                title=fake_title,
+                text=fake_body,
+                status="PUBLISHED",
+                reverify=True,
+                editor_role="CITIZEN",
+                force_status=False,
+            ),
+            BackgroundTasks(),
+        )
+        assert edit_res["reverified"] is True
+        assert edit_res["alteration_flagged_fake"] is True, edit_res
+        assert edit_res["article"]["status"] == "BLOCKED_HIGH_RISK_FAKE", edit_res["article"]["status"]
+        assert sid not in multi_model_suite.cholesky_engine.sample_id_to_idx
+    finally:
+        _hard_delete_target_from_all_stores(
+            sample_ids=[sid],
+            news_ids=[nid],
+            titles=[orig_title, fake_title],
+            texts=[orig_body, fake_body],
+        )
+        _invalidate_api_caches()
+
+
 if __name__ == "__main__":
     test_unified_524d_tensor_and_indic_phonetic()
     test_single_and_batch_cholesky_woodbury_exactness()
@@ -372,4 +477,5 @@ if __name__ == "__main__":
     test_official_corporate_document_accuracy()
     test_zero_egress_propagation_and_document_title()
     test_unlearned_history_archive_and_restore()
+    test_submissions_dynamic_count_edit_reverify_and_multidomain()
     print("ALL_EXACTNESS_AND_ARCHITECTURE_TESTS_PASSED")

@@ -21,6 +21,10 @@ logger = logging.getLogger("NewsFeedService")
 TOPIC_IMAGE_MAP = {
     "Science & Space": "https://images.unsplash.com/photo-1517976487502-5f715f333333?auto=format&fit=crop&w=800&q=80",
     "Space": "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=800&q=80",
+    "Health & Medical": "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=800&q=80",
+    "Environment & Climate": "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=800&q=80",
+    "Legal & Judiciary": "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=800&q=80",
+    "Education & Jobs": "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=800&q=80",
     "Weather & Safety": "https://images.unsplash.com/photo-1534088568595-a066f410bcda?auto=format&fit=crop&w=800&q=80",
     "Weather": "https://images.unsplash.com/photo-1516912481808-3406841bd33c?auto=format&fit=crop&w=800&q=80",
     "Banking & Economy": "https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?auto=format&fit=crop&w=800&q=80",
@@ -30,6 +34,7 @@ TOPIC_IMAGE_MAP = {
     "Sports": "https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&w=800&q=80",
     "World News": "https://images.unsplash.com/photo-1526470608268-f674ce90ebd4?auto=format&fit=crop&w=800&q=80",
     "Entertainment & Cinema": "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=800&q=80",
+    "Local & Civic": "https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=800&q=80",
     "General": "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=800&q=80"
 }
 
@@ -207,25 +212,112 @@ def clean_html(raw_html: str) -> str:
     return re.sub(r'\s+', ' ', clean).strip()
 
 
+def _has_any_kw(content: str, regex_terms: List[str], unicode_terms: Optional[List[str]] = None) -> bool:
+    for kw in regex_terms:
+        if re.search(rf"\b{re.escape(kw)}\b", content):
+            return True
+    if unicode_terms:
+        for kw in unicode_terms:
+            if kw in content:
+                return True
+    return False
+
+
 def categorize_headline(title: str, text: str) -> str:
-    """Determines realistic newspaper category based on keyword heuristics across corporate, news & docs."""
+    """Determines realistic 13-class newspaper category across corporate, scientific, legal, health, civic & regional news."""
     content = f"{title} {text}".lower()
-    if any(k in content for k in ['space', 'isro', 'nasa', 'satellite', 'moon', 'lunar', 'orbit', 'astronomy', 'telescope', 'अंतरिक्ष', 'इसरो', 'चंद्रयान', 'ఉపగ్రహం']):
+
+    if _has_any_kw(
+        content,
+        ['space', 'isro', 'nasa', 'satellite', 'moon', 'lunar', 'orbit', 'astronomy', 'telescope', 'gaganyaan', 'chandrayaan', 'launch vehicle', 'physics', 'quantum', 'CERN'],
+        ['अंतरिक्ष', 'इसरो', 'चंद्रयान', 'ఉపగ్రహం', 'అంతరిక్షం']
+    ):
         return "Science & Space"
-    if any(k in content for k in ['rbi', 'bank', 'rupee', 'stock', 'stocks', 'share', 'shares', 'nse', 'bse', 'sebi', 'lodr', 'sensex', 'nifty', 'dodla', 'ebitda', 'dividend', 'quarter', 'unaudited', 'financial results', 'limited', 'market', 'inflation', 'economy', 'gdp', 'tariff', 'diesel', 'rate', 'profit', 'earnings', 'revenue', 'रुपया', 'बैंक', 'अर्थव्यवस्था', 'బడ్జెట్', 'రూపాయి']):
-        return "Banking & Economy"
-    if any(k in content for k in ['imd', 'heatwave', 'rain', 'rainfall', 'monsoon', 'drizzle', 'shower', 'temperature', 'cyclone', 'storm', 'weather', 'flood', 'मौसम', 'गर्मी', 'बारिश', 'मानसून', 'వర్షం', 'వాతావరణం']):
+
+    if _has_any_kw(
+        content,
+        ['supreme court', 'high court', 'verdict', 'judgment', 'bench', 'petition', 'tribunal', 'bail', 'constitutional', 'litigation', 'arbitration', 'bar council', 'advocate', 'fir', 'sebi order', 'lawsuit', 'judiciary', 'justice', 'legal'],
+        ['सुप्रीम कोर्ट', 'हाईकोर्ट', 'अदालत', 'याचिका', 'फैसला', 'న్యాయస్థానం', 'తీర్పు', 'సుప్రీంకోర్టు']
+    ):
+        return "Legal & Judiciary"
+
+    if _has_any_kw(
+        content,
+        ['health', 'medical', 'hospital', 'vaccine', 'icmr', 'who', 'clinical', 'disease', 'pharma', 'doctor', 'aiims', 'cancer', 'diabetes', 'outbreak', 'virus', 'ayushman', 'nutrition', 'surgery', 'medicine'],
+        ['स्वास्थ्य', 'अस्पताल', 'टीका', 'बीमारी', 'आरोग्य', 'ఆరోగ్యం', 'ఆసుపత్రి', 'వ్యాక్సిన్']
+    ):
+        return "Health & Medical"
+
+    if _has_any_kw(
+        content,
+        ['climate', 'environment', 'carbon', 'emission', 'glacier', 'wildfire', 'pollution', 'aqi', 'wildlife', 'forest', 'biodiversity', 'renewable', 'solar', 'green hydrogen', 'net zero', 'ecological', 'deforestation'],
+        ['पर्यावरण', 'जलवायु', 'प्रदूषण', 'पर्यावरण', 'వాతావరణ మార్పు', 'కాలుష్యం', 'అటవీ']
+    ):
+        return "Environment & Climate"
+
+    if _has_any_kw(
+        content,
+        ['ugc', 'cbse', 'ncert', 'nta', 'jee', 'neet', 'upsc', 'ssc', 'university', 'college', 'school', 'exam', 'syllabus', 'scholarship', 'placement', 'unemployment', 'hiring', 'recruitment', 'jobs', 'campus'],
+        ['शिक्षा', 'परीक्षा', 'विश्वविद्यालय', 'नौकरी', 'रोजगार', 'విద్య', 'పరీక్ష', 'ఉద్యోగం']
+    ):
+        return "Education & Jobs"
+
+    if _has_any_kw(
+        content,
+        ['imd', 'heatwave', 'rain', 'rainfall', 'monsoon', 'drizzle', 'shower', 'temperature', 'cyclone', 'storm', 'weather', 'flood', 'landslide', 'earthquake', 'tsunami', 'disaster'],
+        ['मौसम', 'गर्मी', 'बारिश', 'मानसून', 'चक्रवात', 'వర్షం', 'వాతావరణం', 'తుఫాను', 'వరదలు']
+    ):
         return "Weather & Safety"
-    if any(k in content for k in ['ai', 'tech', 'software', 'google', 'microsoft', 'algorithm', 'cyber', 'chip', 'model', 'computing', 'तकनीक', 'सॉफ्टवेयर', 'సాంకేతిక']):
+
+    if _has_any_kw(
+        content,
+        ['rbi', 'bank', 'rupee', 'stock', 'stocks', 'share', 'shares', 'nse', 'bse', 'sebi', 'lodr', 'sensex', 'nifty', 'dodla', 'ebitda', 'dividend', 'quarter', 'unaudited', 'financial results', 'limited', 'market', 'inflation', 'economy', 'gdp', 'tariff', 'diesel', 'gold price', 'profit', 'earnings', 'revenue', 'gst', 'repo rate'],
+        ['रुपया', 'बैंक', 'अर्थव्यवस्था', 'शेयर', 'महंगाई', 'బడ్జెట్', 'రూపాయి', 'ఆర్థిక']
+    ):
+        return "Banking & Economy"
+
+    if _has_any_kw(
+        content,
+        ['ai', 'artificial intelligence', 'tech', 'software', 'google', 'microsoft', 'algorithm', 'cyber', 'chip', 'semiconductor', 'model', 'computing', 'cloud', '5g', '6g', 'llm', 'robotics', 'quantum computing'],
+        ['तकनीक', 'सॉफ्टवेयर', 'साइबर', 'कृत्रिम बुद्धिमत्ता', 'సాంకేతిక', 'కృత్రిమ మేధస్సు']
+    ):
         return "Technology & AI"
-    if any(k in content for k in ['court', 'minister', 'government', 'scheme', 'pib', 'election', 'parliament', 'law', 'supreme', 'fssai', 'compliance', 'statutory', 'सरकार', 'सुप्रीम कोर्ट', 'योजना', 'ప్రభుత్వం', 'తీర్పు']):
+
+    if _has_any_kw(
+        content,
+        ['minister', 'government', 'scheme', 'pib', 'election', 'eci', 'parliament', 'lok sabha', 'rajya sabha', 'cabinet', 'law', 'bill', 'fssai', 'compliance', 'statutory', 'ministry', 'policy'],
+        ['सरकार', 'योजना', 'संसद', 'चुनाव', 'ప్రభుత్వం', 'ఎన్నికలు', 'పథకం']
+    ):
         return "Governance & Policy"
-    if any(k in content for k in ['film', 'movie', 'cinema', 'bollywood', 'tollywood', 'hollywood', 'oscar', 'actor', 'actress', 'director', 'box office', 'netflix', 'ott', 'cbfc', 'फ़िल्म', 'सिनेमा', 'సినిమా']):
+
+    if _has_any_kw(
+        content,
+        ['film', 'movie', 'cinema', 'bollywood', 'tollywood', 'hollywood', 'oscar', 'actor', 'actress', 'director', 'box office', 'netflix', 'ott', 'cbfc', 'music', 'festival', 'concert'],
+        ['फ़िल्म', 'सिनेमा', 'अभिनेता', 'సినిమా', 'నటుడు']
+    ):
         return "Entertainment & Cinema"
-    if any(k in content for k in ['cricket', 'ipl', 'bcci', 'match', 'tournament', 'fifa', 'olympic', 'badminton', 'hockey', 'sport', 'wicket', 'runs']):
+
+    if _has_any_kw(
+        content,
+        ['cricket', 'ipl', 'bcci', 'match', 'tournament', 'fifa', 'olympic', 'badminton', 'hockey', 'sport', 'wicket', 'runs', 'football', 'tennis', 'chess', 'athlete', 'medal'],
+        ['क्रिकेट', 'मैच', 'ओलंपिक', 'खेल', 'క్రికెట్', 'క్రీడలు']
+    ):
         return "Sports"
-    if any(k in content for k in ['us', 'china', 'un', 'nato', 'europe', 'iran', 'ukraine', 'russia', 'diplomatic', 'geopolit', 'global', 'summit', 'treaty', 'border', 'embassy', 'विदेश', 'चीन', 'అమెరికా']):
+
+    if _has_any_kw(
+        content,
+        ['us', 'usa', 'china', 'un', 'united nations', 'nato', 'europe', 'iran', 'ukraine', 'russia', 'diplomatic', 'geopolit', 'global', 'summit', 'treaty', 'border', 'embassy', 'g20', 'brics', 'middle east'],
+        ['विदेश', 'चीन', 'अंतर्राष्ट्रीय', 'అమెరికా', 'చైనా', 'ప్రపంచం']
+    ):
         return "World News"
+
+    if _has_any_kw(
+        content,
+        ['municipal', 'corporation', 'panchayat', 'collector', 'district', 'metro rail', 'water supply', 'traffic', 'civic', 'hyderabad', 'bengaluru', 'mumbai', 'chennai', 'delhi', 'kolkata', 'pune', 'madurai', 'ward'],
+        ['नगर निगम', 'जिला', 'स्थानीय', 'జిల్లా', 'మున్సిపల్', 'స్థానిక']
+    ):
+        return "Local & Civic"
+
     return "General"
 
 

@@ -441,9 +441,60 @@ class EnsembleFusionLayer:
             prediction = "UNCERTAIN"
             action_recommended = "MONITOR_USER_FEEDBACK"
 
+        # Explicit Justified Verdict Statement & Multi-Track Quantitative Metrics Summary
+        pillar_pairs = [
+            ("Content", s_content),
+            ("Context", s_context),
+            ("Knowledge", s_knowledge),
+            ("Propagation", s_propagation),
+            ("Source", s_source),
+        ]
+        top_pillar_name, top_pillar_val = max(pillar_pairs, key=lambda kv: kv[1])
+        primary_reason = xai_factors[0] if xai_factors else "Balanced 5-pillar ensemble verification completed."
+        if contradictions:
+            reason_clause = f"Chronological/entity contradiction flagged ({str(contradictions[0])[:110]})."
+        elif quant_res.get("has_anomaly"):
+            reason_clause = f"Quantitative bounds anomaly flagged ({quant_res.get('anomaly_severity', 'HIGH')})."
+        elif sub_res.get("is_half_truth"):
+            reason_clause = (
+                f"Atomic sub-claim split found {len(sub_res.get('verified_clauses') or [])} verified vs "
+                f"{len(sub_res.get('contradicted_clauses') or []) + len(sub_res.get('unverified_clauses') or [])} contested/unverified clauses."
+            )
+        else:
+            reason_clause = primary_reason
+
+        justified_verdict_statement = (
+            f"[{prediction} | P_fake={fake_prob*100:.1f}%, Real={real_prob*100:.1f}%] "
+            f"Primary driver: {top_pillar_name} pillar ({top_pillar_val:.3f}); "
+            f"Evidence={evidence_status}; Calibration ECE={ece_est:.4f}, Brier={brier_score:.4f}. "
+            f"Justification: {reason_clause}"
+        )
+
+        metrics_summary = {
+            "fake_probability": fake_prob,
+            "real_probability": real_prob,
+            "s_content": round(float(s_content), 4),
+            "s_context": round(float(s_context), 4),
+            "s_knowledge": round(float(s_knowledge), 4),
+            "s_propagation": round(float(s_propagation), 4),
+            "s_source": round(float(s_source), 4),
+            "hsdi": round(float(just_res.get("hsdi", 0.0)), 4),
+            "shannon_entropy_bits": round(float(just_res.get("shannon_entropy_bits", 0.0)), 4),
+            "ttr": round(float(just_res.get("lexical_diversity_ttr", 0.0)), 4),
+            "eppi": round(float(just_res.get("eppi", 0.0)), 4),
+            "cci": round(float(just_res.get("claim_criticality_index", 0.0)), 4),
+            "ead": round(float(just_res.get("ead", 0.0)), 4),
+            "ece": ece_est,
+            "brier_score": brier_score,
+            "epistemic_uncertainty": round(epistemic_std, 4),
+            "active_tracks": 21,
+        }
+
         # Construct comprehensive Explainable AI (XAI) report across all 5 aspects
         xai_report = {
             "primary_verdict_factors": xai_factors,
+            "justified_verdict_statement": justified_verdict_statement,
+            "metrics_summary": metrics_summary,
             "stylistic_analysis": {
                 "s_style": s_content,
                 "s_content": s_content,

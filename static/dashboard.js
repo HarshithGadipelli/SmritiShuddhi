@@ -229,6 +229,10 @@ document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     syncLiveNews(true);
   }, 1400);
+  // Periodic silent live-wire refresh every 5 minutes so breaking news ticker stays current
+  setInterval(() => {
+    loadPublishedNews(true);
+  }, 300000);
 });
 
 // ==========================================================================
@@ -596,6 +600,9 @@ function updateUserUI() {
   if (authorInput) {
     authorInput.placeholder = `Reporter name (defaults to ${state.currentUser.name || 'Reporter'} if left blank)`;
   }
+  if (typeof loadUserSubmissions === 'function') {
+    loadUserSubmissions();
+  }
 }
 
 function switchUserRole(role) {
@@ -898,9 +905,10 @@ function renderBreakingNewsTicker() {
   }).join('');
 }
 
-async function loadPublishedNews() {
+async function loadPublishedNews(bustCache = false) {
   try {
-    const res = await fetch('/api/v1/news');
+    const url = bustCache ? `/api/v1/news?nocache=1&_=${Date.now()}` : '/api/v1/news';
+    const res = await fetch(url);
     const data = await res.json();
     state.allNews = deduplicateArticles(data.news || []);
     renderNewsWire();
@@ -1098,7 +1106,7 @@ async function syncLiveNews(silent = false) {
     const srcStr = (data.sources_used && data.sources_used.length) ? data.sources_used.join(', ') : 'Live Wire';
     logTerminal('SYNC_COMPLETE', `Ingested & verified ${data.synced_count} fresh wire articles from ${srcStr}.`);
     
-    await loadPublishedNews();
+    await loadPublishedNews(true);
 
     if (!silent && typeof showToast === 'function') {
       if (data.synced_count > 0) {
@@ -1621,13 +1629,25 @@ function renderScanResult(data) {
       confVal.className = 'gauge-value accent-crimson';
     }
     if (expTitle) expTitle.innerText = 'Editorial Status: Blocked by Platform Safety Standards';
-    if (expText) expText.innerHTML = `${escapeHtml(data.message || 'Our verification engine detected false or manipulative claims. This article has been quarantined and blocked from public distribution.')}<div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;"><button class="btn btn-secondary btn-xs" onclick="switchTab('submissions')">📁 View in Citizen Submissions</button><button class="btn btn-crimson btn-xs" onclick="sendToWorkbench('${data.news_id}')">⚡ Machine Unlearning Workbench</button></div>`;
+    if (expText) {
+      const unblockAct = isAdmin
+        ? `<button class="btn btn-crimson btn-xs" onclick="sendToWorkbench('${data.news_id}')">⚡ Machine Unlearning Workbench</button>`
+        : `<button class="btn btn-amber btn-xs" onclick="requestRemovalByNewsId('${data.news_id}')">🚩 Request for Unlearn</button>`;
+      expText.innerHTML = `${escapeHtml(data.message || 'Our verification engine detected false or manipulative claims. This article has been quarantined and blocked from public distribution.')}<div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;"><button class="btn btn-secondary btn-xs" onclick="switchTab('submissions')">📁 View in My Submissions</button>${unblockAct}</div>`;
+    }
   }
 
   const bulletsEl = document.getElementById('citizenJustificationBullets');
   if (bulletsEl) {
-    const reasons = (data.xai && (data.xai.plain_english_summary || data.xai.primary_verdict_factors)) || [];
-    if (Array.isArray(reasons) && reasons.length > 0) {
+    const reasons = [];
+    if (data.xai && data.xai.justified_verdict_statement) {
+      reasons.push(data.xai.justified_verdict_statement);
+    }
+    const rawReasons = (data.xai && (data.xai.plain_english_summary || data.xai.primary_verdict_factors)) || [];
+    if (Array.isArray(rawReasons)) {
+      rawReasons.forEach(r => { if (reasons.length < 5 && !reasons.includes(r)) reasons.push(r); });
+    }
+    if (reasons.length > 0) {
       bulletsEl.innerHTML = reasons.slice(0, 5).map(r => `<li>${escapeHtml(r)}</li>`).join('');
       bulletsEl.style.display = 'block';
     } else {
@@ -1865,28 +1885,35 @@ function renderScanResult(data) {
 // ==========================================================================
 async function loadUserSubmissions() {
   try {
-    const author = state.currentUser ? state.currentUser.name : '';
-    const res = await fetch(`/api/v1/user/submissions?author=${encodeURIComponent(author)}`);
+    const isAdmin = (state.currentRole === 'ADMIN');
+    const author = isAdmin ? 'ALL' : (state.currentUser ? state.currentUser.name : '');
+    const res = await fetch(`/api/v1/user/submissions?author=${encodeURIComponent(author)}&_=${Date.now()}`);
     const data = await res.json();
     const subs = data.submissions || [];
+    state.userSubmissions = subs;
 
     const badge = document.getElementById('mySubmissionsCount');
-    if (badge) badge.innerText = subs.length;
+    if (badge) badge.innerText = (typeof data.count === 'number') ? data.count : subs.length;
 
     const container = document.getElementById('userSubmissionsGrid');
     if (!container) return;
 
     if (subs.length === 0) {
-      container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-dim);">You have not submitted any news articles yet. Use the Submit tab to upload stories or text documents.</div>`;
+      container.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-dim);">No dispatches submitted under "${escapeHtml(author || 'your profile')}" yet. Use Submit News & Scan to verify and publish stories — your live count updates automatically.</div>`;
       return;
     }
 
     container.innerHTML = subs.map(item => {
       let statusBadge = '<span class="badge-pill badge-green">PUBLISHED</span>';
+      const editBtn = `<button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openEditModal('${item.news_id}')" title="Edit & Re-Verify through 21 AI tracks">✏️ Edit &amp; Re-Verify</button>`;
+      const reqUnlearnBtn = `<button class="btn btn-amber btn-xs" onclick="event.stopPropagation(); requestRemovalByNewsId('${item.news_id}')" title="Submit Right-to-be-Forgotten Unlearn Request to Admin">🚩 Request for Unlearn</button>`;
+
       let actionButtons = `
         <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
           📜 Read Article
         </button>
+        ${editBtn}
+        ${reqUnlearnBtn}
       `;
 
       if (item.status === 'PENDING_ADMIN_REVIEW') {
@@ -1895,30 +1922,51 @@ async function loadUserSubmissions() {
           <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
             📜 Diagnostic Details
           </button>
+          ${editBtn}
+          ${reqUnlearnBtn}
         `;
       } else if (item.status === 'BLOCKED_HIGH_RISK_FAKE') {
         statusBadge = '<span class="badge-pill badge-crimson">BLOCKED FAKE NEWS</span>';
-        actionButtons = `
-          <button class="btn btn-crimson btn-xs" onclick="event.stopPropagation(); executeDirectUnlearnById('${item.news_id}')" title="Execute unlearning across 3 models">
-            ⚡ Unlearn Story
-          </button>
-          <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); sendToWorkbench('${item.news_id}')" title="Send to Unlearning Workbench">
-            🔬 Workbench
-          </button>
-          <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
-            📜 View Certificate
-          </button>
-        `;
+        if (isAdmin) {
+          actionButtons = `
+            <button class="btn btn-crimson btn-xs" onclick="event.stopPropagation(); executeDirectUnlearnById('${item.news_id}')" title="Admin Only: Execute exact unlearning across all engines">
+              ⚡ Unlearn Story
+            </button>
+            <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); sendToWorkbench('${item.news_id}')" title="Send to Unlearning Workbench">
+              🔬 Workbench
+            </button>
+            ${editBtn}
+            <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
+              📜 View Certificate
+            </button>
+          `;
+        } else {
+          actionButtons = `
+            ${reqUnlearnBtn}
+            ${editBtn}
+            <button class="btn btn-outline btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
+              📜 View Receipt
+            </button>
+          `;
+        }
       } else if (item.status === 'REVOKED_AND_UNLEARNED') {
         statusBadge = '<span class="badge-pill badge-purple" style="font-weight: 700;">⚡ UNLEARNED & PURGED (0.00% INFLUENCE)</span>';
-        actionButtons = `
-          <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
-            📜 View Certificate
-          </button>
-          <button class="btn btn-primary btn-xs" onclick="event.stopPropagation(); switchTab('admin'); switchAdminSubTab('audit'); const b = document.getElementById('ledgerTableBox'); if (b) b.scrollIntoView({behavior:'smooth'});">
-            ⚡ Audit Ledger
-          </button>
-        `;
+        if (isAdmin) {
+          actionButtons = `
+            <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
+              📜 View Certificate
+            </button>
+            <button class="btn btn-primary btn-xs" onclick="event.stopPropagation(); switchTab('admin'); switchAdminSubTab('audit'); const b = document.getElementById('ledgerTableBox'); if (b) b.scrollIntoView({behavior:'smooth'});">
+              ⚡ Audit Ledger
+            </button>
+          `;
+        } else {
+          actionButtons = `
+            <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
+              📜 View Erasure Receipt
+            </button>
+          `;
+        }
       }
 
       return `
@@ -3585,10 +3633,13 @@ async function openArticleModal(newsId) {
     const userRealEl = document.getElementById('userModalRealScore');
     const userRatEl = document.getElementById('userModalRationale');
     if (userRealEl) userRealEl.innerText = `${realPct}%`;
+    const xaiTop = article.xai || {};
     if (userRatEl) {
-      userRatEl.innerText = realPct >= 80 
-        ? "Verified against official public registries and wire services. Confirmed authentic factual reporting." 
-        : "Classified as unverified or contested dispatch. Editorial oversight review required.";
+      userRatEl.innerText = xaiTop.justified_verdict_statement || (
+        realPct >= 80
+          ? "Verified against official public registries and wire services. Confirmed authentic factual reporting."
+          : "Classified as unverified or contested dispatch. Editorial oversight review required."
+      );
     }
 
     // Admin Certificate (Full 5-Pillar XAI Transparency)
@@ -3632,6 +3683,9 @@ async function openArticleModal(newsId) {
 
     if (xaiBox) {
       let breakdownHtml = '';
+      if (xai.justified_verdict_statement) {
+        breakdownHtml += `<div style="margin-bottom:8px; padding:8px 10px; border-left:3px solid var(--accent-cyan); background:rgba(6,182,212,0.08); border-radius:4px; font-size:0.82rem;"><strong>📌 Justified Classification &amp; Metrics:</strong> ${escapeHtml(xai.justified_verdict_statement)}</div>`;
+      }
       if (factors && factors.length > 0) {
         breakdownHtml += `<div style="font-weight:700; color:var(--text-headline); margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
           <span>🔍 Multi-Aspect Synthesized Verdict Factors:</span>
@@ -3904,7 +3958,8 @@ async function openEditModal(newsId) {
     const authorInput = document.getElementById('editArticleAuthorInput');
     const textInput = document.getElementById('editArticleTextInput');
     const catSelect = document.getElementById('editArticleCategorySelect');
-    const statusSelect = document.getElementById('editArticleStatusSelect');
+  const statusSelect = document.getElementById('editArticleStatusSelect');
+    const reverifyCheck = document.getElementById('editReverifyCheck');
 
     if (idInput) idInput.value = article.news_id || newsId;
     if (sampleInput) sampleInput.value = article.sample_id || article.news_id || newsId;
@@ -3929,6 +3984,10 @@ async function openEditModal(newsId) {
 
     if (statusSelect) {
       statusSelect.value = article.status || 'PUBLISHED';
+    }
+    if (reverifyCheck) {
+      reverifyCheck.checked = true;
+      reverifyCheck.disabled = (state.currentRole !== 'ADMIN');
     }
 
     handleEditStatusChange();
@@ -3998,12 +4057,15 @@ async function handleSaveArticleEdit(event) {
     return;
   }
 
+  const isAdmin = (state.currentRole === 'ADMIN');
   const title = document.getElementById('editArticleTitleInput').value.trim();
   const category = document.getElementById('editArticleCategorySelect').value;
   const author = document.getElementById('editArticleAuthorInput').value.trim();
-  const status = document.getElementById('editArticleStatusSelect').value;
+  const statusSelect = document.getElementById('editArticleStatusSelect');
+  const status = (isAdmin && statusSelect) ? statusSelect.value : null;
   const text = document.getElementById('editArticleTextInput').value.trim();
-  const reverify = document.getElementById('editReverifyCheck').checked;
+  const reverifyEl = document.getElementById('editReverifyCheck');
+  const reverify = isAdmin ? (reverifyEl ? reverifyEl.checked : true) : true;
 
   const btnSave = document.getElementById('btnSaveArticleEdit');
   if (btnSave) {
@@ -4021,7 +4083,9 @@ async function handleSaveArticleEdit(event) {
         category,
         author,
         status,
-        reverify
+        reverify,
+        editor_role: state.currentRole,
+        force_status: isAdmin
       })
     });
 
@@ -4031,8 +4095,14 @@ async function handleSaveArticleEdit(event) {
     }
 
     const updated = data.article || {};
-    showToast(`✓ Article updated! ${reverify ? `Re-evaluated: ${Math.round((updated.real_probability || 0.9) * 100)}% Authentic` : ''}`, 'success');
-    logTerminal('ARTICLE_EDITED', `Article "${newsId}" saved by Chief Fact-Checker. New status: ${status}`);
+    if (data.alteration_flagged_fake) {
+      showToast(`🚨 Fake alteration detected on re-verification! Article quarantined (${updated.status}) and stale wire/ML traces purged.`, 'error');
+    } else if (updated.status === 'PENDING_ADMIN_REVIEW') {
+      showToast(`⚖️ Edited article routed to Editorial Review (${Math.round((updated.real_probability || 0.5) * 100)}% Authentic).`, 'warning');
+    } else {
+      showToast(`✓ Article updated & verified (${Math.round((updated.real_probability || 0.9) * 100)}% Authentic)`, 'success');
+    }
+    logTerminal('ARTICLE_EDITED', `Article "${newsId}" saved (${state.currentRole}). New status: ${updated.status || status}`);
 
     closeEditModal();
 
@@ -4043,15 +4113,18 @@ async function handleSaveArticleEdit(event) {
         newsId,
         updated.title || title,
         updated.text || text,
-        updated.risk_band || status
+        updated.risk_band || updated.status
       );
     }
 
-    // Refresh active views
-    await loadAdminQueue();
-    await loadAdminAllArticlesCatalog();
-    await loadPublishedNews();
-    await refreshDbExplorerTelemetry();
+    // Refresh active views & submissions counter
+    await loadPublishedNews(true);
+    await loadUserSubmissions();
+    if (isAdmin) {
+      await loadAdminQueue();
+      await loadAdminAllArticlesCatalog();
+      await refreshDbExplorerTelemetry();
+    }
 
   } catch (err) {
     console.error('Error saving article edit:', err);
@@ -5305,6 +5378,25 @@ function closeAnchorBar() {
 // ==========================================================================
 // CITIZEN RETRACTION / REMOVAL REQUESTS (RIGHT TO BE FORGOTTEN)
 // ==========================================================================
+async function requestRemovalByNewsId(newsId) {
+  let article = (state.userSubmissions || []).find(a => a.news_id === newsId)
+    || (state.allNews || []).find(a => a.news_id === newsId);
+  if (!article) {
+    try {
+      const res = await fetch(`/api/v1/news/${newsId}`);
+      if (res.ok) {
+        const d = await res.json();
+        article = d.article || null;
+      }
+    } catch (e) {}
+  }
+  if (!article) {
+    article = { news_id: newsId, title: `Article ${newsId}` };
+  }
+  state.currentModalArticle = article;
+  openRemovalRequestModal();
+}
+
 function openRemovalRequestModal() {
   const article = state.currentModalArticle;
   if (!article) {

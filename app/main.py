@@ -122,6 +122,8 @@ class NewsUpdateRequest(BaseModel):
     source: Optional[str] = Field(None, description="Updated source")
     status: Optional[str] = Field(None, description="PUBLISHED | PENDING_ADMIN_REVIEW | BLOCKED_HIGH_RISK_FAKE")
     reverify: Optional[bool] = Field(True, description="Whether to re-evaluate with Dual-Track AI inference")
+    editor_role: Optional[str] = Field("CITIZEN", description="CITIZEN | JOURNALIST | ADMIN")
+    force_status: Optional[bool] = Field(False, description="Allow Admin editorial status override after AI verification")
 
 
 class UnlearningExecutionRequest(BaseModel):
@@ -1123,7 +1125,7 @@ def get_health():
     }
 
 @app.get("/api/v1/news")
-def get_published_news(q: Optional[str] = None):
+def get_published_news(q: Optional[str] = None, nocache: bool = False):
     """Returns published real news articles for the public wire feed using SQL column projections & short TTL cache."""
     if q and q.strip():
         q_clean = q.strip()
@@ -1161,7 +1163,7 @@ def get_published_news(q: Optional[str] = None):
         docs = [pair[1] for pair in chosen]
     else:
         with _CACHE_LOCK:
-            if _WIRE_CACHE["news"] is not None and (time.time() - _WIRE_CACHE["ts"]) < 300.0:
+            if not nocache and _WIRE_CACHE["news"] is not None and (time.time() - _WIRE_CACHE["ts"]) < 300.0:
                 return {"news": _WIRE_CACHE["news"]}
         user_approved = list(news_col.find({"status": "PUBLISHED", "is_user_submission": True}, projection=FEED_PROJECTION).sort("created_at", -1).limit(25))
         wire_recent = list(news_col.find({"status": "PUBLISHED"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(75))
@@ -1204,7 +1206,12 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
     start_total = time.perf_counter()
     auto_cat = categorize_headline(payload.title, payload.text)
     effective_category = payload.category or "General"
-    if effective_category in ("General", "Governance & Policy") and auto_cat in ("Banking & Economy", "Weather & Safety", "Science & Space", "Sports", "Technology & AI"):
+    if effective_category == "General" and auto_cat != "General":
+        effective_category = auto_cat
+    elif effective_category == "Governance & Policy" and auto_cat in (
+        "Legal & Judiciary", "Health & Medical", "Environment & Climate", "Education & Jobs",
+        "Banking & Economy", "Weather & Safety", "Science & Space", "Sports", "Technology & AI"
+    ):
         effective_category = auto_cat
 
     signature = cache_controller.generate_signature(payload.title, payload.text)
@@ -1855,39 +1862,35 @@ def get_article_detail(news_id: str):
 
 @app.get("/api/v1/user/submissions")
 def get_user_submissions(author: Optional[str] = None):
-    """Returns user's submitted articles along with their live verification status (cached 30s)."""
-    cache_key = (author or "").strip().lower()
+    """Returns exact per-author submitted articles (no static fallback), cached per author for 30s."""
+    auth_clean = (author or "").strip()
+    cache_key = auth_clean.lower()
     now_ts = time.time()
     with _CACHE_LOCK:
         if _USER_SUBMISSIONS_CACHE["payload"] is not None and _USER_SUBMISSIONS_CACHE["key"] == cache_key and (now_ts - _USER_SUBMISSIONS_CACHE["ts"]) < 30.0:
             return _USER_SUBMISSIONS_CACHE["payload"]
 
-    import re
-    or_clauses = [
-        {"sample_id": {"$regex": r"^SYN_U_"}},
-        {"is_user_submission": True}
-    ]
-    if author and author.strip():
-        auth_clean = author.strip()
-        or_clauses.append({"author": {"$regex": f"^{re.escape(auth_clean)}$", "$options": "i"}})
-        or_clauses.append({"author": {"$regex": re.escape(auth_clean), "$options": "i"}})
-    
-    query = {"$or": or_clauses}
-    docs = list(news_col.find(query, projection=FEED_PROJECTION).sort("created_at", -1).limit(50))
-
-    # Graceful fallback: If no explicit user submissions found yet, return demo submissions
-    if not docs:
-        docs = list(news_col.find({
+    is_admin_or_all = cache_key in ("", "all", "chief fact-checker (admin)", "chief fact-checker", "admin")
+    if is_admin_or_all:
+        query = {
             "$or": [
-                {"status": {"$in": ["BLOCKED_HIGH_RISK_FAKE", "PENDING_ADMIN_REVIEW", "REVOKED_AND_UNLEARNED"]}},
-                {"sample_id": {"$regex": r"^SYN_"}}
+                {"sample_id": {"$regex": r"^SYN_U_"}},
+                {"is_user_submission": True},
             ]
-        }, projection=FEED_PROJECTION).sort("created_at", -1).limit(35))
+        }
+    else:
+        query = {
+            "$or": [
+                {"author": {"$regex": f"^{re.escape(auth_clean)}$", "$options": "i"}},
+                {"author": {"$regex": re.escape(auth_clean), "$options": "i"}},
+            ]
+        }
 
+    docs = list(news_col.find(query, projection=FEED_PROJECTION).sort("created_at", -1).limit(50))
     for d in docs:
         if "_id" in d:
             d["_id"] = str(d["_id"])
-    resp = {"submissions": docs}
+    resp = {"submissions": docs, "count": len(docs), "author_filter": auth_clean or "ALL"}
     with _CACHE_LOCK:
         _USER_SUBMISSIONS_CACHE["key"] = cache_key
         _USER_SUBMISSIONS_CACHE["payload"] = resp
@@ -2392,22 +2395,38 @@ def reject_removal_request(request_id: str):
 @app.put("/api/v1/news/{news_id}")
 @app.post("/api/v1/admin/news/{news_id}/edit")
 def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tasks: BackgroundTasks):
-    """Admin editorial update: edits article headline, content, category, author, or review status.
-    Optionally re-runs hybrid AI inference (DeBERTa-v3 stylometry + BGE-M3 factual consistency + Neo4j) to recalculate risk scores.
+    """Editorial/contributor update: edits article fields and ALWAYS re-verifies any altered headline/body
+    via the 21-track hybrid engine so fake/misleading edits cannot slip back onto the live wire.
+    If a previously PUBLISHED article turns fake/half-truth after edit, stale ML/vector/graph traces are purged atomically.
     """
+    from app.retrieval.news_feed import categorize_headline
     doc = news_col.find_one({"news_id": news_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Article not found")
 
     old_title = doc.get("title", "")
     old_text = doc.get("text", "")
+    old_status = doc.get("status", "PUBLISHED")
+    sample_id = str(doc.get("sample_id") or news_id)
 
     new_title = payload.title.strip() if payload.title is not None else old_title
     new_text = payload.text.strip() if payload.text is not None else old_text
     new_category = payload.category if payload.category is not None else doc.get("category", "General")
     new_author = payload.author if payload.author is not None else doc.get("author", "Editorial Bureau")
     new_source = payload.source if payload.source is not None else doc.get("source", "Wire")
-    new_status = payload.status if payload.status is not None else doc.get("status", "PUBLISHED")
+
+    text_changed = (new_title != old_title or new_text != old_text)
+    if (not new_category or new_category == "General") and text_changed:
+        auto_cat = categorize_headline(new_title, new_text)
+        if auto_cat != "General":
+            new_category = auto_cat
+
+    is_admin_override = (
+        str(payload.editor_role or "").strip().upper() == "ADMIN"
+        and bool(payload.force_status)
+        and payload.status is not None
+    )
+    requested_status = payload.status if payload.status is not None else old_status
 
     updates = {
         "title": new_title,
@@ -2415,7 +2434,7 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
         "category": new_category,
         "author": new_author,
         "source": new_source,
-        "status": new_status,
+        "status": requested_status,
         "reading_time": f"{max(1, len(new_text.split()) // 55)} min read",
         "updated_at": now()
     }
@@ -2432,28 +2451,54 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
         updates["language"] = "English"
         updates["region"] = "India National"
 
+    # Security rule: any headline/body alteration MUST be re-verified so edited fake news never bypasses detection
+    must_reverify = bool(text_changed or payload.reverify)
     reverified = False
-    if payload.reverify and (new_title != old_title or new_text != old_text):
-        verdict = execute_hybrid_inference(new_title, new_text, source=new_source, author=new_author)
+    alteration_flagged_fake = False
+    stale_model_traces_purged = False
+
+    if must_reverify:
+        _ensure_ml_ready()
+        verdict = execute_hybrid_inference(
+            new_title, new_text, source=new_source, author=new_author, category=new_category
+        )
         risk_band = verdict["risk_band"]
-        if payload.status is None:
-            if risk_band == "LOW_RISK_FACTUAL":
-                updates["status"] = "PUBLISHED"
-                updates["tag"] = "REAL"
-                updates["tag_display"] = "REAL (VERIFIED FACTUAL)"
-            elif risk_band == "MODERATE_RISK":
-                updates["status"] = "PENDING_ADMIN_REVIEW"
+        p_fake = float(verdict.get("fake_probability", 0.5))
+
+        if is_admin_override:
+            eff_status = requested_status
+        elif risk_band == "FUTURE_FORECAST_WATCH":
+            eff_status = "PENDING_ADMIN_REVIEW"
+            updates["tag"] = "FUTURE_WATCH"
+            updates["tag_display"] = "⏳ FUTURE FORECAST WATCH (STAGED — NOT TRAINED IN MODEL)"
+        elif verdict.get("prediction") == "PARTIALLY_TRUE_MISLEADING" or risk_band == "MODERATE_RISK_HALF_TRUTH":
+            eff_status = "PENDING_ADMIN_REVIEW"
+            updates["tag"] = "HALF_TRUTH"
+            updates["tag_display"] = "⚠️ HALF-TRUTH (ALTERATION REVIEW)"
+        elif risk_band == "LOW_RISK_FACTUAL":
+            eff_status = "PUBLISHED"
+            updates["tag"] = "REAL"
+            updates["tag_display"] = "REAL (VERIFIED FACTUAL)"
+        elif risk_band == "MODERATE_RISK":
+            eff_status = "PENDING_ADMIN_REVIEW"
+            if p_fake < 0.55 and verdict.get("s_source", 0.4) < 0.70:
+                updates["tag"] = "DEVELOPING_STORY"
+                updates["tag_display"] = "DEVELOPING / UNCORROBORATED (EDITORIAL REVIEW)"
+            else:
                 updates["tag"] = "LIKELY_FAKE"
                 updates["tag_display"] = "LIKELY FAKE (UNDER EDITORIAL REVIEW)"
-            else:
-                updates["status"] = "BLOCKED_HIGH_RISK_FAKE"
-                updates["tag"] = "FAKE"
-                updates["tag_display"] = "FAKE (BLOCKED & QUARANTINED)"
         else:
-            if new_status == "PUBLISHED":
+            eff_status = "BLOCKED_HIGH_RISK_FAKE"
+            updates["tag"] = "FAKE"
+            updates["tag_display"] = "FAKE (BLOCKED & QUARANTINED AFTER EDIT)"
+            alteration_flagged_fake = text_changed
+
+        updates["status"] = eff_status
+        if "tag" not in updates:
+            if eff_status == "PUBLISHED":
                 updates["tag"] = "REAL"
                 updates["tag_display"] = "REAL (VERIFIED FACTUAL)"
-            elif new_status == "PENDING_ADMIN_REVIEW":
+            elif eff_status == "PENDING_ADMIN_REVIEW":
                 updates["tag"] = "LIKELY_FAKE"
                 updates["tag_display"] = "LIKELY FAKE (UNDER EDITORIAL REVIEW)"
             else:
@@ -2468,7 +2513,15 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
         updates["s_fact"] = verdict["s_fact"]
         updates["s_quant"] = verdict.get("s_quant", 0.10)
         updates["s_propagation"] = verdict.get("s_propagation", 0.10)
+        updates["s_content"] = verdict.get("s_content", verdict.get("s_style"))
+        updates["s_context"] = verdict.get("s_context", 0.10)
+        updates["s_knowledge"] = verdict.get("s_knowledge", verdict.get("s_fact"))
+        updates["s_source"] = verdict.get("s_source", 0.24)
         updates["temporal_consistency"] = verdict["temporal_consistency"]
+        updates["five_pillar_breakdown"] = verdict.get("five_pillar_breakdown", {})
+        updates["justification_metrics"] = verdict.get("justification_metrics", {})
+        updates["subclaim_analysis"] = verdict.get("subclaim_analysis", {})
+        updates["counterfactual_explainer"] = verdict.get("counterfactual_explainer", {})
         updates["xai"] = _compact_xai_for_db(verdict["xai"])
         reverified = True
 
@@ -2476,11 +2529,55 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
         cache_controller.evict_signature(old_sig)
         new_sig = cache_controller.generate_signature(new_title, new_text)
         cache_controller.cache_verdict(new_sig, verdict, ttl=86400)
+
+        # Atomic ML / Vector / Graph reconciliation on edit
+        try:
+            if eff_status != "PUBLISHED" and old_status == "PUBLISHED":
+                multi_model_suite.purge_residual_target_traces([sample_id, news_id], [old_title, new_title])
+                vector_store.remove_evidence_by_identifier(sample_id, old_title)
+                vector_store.remove_evidence_by_identifier(news_id, new_title)
+                graph_engine.purge_article(sample_id, old_title)
+                stale_model_traces_purged = True
+                audit_col.insert_one({
+                    "event_type": "ARTICLE_ALTERED_AND_QUARANTINED",
+                    "sample_id": sample_id,
+                    "news_id": news_id,
+                    "previous_status": old_status,
+                    "new_status": eff_status,
+                    "fake_probability": verdict["fake_probability"],
+                    "stale_traces_purged": True,
+                    "timestamp": now(),
+                })
+            elif eff_status == "PUBLISHED" and text_changed:
+                vector_store.upsert_live_evidence(
+                    sample_id=sample_id,
+                    title=new_title,
+                    text=new_text,
+                    source=new_source,
+                    truth_status="VERIFIED_REAL",
+                    category=new_category,
+                )
+                graph_engine.ingest_live_article(
+                    sample_id=sample_id,
+                    title=new_title,
+                    text=new_text,
+                    source=new_source,
+                    timestamp_str=now(),
+                )
+                multi_model_suite.online_learn_article(
+                    sample_id=sample_id,
+                    title=new_title,
+                    text=new_text,
+                    category=new_category,
+                    label=0,
+                )
+        except Exception as sync_err:
+            logger.debug("Post-edit ML reconciliation notice for %s: %s", news_id, sync_err)
     else:
-        if new_status == "PUBLISHED":
+        if requested_status == "PUBLISHED":
             updates["tag"] = "REAL"
             updates["tag_display"] = "REAL (VERIFIED FACTUAL)"
-        elif new_status == "PENDING_ADMIN_REVIEW":
+        elif requested_status == "PENDING_ADMIN_REVIEW":
             updates["tag"] = "LIKELY_FAKE"
             updates["tag_display"] = "LIKELY FAKE (UNDER EDITORIAL REVIEW)"
         else:
@@ -2495,16 +2592,33 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
 
     background_tasks.add_task(
         ws_manager.broadcast,
-        {"event": "ARTICLE_UPDATED", "article": updated_doc, "reverified": reverified}
+        {
+            "event": "ARTICLE_UPDATED",
+            "article": updated_doc,
+            "reverified": reverified,
+            "alteration_flagged_fake": alteration_flagged_fake,
+        }
     )
 
-    logger.info("[ADMIN] Article %s successfully edited by admin. Reverified: %s, New status: %s", news_id, reverified, updates.get("status"))
+    logger.info(
+        "[EDIT] Article %s edited (role=%s). Reverified=%s, Status: %s -> %s, FlaggedFake=%s",
+        news_id, payload.editor_role, reverified, old_status, updates.get("status"), alteration_flagged_fake
+    )
+
+    msg = "Article updated and verified."
+    if alteration_flagged_fake:
+        msg = "Alteration flagged: edited content triggered FAKE detection — article quarantined and stale wire/ML traces purged."
+    elif reverified and updates.get("status") == "PENDING_ADMIN_REVIEW":
+        msg = "Edited article routed to Editorial Review due to uncorroborated or half-truth claims."
 
     return {
         "success": True,
-        "message": "Article successfully updated and reviewed.",
+        "message": msg,
         "article": updated_doc,
-        "reverified": reverified
+        "reverified": reverified,
+        "previous_status": old_status,
+        "alteration_flagged_fake": alteration_flagged_fake,
+        "stale_model_traces_purged": stale_model_traces_purged,
     }
 
 

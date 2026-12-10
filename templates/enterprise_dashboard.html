@@ -405,14 +405,19 @@
         <div class="category-filters-bar">
           <span class="filter-label" id="lblSectionsFilter">Sections:</span>
           <button type="button" class="cat-pill active" onclick="filterCategory('All')">All Stories</button>
-          <button type="button" class="cat-pill" onclick="filterCategory('Governance &amp; Policy')">India &amp; Policy</button>
-          <button type="button" class="cat-pill" onclick="filterCategory('World News')">World &amp; Geopolitics</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Governance &amp; Policy')">Governance &amp; Policy</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Legal &amp; Judiciary')">Legal &amp; Judiciary</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('World News')">World News</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Banking &amp; Economy')">Banking &amp; Economy</button>
           <button type="button" class="cat-pill" onclick="filterCategory('Technology &amp; AI')">Technology &amp; AI</button>
-          <button type="button" class="cat-pill" onclick="filterCategory('Banking &amp; Economy')">Finance &amp; Business</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Science &amp; Space')">Science &amp; Space</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Health &amp; Medical')">Health &amp; Medical</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Environment &amp; Climate')">Environment &amp; Climate</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Education &amp; Jobs')">Education &amp; Jobs</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Weather &amp; Safety')">Weather &amp; Safety</button>
+          <button type="button" class="cat-pill" onclick="filterCategory('Local &amp; Civic')">Local &amp; Civic</button>
           <button type="button" class="cat-pill" onclick="filterCategory('Entertainment &amp; Cinema')">Film &amp; Cinema</button>
           <button type="button" class="cat-pill" onclick="filterCategory('Sports')">Sports</button>
-          <button type="button" class="cat-pill" onclick="filterCategory('Science &amp; Space')">Science &amp; Space</button>
-          <button type="button" class="cat-pill" onclick="filterCategory('Weather &amp; Safety')">Weather</button>
           <button type="button" class="cat-pill" onclick="filterCategory('BOOKMARKS')">🔖 Saved</button>
         </div>
 
@@ -586,15 +591,20 @@
               <div class="form-group flex-1">
                 <label for="categoryInput">Category *</label>
                 <select id="categoryInput">
+                  <option value="General">Auto-Detect / General News</option>
                   <option value="Governance &amp; Policy">Governance &amp; Policy</option>
+                  <option value="Legal &amp; Judiciary">Legal &amp; Judiciary</option>
                   <option value="World News">World &amp; Geopolitics</option>
                   <option value="Banking &amp; Economy">Banking &amp; Economy</option>
+                  <option value="Technology &amp; AI">Technology &amp; AI</option>
+                  <option value="Science &amp; Space">Science &amp; Space</option>
+                  <option value="Health &amp; Medical">Health &amp; Medical</option>
+                  <option value="Environment &amp; Climate">Environment &amp; Climate</option>
+                  <option value="Education &amp; Jobs">Education &amp; Jobs</option>
+                  <option value="Weather &amp; Safety">Weather &amp; Safety</option>
+                  <option value="Local &amp; Civic">Local &amp; Civic</option>
                   <option value="Entertainment &amp; Cinema">Entertainment &amp; Cinema</option>
                   <option value="Sports">Sports</option>
-                  <option value="Science &amp; Space">Science &amp; Space</option>
-                  <option value="Weather &amp; Safety">Weather &amp; Safety</option>
-                  <option value="Technology &amp; AI">Technology &amp; AI</option>
-                  <option value="General">General News</option>
                 </select>
               </div>
             </div>
@@ -1735,6 +1745,9 @@
             <span class="toolbar-sub-pill toolbar-sub-pill-tag">Right to be Forgotten Protocol</span>
           </div>
           <div class="flex-align-gap-8-wrap">
+            <button class="btn btn-secondary btn-sm" type="button" id="btnModalEditTop" onclick="openEditModalFromReader()" title="Edit dispatch and re-run 21-track verification">
+              <span>✏️</span> Edit &amp; Re-Verify
+            </button>
             <button class="btn btn-secondary btn-sm" type="button" onclick="exportDossierReport()">
               <span>📥</span> <span id="btnExportText">Export Fact Dossier</span>
             </button>
@@ -1957,12 +1970,20 @@
               Category / Wire Desk
             </label>
             <select id="editArticleCategorySelect" class="form-control-styled">
-              <option value="Politics">Politics &amp; Governance</option>
-              <option value="Economy">Economy &amp; Business</option>
-              <option value="Technology">Technology &amp; AI</option>
-              <option value="Science">Science &amp; Space</option>
-              <option value="Health">Health &amp; Medicine</option>
-              <option value="General">General Wire</option>
+              <option value="General">Auto-Detect / General News</option>
+              <option value="Governance &amp; Policy">Governance &amp; Policy</option>
+              <option value="Legal &amp; Judiciary">Legal &amp; Judiciary</option>
+              <option value="World News">World News</option>
+              <option value="Banking &amp; Economy">Banking &amp; Economy</option>
+              <option value="Technology &amp; AI">Technology &amp; AI</option>
+              <option value="Science &amp; Space">Science &amp; Space</option>
+              <option value="Health &amp; Medical">Health &amp; Medical</option>
+              <option value="Environment &amp; Climate">Environment &amp; Climate</option>
+              <option value="Education &amp; Jobs">Education &amp; Jobs</option>
+              <option value="Weather &amp; Safety">Weather &amp; Safety</option>
+              <option value="Local &amp; Civic">Local &amp; Civic</option>
+              <option value="Entertainment &amp; Cinema">Entertainment &amp; Cinema</option>
+              <option value="Sports">Sports</option>
             </select>
           </div>
 
@@ -1973,9 +1994,9 @@
             <input type="text" id="editArticleAuthorInput" class="form-control-styled">
           </div>
 
-          <div class="form-group flex-1-min-180">
+          <div class="form-group flex-1-min-180 admin-only-ui ui-hidden">
             <label for="editArticleStatusSelect" class="form-label-upper-76">
-              Editorial Review Status
+              Admin Status Override
             </label>
             <select id="editArticleStatusSelect" class="form-control-styled" onchange="handleEditStatusChange()">
               <option value="PUBLISHED">✓ PUBLISHED (Live on Wire)</option>
@@ -1999,8 +2020,7 @@
         <div class="form-check-banner">
           <input type="checkbox" id="editReverifyCheck" checked class="form-check-box">
           <label for="editReverifyCheck" class="form-check-label">
-            <strong>Re-evaluate with Dual-Track AI:</strong> Automatically calculate new DeBERTa-v3 stylometry +
-            BGE-small neural factual consistency scores upon save.
+            <strong>Mandatory Altered-Text Verification:</strong> Automatically re-runs all 21 AI verification tracks (DeBERTa-v3 + BGE + Graph + Forensics) upon save to quarantine fake edits.
           </label>
         </div>
 
@@ -2008,14 +2028,14 @@
         <div class="form-actions-between">
           <div class="flex-gap-8-wrap">
             <button type="submit" class="btn btn-primary" id="btnSaveArticleEdit">
-              <span>💾</span> Save &amp; Update Article
+              <span>💾</span> Save &amp; Re-Verify Article
             </button>
-            <button type="button" class="btn btn-amber" onclick="sendEditedToWorkbench()">
+            <button type="button" class="btn btn-amber admin-only-ui ui-hidden" onclick="sendEditedToWorkbench()">
               <span>⚡</span> Send to Unlearning Workbench
             </button>
           </div>
           <div class="flex-gap-8-wrap">
-            <button type="button" class="btn btn-crimson" onclick="deleteArticleFromEditor()">
+            <button type="button" class="btn btn-crimson admin-only-ui ui-hidden" onclick="deleteArticleFromEditor()">
               <span>🗑️</span> Purge Story
             </button>
             <button type="button" class="btn btn-secondary" onclick="closeEditModal()">
