@@ -145,12 +145,14 @@ def test_byzantine_guard_and_inference_routing():
 
 
 def test_fp16_cache_proposed_hybrid_and_ram():
-    # Verify Live & Research strategy execution for algorithm_5_dare_forest and algorithm_6_proposed_hybrid
+    # Verify Live & Research strategy execution for algorithm_5_dare_forest and canonical algorithm_4_hybrid (with legacy alias)
     r5 = multi_model_suite.run_strategy("algorithm_5_dare_forest", "SYN_TEST_DARE", "Test DaRE", "Forensic body text")
-    r6 = multi_model_suite.run_strategy("algorithm_6_proposed_hybrid", "SYN_TEST_PROP6", "Test Proposed v2", "Proposed hybrid body text")
+    r4 = multi_model_suite.run_strategy("algorithm_4_hybrid", "SYN_TEST_UNIF4", "Test Unified Master", "Unified hybrid body text")
+    r6_alias = multi_model_suite.run_strategy("algorithm_6_proposed_hybrid", "SYN_TEST_PROP6", "Test Alias v2", "Proposed hybrid body text")
     assert r5.algorithm_id == "algorithm_5_dare_forest"
-    assert r6.algorithm_id == "algorithm_6_proposed_hybrid"
-    assert r6.is_recommended is True
+    assert r4.algorithm_id == "algorithm_4_hybrid"
+    assert r4.is_recommended is True
+    assert r6_alias.algorithm_id == "algorithm_4_hybrid"
 
     # Verify compressed FP16 cache on disk
     import config
@@ -467,6 +469,102 @@ def test_submissions_dynamic_count_edit_reverify_and_multidomain():
         _invalidate_api_caches()
 
 
+def test_transparency_no_duplicates_and_real_pipeline():
+    """Verify zero duplicate models, zero fake live benchmark rows, honest pre-flight analysis, Track I syndication dedup, Track M phonetics, 21-track honesty & graph self-improvement."""
+    from app.unlearning.algorithms import ResearchDemoSandboxManager, research_demo_manager, _compute_empirical_mia_score
+    from app.retrieval.knowledge_base import breaking_corroboration_engine
+    from app.retrieval.external_verifiers import adversarial_defense
+    from app.retrieval.graph_store import graph_engine
+    from app.main import execute_hybrid_inference
+
+    # 1. Zero duplicate models: exactly 6 distinct algorithms in Research Demo & Sandbox
+    assert len(ResearchDemoSandboxManager.ALGORITHMS) == 6
+    assert "algorithm_6_proposed_hybrid" not in ResearchDemoSandboxManager.ALGORITHMS
+
+    # 2. Live fast execution returns ONLY the genuinely executed strategy (zero fake comparison rows)
+    fast_target_doc = {
+        "sample_id": "SYN_LIVE_HONEST_01",
+        "title": "Reserve Bank issues updated digital payments framework",
+        "text": "RBI published updated settlement circular for scheduled banks.",
+        "category": "Banking & Economy",
+        "fake_probability": 0.08,
+    }
+    fast_live = multi_model_suite.execute_fast_live(
+        sample_id="SYN_LIVE_HONEST_01",
+        sample_title="Reserve Bank issues updated digital payments framework",
+        sample_text="RBI published updated settlement circular for scheduled banks.",
+        target_doc=fast_target_doc,
+        requested_strategy="algorithm_4_hybrid",
+        auto_mode=False,
+    )
+    assert len(fast_live["results"]) == 1 and fast_live["results"][0]["algorithm_id"] == "algorithm_4_hybrid"
+    assert fast_live["results"][0]["is_executed"] is True
+
+    # 3. Pre-flight suitability analysis shows genuine Cholesky telemetry & None for unexecuted L2/MIA
+    preflight = multi_model_suite.analyze_article_unlearning_suitability({
+        "sample_id": "SYN_PREFLIGHT_01",
+        "title": "National Highway authority completes expressway bridge inspection",
+        "text": "Structural engineers verified span load tests cleanly across all six lanes.",
+        "fake_probability": 0.14,
+        "category": "Local & Civic",
+    })
+    assert preflight["measured_telemetry"]["cholesky_524d_leverage"] >= 0.0
+    assert preflight["candidates"][0]["is_measured_run"] is False
+    assert preflight["candidates"][0]["predicted_l2_parity"] is None
+    assert preflight["candidates"][0]["predicted_mia_auc"] is None
+
+    # 4. Research Demo clone runs algorithm_2_svm & algorithm_4_hybrid cleanly without mutating live weights
+    sb = research_demo_manager.prepare_sandbox({
+        "news_id": "DEMO_HONEST_01",
+        "sample_id": "SYN_DEMO_HONEST_01",
+        "title": "ISRO completes cryogenic upper stage hot test at Mahendragiri",
+        "text": "Engineers validated nominal chamber pressure over 650 seconds of firing.",
+        "category": "Tech & Science",
+        "fake_probability": 0.12,
+    })
+    assert len(sb["clones"]) == 6
+    sb_after = research_demo_manager.run_selected_algorithms(sb["sandbox_id"], ["algorithm_2_svm", "algorithm_4_hybrid"])
+    assert len(sb_after["runs_by_algorithm"]) == 2
+    assert set(sb_after["runs_by_algorithm"].keys()) == {"algorithm_2_svm", "algorithm_4_hybrid"}
+    research_demo_manager.clear_sandbox(sb["sandbox_id"])
+
+    # 5. Empirical Rank-MIA AUC sanity
+    mia_sep = _compute_empirical_mia_score([0.99, 0.98], np.array([0.10, 0.12, 0.15, 0.20]))
+    assert mia_sep["mia_auc"] > 0.85
+
+    # 6. Track I Syndication De-Duplication: copy-paste non-Tier-1 articles collapse to effective_sources = 1.0
+    class _MockCursor(list):
+        def limit(self, n):
+            return self[:n]
+
+    class MockSyndicationCol:
+        def find(self, *args, **kwargs):
+            return _MockCursor([
+                {"title": "Secret govt order closing all highways tonight", "text_preview": "Forward before deleted government closing all highways tonight across cities", "source": "RumorBlogA"},
+                {"title": "Secret govt order closing all highways tonight!", "text_preview": "Forward before deleted government closing all highways tonight across cities", "source": "RumorBlogB"},
+            ])
+    corr = breaking_corroboration_engine.corroborate_breaking_story(
+        title="Secret govt order closing all highways tonight",
+        text="Forward before deleted government closing all highways tonight across cities.",
+        news_collection=MockSyndicationCol(),
+        claim_criticality=0.8,
+    )
+    assert corr["syndication_clusters_collapsed"] >= 1
+    assert corr["distinct_publishers_count"] == 1.0
+
+    # 7. Track M Indic Phonetic Canonicalizer active inside sanitize flow
+    adv = adversarial_defense.analyze_and_sanitize("Sarkaar announces sarkar digital portal", "Sarkaar ne nya portal launch किया")
+    assert int(adv.get("phonetic_variants_normalized", 0)) >= 1 and len(adv.get("phonetic_soundex_codes", [])) >= 1
+
+    # 8. 21-Track honest detail dictionary + Continuous Graph event enrollment & cleanup
+    ver = execute_hybrid_inference("ISRO weather satellite relay normal", "Telemetry nominal across ground stations.", fast_mode=True)
+    assert ver["evaluation_tracks_detail"]["Track_P_FactCheck_API_Registry"] == "SKIPPED_FAST_MODE"
+    assert ver["tracks_executed_count"] + ver["tracks_skipped_count"] == 21
+    graph_engine.add_article_event_edges("SYN_G_EV_01", "NEWS_G_EV_01", "ISRO Gaganyaan pad abort test", "Test vehicle safely recovered.")
+    purged_e = graph_engine.purge_article("SYN_G_EV_01")
+    assert purged_e >= 1
+
+
 if __name__ == "__main__":
     test_unified_524d_tensor_and_indic_phonetic()
     test_single_and_batch_cholesky_woodbury_exactness()
@@ -478,4 +576,5 @@ if __name__ == "__main__":
     test_zero_egress_propagation_and_document_title()
     test_unlearned_history_archive_and_restore()
     test_submissions_dynamic_count_edit_reverify_and_multidomain()
+    test_transparency_no_duplicates_and_real_pipeline()
     print("ALL_EXACTNESS_AND_ARCHITECTURE_TESTS_PASSED")

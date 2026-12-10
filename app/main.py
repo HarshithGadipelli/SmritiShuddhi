@@ -444,22 +444,22 @@ def auto_unlearn_expired_fake_articles(ttl_hours: float = 24.0, dry_run: bool = 
         sample_title=f"Auto-TTL 24h Purge ({len(sids)} fake dispatches)",
         sample_text=" ".join(list(sample_texts.values())[:2]),
         target_doc=expired[0],
-        requested_strategy="algorithm_6_proposed_hybrid",
+        requested_strategy="algorithm_4_hybrid",
         auto_mode=False,
     )
     unlearning_engine.execute_batch_unlearning_sequence(sample_ids=sids, sample_texts=sample_texts)
-    exec_row = next((r for r in bench.get("results", []) if r["algorithm_id"] == "algorithm_6_proposed_hybrid"), bench["results"][0])
+    exec_row = next((r for r in bench.get("results", []) if r["algorithm_id"] == "algorithm_4_hybrid"), bench["results"][0])
     res_inf = float(exec_row.get("forget_influence_remaining_pct", 0.0))
-    proof_hash = _next_chained_proof_hash(",".join(sids), "algorithm_6_proposed_hybrid", res_inf)
+    proof_hash = _next_chained_proof_hash(",".join(sids), "algorithm_4_hybrid", res_inf)
     for d in expired:
-        _record_unlearned_history_entry(d, strategy="algorithm_6_proposed_hybrid", proof_hash=proof_hash, unlearn_origin="MODEL_AUTO_UNLEARN")
+        _record_unlearned_history_entry(d, strategy="algorithm_4_hybrid", proof_hash=proof_hash, unlearn_origin="MODEL_AUTO_UNLEARN")
     purge_sum = _hard_delete_target_from_all_stores(sample_ids=sids, news_ids=nids, titles=titles, texts=texts)
     try:
         unlearning_ledger_col.insert_one({
             "sample_id": ",".join(sids)[:64],
             "news_id": nids[0] if nids else None,
             "title": f"Auto-Unlearn 24h TTL ({len(sids)} fake items)",
-            "strategy": "algorithm_6_proposed_hybrid",
+            "strategy": "algorithm_4_hybrid",
             "residual_influence": round(float(exec_row.get("weight_l2_parity", 0.0)), 8),
             "residual_influence_pct": res_inf,
             "retain_accuracy_pct": round(float(exec_row.get("retain_accuracy_after", 0.9)) * 100.0, 2),
@@ -473,7 +473,7 @@ def auto_unlearn_expired_fake_articles(ttl_hours: float = 24.0, dry_run: bool = 
             "details": f"purged={len(sids)} proof={proof_hash[:16]}...",
             "sample_id": ",".join(sids)[:64],
             "news_id": nids[0] if nids else None,
-            "strategy": "algorithm_6_proposed_hybrid",
+            "strategy": "algorithm_4_hybrid",
             "created_at": now(),
         })
     except Exception:
@@ -668,7 +668,7 @@ def _record_unlearned_history_entry(
         "fake_probability": round(float(doc.get("fake_probability") or 0.5), 4),
         "tag": str(doc.get("tag") or "UNLEARNED")[:40],
         "original_status": str(doc.get("status") or "BLOCKED_HIGH_RISK_FAKE")[:40],
-        "unlearned_strategy": str(strategy or "algorithm_6_proposed_hybrid"),
+        "unlearned_strategy": str(strategy or "algorithm_4_hybrid"),
         "unlearn_origin": str(unlearn_origin or "ADMIN_MANUAL_UNLEARN"),
         "model_influence_status": "0.0000% (Isolated Vault Only)",
         "proof_hash": str(proof_hash or ""),
@@ -702,14 +702,40 @@ def _compact_xai_for_db(xai: Any) -> Dict[str, Any]:
 
 
 def _sync_live_articles_into_ml_suite():
-    """Enrolls active DB articles (seeded, synced, and submitted) into SISA/SVM/LoRA engines on warmup."""
+    """Enrolls verified PUBLISHED & grounded high-risk FAKE articles (excluding FUTURE_WATCH/HALF_TRUTH) into ML & Graph engines."""
     try:
-        rows = list(
+        raw_rows = list(
             news_col.find(
-                {"status": {"$in": ["PUBLISHED", "PENDING_ADMIN_REVIEW", "BLOCKED_HIGH_RISK_FAKE"]}},
-                projection={"_id": 0, "sample_id": 1, "news_id": 1, "title": 1, "text_preview": 1, "category": 1, "fake_probability": 1},
+                {"status": {"$in": ["PUBLISHED", "BLOCKED_HIGH_RISK_FAKE"]}},
+                projection={"_id": 0, "sample_id": 1, "news_id": 1, "title": 1, "text_preview": 1, "category": 1, "fake_probability": 1, "status": 1, "tag": 1},
             ).sort("created_at", -1).limit(150)
         )
+        rows = []
+        for r in raw_rows:
+            tag_u = str(r.get("tag") or "").upper()
+            st_u = str(r.get("status") or "")
+            p_fk = float(r.get("fake_probability") or 0.05)
+            if tag_u in ("FUTURE_WATCH", "HALF_TRUTH"):
+                continue
+            if st_u == "BLOCKED_HIGH_RISK_FAKE" and p_fk < 0.78:
+                continue
+            item = dict(r)
+            if not item.get("text") and item.get("text_preview"):
+                item["text"] = item["text_preview"]
+            rows.append(item)
+            if st_u == "PUBLISHED":
+                try:
+                    sid = str(item.get("sample_id") or item.get("news_id") or "")
+                    nid = str(item.get("news_id") or sid)
+                    if sid:
+                        graph_engine.add_article_event_edges(
+                            sample_id=sid,
+                            news_id=nid,
+                            title=str(item.get("title") or ""),
+                            text=str(item.get("text") or ""),
+                        )
+                except Exception:
+                    pass
         if rows:
             enrolled = multi_model_suite.online_learn_batch(rows)
             if enrolled:
@@ -754,7 +780,8 @@ def _ensure_ml_ready():
             try:
                 saved_pref = settings_col.find_one({"setting_key": "active_unlearning_strategy"})
                 if saved_pref and saved_pref.get("setting_value"):
-                    multi_model_suite.active_strategy = str(saved_pref["setting_value"])
+                    sv = str(saved_pref["setting_value"])
+                    multi_model_suite.active_strategy = "algorithm_4_hybrid" if sv == "algorithm_6_proposed_hybrid" else sv
             except Exception:
                 pass
             lora_sisa_engine.backbone._try_load()
@@ -1075,31 +1102,77 @@ def execute_hybrid_inference(
             verdict["xai"]["gemini_analyst_note"] = gem_note
             verdict["xai"].setdefault("plain_english_summary", []).insert(0, gem_note)
 
-    # Attach 21-Track Complete Registry Telemetry to verdict
-    verdict["total_tracks_evaluated"] = 21
-    verdict["evaluation_tracks_registry"] = {
-        "Track_A_Stylistic_Parsing": True,
-        "Track_B_Vector_Evidence": True,
-        "Track_C_Temporal_Graph": True,
-        "Track_D_Quantitative_Baseline": True,
-        "Track_E_Propagation_Dynamics": True,
-        "Track_F_Internal_Evidence_Archive": True,
-        "Track_G_Entity_Specificity": True,
-        "Track_H_Evidentiary_Justification": True,
-        "Track_I_Zero_Day_Breaking_Protocol": True,
-        "Track_J_Atomic_Subclaim_Decomposition": True,
-        "Track_K_Zero_Knowledge_Disambiguation": True,
-        "Track_L_Multimodal_Provenance": True,
-        "Track_M_Adversarial_Sanitization": True,
-        "Track_N_NER_SPO_Lineage_Wikidata": True,
-        "Track_O_Meteorological_Telemetry": bool(wx_res.get("triggered", False)),
-        "Track_P_FactCheck_API_Registry": bool(fc_res.get("status") not in ("SKIPPED", "FAST_WIRE_SKIPPED")),
-        "Track_Q_Wire_Market_Corroboration": bool(live_corr_res.get("status") not in ("SKIPPED", "FAST_WIRE_SKIPPED")),
-        "Track_R_Website_Diffusion_Velocity": bool(w_prop_res.get("velocity_dm_dt_per_min", 0) > 0 or w_prop_res.get("viral_burst_alert", False)),
-        "Track_S_Multilingual_Regional_Grounding": True,
-        "Track_T_Epistemic_Calibration_ECE": True,
-        "Track_U_Gemini_Analyst_Synthesis": bool(verdict.get("xai", {}).get("gemini_analyst_note")),
+    # Attach 21-Track Complete Honest Telemetry Registry to verdict
+    fc_raw = str(fc_res.get("status") or "UNKNOWN")
+    lc_raw = str(live_corr_res.get("status") or "UNKNOWN")
+    gemini_has_key = bool(getattr(config, "GEMINI_API_KEY", ""))
+    factcheck_has_key = bool(getattr(config, "GOOGLE_FACTCHECK_API_KEY", ""))
+
+    track_detail = {
+        "Track_A_Stylistic_Parsing": "EXECUTED_LOCAL_MODEL",
+        "Track_B_Vector_Evidence": "EXECUTED_LOCAL_HNSW",
+        "Track_C_Temporal_Graph": "EXECUTED_LOCAL_GRAPH",
+        "Track_D_Quantitative_Baseline": "EXECUTED_LOCAL_RULES",
+        "Track_E_Propagation_Dynamics": "EXECUTED_LOCAL_RULES",
+        "Track_F_Internal_Evidence_Archive": "EXECUTED_LOCAL_ARCHIVE",
+        "Track_G_Entity_Specificity": "EXECUTED_LOCAL_METRICS",
+        "Track_H_Evidentiary_Justification": "EXECUTED_LOCAL_METRICS",
+        "Track_I_Zero_Day_Breaking_Protocol": "SKIPPED_FAST_MODE" if fast_mode else "EXECUTED_LIVE",
+        "Track_J_Atomic_Subclaim_Decomposition": "EXECUTED_LOCAL_NLP",
+        "Track_K_Zero_Knowledge_Disambiguation": "EXECUTED_LOCAL_TRIAD",
+        "Track_L_Multimodal_Provenance": "EXECUTED_LOCAL_MULTIMODAL",
+        "Track_M_Adversarial_Sanitization": "EXECUTED_LOCAL_PHONETIC_FILTER",
+        "Track_N_NER_SPO_Lineage_Wikidata": (
+            "EXECUTED_LOCAL_NER_ONLY" if fast_mode
+            else ("EXECUTED_LIVE_WIKIDATA" if wikidata_hits else "EXECUTED_LOCAL_NER_NO_WIKIDATA_HIT")
+        ),
+        "Track_O_Meteorological_Telemetry": (
+            "SKIPPED_FAST_MODE" if fast_mode
+            else ("EXECUTED_LIVE_WEATHER" if wx_res.get("triggered") else "NOT_TRIGGERED_FOR_DOMAIN")
+        ),
+        "Track_P_FactCheck_API_Registry": (
+            "SKIPPED_FAST_MODE" if fast_mode
+            else (
+                "SKIPPED_NO_API_KEY"
+                if (not factcheck_has_key or "NO_KEY" in fc_raw.upper() or fc_raw.upper() == "SKIPPED")
+                else ("EXECUTED_LIVE" if fc_raw.upper() in ("OK", "MATCH_FOUND", "NO_MATCH", "VERIFIED") else fc_raw.upper())
+            )
+        ),
+        "Track_Q_Wire_Market_Corroboration": (
+            "SKIPPED_FAST_MODE" if fast_mode
+            else ("EXECUTED_LIVE" if lc_raw.upper() not in ("SKIPPED", "ERROR", "OFFLINE") else f"OFFLINE_OR_{lc_raw.upper()}")
+        ),
+        "Track_R_Website_Diffusion_Velocity": (
+            "SKIPPED_FAST_MODE" if fast_mode
+            else (
+                "EXECUTED_LIVE_BURST"
+                if (float(w_prop_res.get("velocity_dm_dt_per_min", 0) or 0) > 0 or w_prop_res.get("viral_burst_alert"))
+                else "EXECUTED_ZERO_DIFFUSION_VELOCITY"
+            )
+        ),
+        "Track_S_Multilingual_Regional_Grounding": "EXECUTED_LOCAL_524D",
+        "Track_T_Epistemic_Calibration_ECE": "EXECUTED_LOCAL_MOE_CALIBRATION",
+        "Track_U_Gemini_Analyst_Synthesis": (
+            "SKIPPED_FAST_MODE" if fast_mode
+            else (
+                "SKIPPED_NO_API_KEY" if not gemini_has_key
+                else ("EXECUTED_LIVE_GEMINI" if verdict.get("xai", {}).get("gemini_analyst_note") else "NOT_NEEDED_HIGH_CERTAINTY")
+            )
+        ),
     }
+
+    verdict["total_tracks_evaluated"] = 21
+    verdict["evaluation_tracks_detail"] = track_detail
+    verdict["tracks_executed_count"] = sum(1 for v in track_detail.values() if v.startswith("EXECUTED"))
+    verdict["tracks_skipped_count"] = sum(1 for v in track_detail.values() if v.startswith(("SKIPPED", "OFFLINE", "NOT_TRIGGERED", "NOT_NEEDED")))
+    verdict["evaluation_tracks_registry"] = {
+        k: v.startswith("EXECUTED") for k, v in track_detail.items()
+    }
+    verdict["evaluation_tracks_registry"]["Track_O_Meteorological_Telemetry"] = bool(wx_res.get("triggered", False))
+    verdict["evaluation_tracks_registry"]["Track_R_Website_Diffusion_Velocity"] = bool(
+        w_prop_res.get("velocity_dm_dt_per_min", 0) > 0 or w_prop_res.get("viral_burst_alert", False)
+    )
+    verdict["evaluation_tracks_registry"]["Track_U_Gemini_Analyst_Synthesis"] = bool(verdict.get("xai", {}).get("gemini_analyst_note"))
 
     return verdict
 
@@ -1409,6 +1482,12 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
                 category=effective_category,
                 truth_label=0,
             )
+            graph_engine.add_article_event_edges(
+                sample_id=sample_id,
+                news_id=news_id,
+                title=payload.title,
+                text=payload.text,
+            )
         except Exception:
             pass
 
@@ -1679,6 +1758,12 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force:
                         source=source_name,
                         category=story.get("category", "General"),
                         truth_label=0,
+                    )
+                    graph_engine.add_article_event_edges(
+                        sample_id=sample_id,
+                        news_id=news_id,
+                        title=title,
+                        text=text,
                     )
                 except Exception:
                     pass
@@ -2264,6 +2349,12 @@ def approve_news(news_id: str, background_tasks: BackgroundTasks):
             category=doc.get("category") or "General",
             truth_label=0,
         )
+        graph_engine.add_article_event_edges(
+            sample_id=sid_str,
+            news_id=news_id,
+            title=doc.get("title", ""),
+            text=doc.get("text", ""),
+        )
     except Exception:
         pass
 
@@ -2646,13 +2737,12 @@ def get_active_unlearning_strategy():
     return {
         "active_strategy": multi_model_suite.active_strategy,
         "available_strategies": [
-            {"id": "algorithm_6_proposed_hybrid", "label": "Algorithm 6: Proposed Unified v2 Master Hybrid (Recommended)"},
-            {"id": "algorithm_4_hybrid", "label": "Algorithm 4: Hybrid v1 (SISA + H^-1 + LoRA + Vector)"},
+            {"id": "algorithm_4_hybrid", "label": "Unified Master Hybrid (ERASE + Cholesky-524d + DaRE-RF + S3T/SIFT + Merkle) [Recommended]"},
             {"id": "algorithm_5_dare_forest", "label": "Algorithm 5: DaRE-RF Exact Forensic Forest (140d)"},
             {"id": "algorithm_2_svm", "label": "Algorithm 2: Exact Cholesky-524d / Block-Woodbury"},
             {"id": "algorithm_1_sisa", "label": "Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)"},
             {"id": "algorithm_3_lora", "label": "Algorithm 3: SIFT-Mask Modular LoRA (r=8)"},
-            {"id": "baseline_retrain", "label": "Baseline: Full Retraining from Scratch"},
+            {"id": "baseline_retrain", "label": "Baseline: Full Retraining from Scratch (Gold Reference)"},
         ],
     }
 
@@ -2660,7 +2750,6 @@ def get_active_unlearning_strategy():
 @app.post("/api/v1/admin/unlearning-strategy")
 def set_active_unlearning_strategy(payload: ActiveStrategyRequest):
     valid = {
-        "algorithm_6_proposed_hybrid",
         "algorithm_4_hybrid",
         "algorithm_5_dare_forest",
         "algorithm_2_svm",
@@ -2668,27 +2757,28 @@ def set_active_unlearning_strategy(payload: ActiveStrategyRequest):
         "algorithm_3_lora",
         "baseline_retrain",
     }
-    if payload.strategy not in valid:
+    canon_strategy = "algorithm_4_hybrid" if payload.strategy == "algorithm_6_proposed_hybrid" else payload.strategy
+    if canon_strategy not in valid:
         raise HTTPException(status_code=400, detail=f"Strategy must be one of {sorted(valid)}")
     _ensure_ml_ready()
-    multi_model_suite.active_strategy = payload.strategy
+    multi_model_suite.active_strategy = canon_strategy
     try:
         existing = settings_col.find_one({"setting_key": "active_unlearning_strategy"})
         if existing:
             settings_col.update_one(
                 {"setting_key": "active_unlearning_strategy"},
-                {"$set": {"setting_value": payload.strategy, "updated_by": "ADMIN", "updated_at": now()}},
+                {"$set": {"setting_value": canon_strategy, "updated_by": "ADMIN", "updated_at": now()}},
             )
         else:
             settings_col.insert_one({
                 "setting_key": "active_unlearning_strategy",
-                "setting_value": payload.strategy,
+                "setting_value": canon_strategy,
                 "updated_by": "ADMIN",
                 "updated_at": now(),
             })
     except Exception:
         pass
-    return {"status": "STRATEGY_UPDATED", "active_strategy": payload.strategy}
+    return {"status": "STRATEGY_UPDATED", "active_strategy": canon_strategy}
 
 
 def _build_clearance_certificate(
@@ -3379,7 +3469,7 @@ def prepare_research_demo(payload: ResearchDemoPrepareRequest):
 
 @app.post("/api/v1/admin/research-demo/run")
 def run_research_demo_experiment(payload: ResearchDemoRunRequest):
-    """Executes either one chosen unlearning algorithm OR all 7 separately on isolated duplicate clones."""
+    """Executes either one chosen unlearning algorithm OR all 6 distinct models separately on isolated duplicate clones."""
     _ensure_ml_ready()
     fallback_doc = None
     if payload.news_id or payload.sample_id:
@@ -3975,7 +4065,7 @@ def query_admin_copilot(payload: CopilotQueryRequest, background_tasks: Backgrou
                 news_id=str(top_fake.get("news_id")),
                 title=str(top_fake.get("title") or ""),
                 text=str(top_fake.get("text") or ""),
-                strategy=multi_model_suite.active_strategy or "algorithm_6_proposed_hybrid",
+                strategy=multi_model_suite.active_strategy or "algorithm_4_hybrid",
                 auto_select_best=False,
                 force_override=True,
                 reason="SMRITISHUDDHIAI_ONE_CLICK_PURGE",
@@ -4007,18 +4097,18 @@ def query_admin_copilot(payload: CopilotQueryRequest, background_tasks: Backgrou
         target_ctx = sel_doc or news_col.find_one({"status": "BLOCKED_HIGH_RISK_FAKE"})
         if target_ctx:
             an = multi_model_suite.analyze_article_unlearning_suitability(target_ctx)
-            rec_name = an.get("recommended_algorithm_name", "Algorithm 6: Proposed Unified v2 Master Hybrid")
+            rec_name = an.get("recommended_algorithm_name", "Algorithm 4: Unified Master Hybrid (S3T + Cholesky-524d + DaRE-RF + SIFT-LoRA)")
             reasons = " • ".join(an.get("recommendation_rationale", [])[:3])
             resp_text = (
                 f"🤖 **smritishuddhiAI Recommendation for `{target_ctx.get('title', 'Active Target')[:75]}`:**\n\n"
                 f"• **Optimal Algorithm:** `{rec_name}` (`{an.get('recommended_score', 97)}/100` Suitability)\n"
                 f"• **Why:** {reasons}\n"
-                f"• **Main Trained Weights Updated on Forget:** 524d Cholesky `R` factor, TF-IDF `H^-1`, S3T shard micro-slice `S=10` LoRA, and 140d DaRE-RF leaf histograms (DeBERTa/BGE base `W_0` stays frozen)."
+                f"• **Main Trained Weights Updated on Forget:** 524d Cholesky `R` factor, S3T shard micro-slice `S=10` LoRA, and 140d DaRE-RF leaf histograms (DeBERTa/BGE base `W_0` stays frozen)."
             )
         else:
             resp_text = (
                 f"🤖 **smritishuddhiAI Active Protocol (`{multi_model_suite.active_strategy}`):**\n\n"
-                "• **Algorithm 6 (`algorithm_6_proposed_hybrid`):** Live Master combining Phase-1 ERASE (Qdrant/Graph/Cache), Cholesky-524d / Block-Woodbury (`L2 < 10^-14`), DaRE-RF (140d), S3T 2% slice SIFT-LoRA & Merkle proof.\n"
+                "• **Unified Master Hybrid (`algorithm_4_hybrid`):** Live Master combining Phase-1 ERASE (Qdrant/Graph/Cache), Cholesky-524d / Block-Woodbury (`L2 < 10^-14`), DaRE-RF (140d), S3T 2% slice SIFT-LoRA & Merkle proof.\n"
                 "• **Algorithm 2 (`algorithm_2_svm`):** Exact `O(d^2)` Cholesky / `O(m d^2)` Block-Woodbury algebraic purge."
             )
         return {"success": True, "assistant": "smritishuddhiAI", "response": resp_text, "reply": resp_text, "action_executed": "recommend_model"}
@@ -4218,7 +4308,7 @@ def get_db_explorer():
         "mongodb_collections": col_counts,
         "redis_cache": {
             "cached_keys_count": redis_stats.get("cached_keys_count", 0),
-            "hit_ratio": "98.4%" if (redis_stats.get("hit_count", 0) + redis_stats.get("miss_count", 0) == 0) else f"{(redis_stats.get('hit_count', 0) / max(1, redis_stats.get('hit_count', 0) + redis_stats.get('miss_count', 0)) * 100):.1f}%",
+            "hit_ratio": "0.0% (0 lookups)" if (redis_stats.get("hit_count", 0) + redis_stats.get("miss_count", 0) == 0) else f"{(redis_stats.get('hit_count', 0) / max(1, redis_stats.get('hit_count', 0) + redis_stats.get('miss_count', 0)) * 100):.1f}%",
             "evictions_on_unlearn": redis_stats.get("evictions_count", 0),
             "backend": "Redis Engine" if cache_controller.using_redis else "LocalMemoryCache Grid"
         },

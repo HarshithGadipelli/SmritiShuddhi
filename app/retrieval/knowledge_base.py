@@ -843,33 +843,61 @@ class BreakingNewsCorroborationEngine:
         tokens = [w for w in re.findall(r'\b[a-zA-Z0-9]{4,}\b', combined) if w not in stopwords]
         salient_keywords = list(dict.fromkeys(tokens))[:8]
 
-        # 3. Cross-reference against active live wire news repository
+        # 3. Cross-reference against active live wire news repository + Syndication De-Duplication
+        TIER1_WIRES = (
+            "pti", "ani", "reuters", "associated press", "ap ", "afp", "pib",
+            "the hindu", "indian express", "bbc", "livemint", "mint", "isro", "rbi", "imd"
+        )
         corroborating_articles = []
         distinct_publishers = set()
+        non_tier1_token_sets = []
+        tier1_publishers = set()
 
         if news_collection is not None and salient_keywords:
             try:
                 cursor = news_collection.find(
                     {"status": "PUBLISHED"},
-                    projection={"_id": 0, "news_id": 1, "title": 1, "source": 1, "text_preview": 1},
+                    projection={"_id": 0, "news_id": 1, "title": 1, "source": 1, "text_preview": 1, "created_at": 1},
                 ).limit(min(int(max_wire_check or 80), 80))
                 for article in cursor:
-                    art_text = f"{article.get('title', '')} {article.get('text', '')}".lower()
+                    art_text = f"{article.get('title', '')} {article.get('text', '') or article.get('text_preview', '')}".lower()
                     matches = sum(1 for kw in salient_keywords if kw in art_text)
                     if matches >= 2:
+                        src_name = (article.get("source") or "Accredited Wire").strip()
+                        src_low = src_name.lower()
                         corroborating_articles.append({
                             "title": article.get("title", ""),
-                            "source": article.get("source", "Accredited Wire"),
+                            "source": src_name,
                             "keyword_matches": matches
                         })
-                        src_name = (article.get("source") or "").strip().lower()
-                        if src_name:
-                            distinct_publishers.add(src_name)
+                        distinct_publishers.add(src_low)
+                        if any(tw in src_low for tw in TIER1_WIRES):
+                            tier1_publishers.add(src_low)
+                        else:
+                            toks = set(re.findall(r'\b[a-z0-9]{3,}\b', art_text))
+                            if toks:
+                                non_tier1_token_sets.append((src_low, toks))
             except Exception as e:
                 logger.debug("Breaking news wire corroboration query notice: %s", e)
 
-        distinct_count = len(distinct_publishers)
-        # CSCI: 3 or more independent accredited wires = 1.0 (Full corroboration)
+        # Collapse near-duplicate syndication / copy-paste bot articles (Jaccard > 0.82 without Tier-1 anchor)
+        independent_clusters = []
+        syndication_collapsed = 0
+        for src_low, tset in non_tier1_token_sets:
+            merged = False
+            for cl_set in independent_clusters:
+                inter = len(tset & cl_set)
+                union = max(len(tset | cl_set), 1)
+                if (inter / float(union)) > 0.82:
+                    syndication_collapsed += 1
+                    merged = True
+                    break
+            if not merged:
+                independent_clusters.append(tset)
+
+        distinct_count = len(tier1_publishers) + len(independent_clusters)
+        raw_distinct_count = len(distinct_publishers)
+        # CSCI: 3 or more independent effective sources = 1.0 (Full corroboration)
         csci = min(1.0, round(distinct_count / 3.0, 3))
         criticality_gap = max(0.0, round(claim_criticality - csci, 3))
 
@@ -899,6 +927,8 @@ class BreakingNewsCorroborationEngine:
             "cross_source_corroboration_index": csci,
             "criticality_gap": criticality_gap,
             "distinct_publishers_count": distinct_count,
+            "raw_distinct_publishers_count": raw_distinct_count,
+            "syndication_clusters_collapsed": syndication_collapsed,
             "distinct_publishers": list(distinct_publishers)[:5],
             "corroborating_articles_count": len(corroborating_articles),
             "breaking_cues_found": list(set(breaking_hits)),

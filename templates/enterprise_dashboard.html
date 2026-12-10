@@ -991,7 +991,7 @@
                 </button>
                 <button type="button" class="btn btn-amber btn-sm ui-hidden" id="btnResearchCloneBest"
                   onclick="prepareResearchDemoFromTarget(true)">
-                  🧪 Spawn 7 Clones &amp; Compare All
+                  🧪 Spawn 6 Clones &amp; Compare All
                 </button>
               </div>
             </div>
@@ -1028,8 +1028,7 @@
                 <div class="flex-align-gap-8-wrap">
                   <select id="adminActiveStrategySelect" aria-label="Select active unlearning algorithm"
                     title="Select active unlearning algorithm" class="wb-select-compact wb-strategy-select">
-                    <option value="algorithm_6_proposed_hybrid">Algorithm 6: Proposed Unified v2 (Live Master)</option>
-                    <option value="algorithm_4_hybrid">Algorithm 4: Hybrid v1 (SISA + H^-1 + LoRA + Vector)</option>
+                    <option value="algorithm_4_hybrid">Algorithm 4: Unified Master Hybrid (Recommended)</option>
                     <option value="algorithm_5_dare_forest">Algorithm 5: DaRE-RF Exact Forensic Forest (140d)</option>
                     <option value="algorithm_2_svm">Algorithm 2: Exact Cholesky-524d / Block-Woodbury</option>
                     <option value="algorithm_1_sisa">Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)</option>
@@ -1044,7 +1043,7 @@
                     ⏱️ Purge Expired 24h Fakes
                   </button>
                   <button type="button" class="btn btn-amber btn-xs" onclick="executeSelectedUnlearning('all_benchmark')">
-                    <span>📊</span> Compare All 7 Models
+                    <span>📊</span> Compare All 6 Models
                   </button>
                 </div>
               </div>
@@ -1082,14 +1081,6 @@
                   <span class="algo-desc">Zeros domain/slice rank-8 LoRA delta B_k,s without touching frozen base W₀.</span>
                 </button>
 
-                <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
-                  <span class="algo-family-tag tag-amber">HYBRID v1</span>
-                  <span class="algo-name">🚀 Hybrid Full-Stack v1</span>
-                  <span class="algo-family">SISA + H⁻¹ + LoRA + Vector Purge</span>
-                  <span class="algo-complexity">Single &amp; Batch + Chained Proof</span>
-                  <span class="algo-desc">Erases partition CSV, LoRA card, SVM Hessian, Redis cache &amp; Qdrant/pgvector.</span>
-                </button>
-
                 <button type="button" class="algo-card-btn" onclick="executeSelectedUnlearning('algorithm_5_dare_forest')">
                   <span class="algo-family-tag tag-green">FAMILY 4: TREE PRUNING</span>
                   <span class="algo-name">🌲 DaRE-RF Forest</span>
@@ -1098,12 +1089,12 @@
                   <span class="algo-desc">Cached split histograms prune only subtrees touched by x* (&lt;2.5 ms).</span>
                 </button>
 
-                <button type="button" class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_6_proposed_hybrid')">
-                  <span class="algo-family-tag tag-amber">PROPOSED LIVE MASTER</span>
-                  <span class="algo-name">🏛️ Proposed Unified v2</span>
-                  <span class="algo-family">Cholesky/Woodbury + DaRE + S3T + Merkle</span>
+                <button type="button" class="algo-card-btn active" onclick="executeSelectedUnlearning('algorithm_4_hybrid')">
+                  <span class="algo-family-tag tag-amber">UNIFIED LIVE MASTER</span>
+                  <span class="algo-name">🏛️ Unified Master Hybrid</span>
+                  <span class="algo-family">ERASE + Cholesky-524d + DaRE + S3T + Merkle</span>
                   <span class="algo-complexity">L2 &lt; 10⁻¹⁴ + DPDP Merkle Proof</span>
-                  <span class="algo-desc">Live Master Protocol: ERASE Qdrant, 524d Cholesky/Woodbury, DaRE-RF &amp; 2% S3T SIFT-LoRA.</span>
+                  <span class="algo-desc">Live Master Protocol: ERASE Qdrant/Graph/Redis, 524d Cholesky/Woodbury, DaRE-RF (140d) &amp; 2% S3T SIFT-LoRA.</span>
                 </button>
               </div>
             </div>
@@ -1194,12 +1185,12 @@
                 <div>
                   <strong class="fs-095-amber">🧪 Research Demo Mode — One-Click 7-Clone Model Comparison Lab</strong>
                   <div class="wb-research-subtext">
-                    Automatically duplicates your selected article into <strong>7 isolated deep-copy sandboxes</strong>, executes unlearning across all 7 methods on the exact same article, and compares utility, speed, cost, L2 parity, and live execution processes while keeping production DB &amp; weights <strong>100% untouched</strong>.
+                    Automatically duplicates your selected article into <strong>6 isolated deep-copy sandboxes</strong>, executes unlearning across all 6 distinct algorithms on the exact same article, and compares utility, speed, cost, L2 parity, and live execution processes while keeping production DB &amp; weights <strong>100% untouched</strong>.
                   </div>
                 </div>
                 <div class="flex-gap-8-wrap">
                   <button type="button" class="btn btn-primary btn-sm" id="btnSpawnAndCompareAll7" onclick="prepareResearchDemoFromTarget(true)">
-                    🧬 Clone Article (7×) &amp; Unlearn All Models
+                    🧬 Clone Article (6×) &amp; Unlearn All Models
                   </button>
                 </div>
               </div>
@@ -1226,7 +1217,7 @@
                   </div>
                   <div class="flex-gap-8-wrap">
                     <button type="button" class="btn btn-amber btn-xs" id="btnRunAllDemoClones" onclick="runResearchDemoAlgorithm(null, true)" disabled>
-                      📊 Re-Run All 7 Models
+                      📊 Re-Run All 6 Models
                     </button>
                     <button type="button" class="btn btn-primary btn-xs" id="btnRunSelectedDemoClones" onclick="runSelectedResearchAlgorithms()">
                       ⚖️ Compare Checked Subset
@@ -1238,9 +1229,8 @@
                   <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_1_sisa" aria-label="Include S3T SISA clone" checked> 🛡️ S3T SISA</label>
                   <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_2_svm" aria-label="Include Cholesky-524d / Woodbury clone" checked> ⚡ Cholesky-524d / Woodbury</label>
                   <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_3_lora" aria-label="Include SIFT-LoRA clone" checked> 🧩 SIFT-LoRA</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" aria-label="Include Hybrid v1 clone" checked> 🚀 Hybrid v1</label>
                   <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_5_dare_forest" aria-label="Include DaRE-RF 140d clone" checked> 🌲 DaRE-RF 140d</label>
-                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_6_proposed_hybrid" aria-label="Include Proposed v2 Master clone" checked> 🏛️ Proposed v2 Master</label>
+                  <label class="algo-check-pill"><input type="checkbox" class="rdemo-algo-check" value="algorithm_4_hybrid" aria-label="Include Unified Master Hybrid clone" checked> 🏛️ Unified Master Hybrid</label>
                 </div>
                 <div class="wb-metrics-grid-175">
                   <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('baseline_retrain', false)">
@@ -1255,14 +1245,11 @@
                   <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_3_lora', false)">
                     Clone 4: 🧩 Algo 3 (SIFT-LoRA)
                   </button>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_4_hybrid', false)">
-                    Clone 5: 🚀 Algo 4 (Hybrid v1)
-                  </button>
                   <button type="button" class="btn btn-secondary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_5_dare_forest', false)">
-                    Clone 6: 🌲 Algo 5 (DaRE-RF 140d)
+                    Clone 5: 🌲 Algo 5 (DaRE-RF 140d)
                   </button>
-                  <button type="button" class="btn btn-primary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_6_proposed_hybrid', false)">
-                    Clone 7: 🏛️ Algo 6 (Proposed v2 Master)
+                  <button type="button" class="btn btn-primary btn-sm" onclick="runResearchDemoAlgorithm('algorithm_4_hybrid', false)">
+                    Clone 6: 🏛️ Algo 4 (Unified Master)
                   </button>
                 </div>
               </div>
@@ -1291,7 +1278,7 @@
               </div>
               <div class="wb-process-card mb-12">
                 <div class="flex-between-center-wrap mb-10">
-                  <strong class="fs-090-cyan">🧬 Step-by-Step Unlearning Process Trace Across All 7 Cloned Models</strong>
+                  <strong class="fs-090-cyan">🧬 Step-by-Step Unlearning Process Trace Across All 6 Cloned Models</strong>
                   <span class="badge-pill badge-purple">Isolated Copy Execution</span>
                 </div>
                 <div id="researchDemoProcessGrid" class="wb-research-process-grid"></div>

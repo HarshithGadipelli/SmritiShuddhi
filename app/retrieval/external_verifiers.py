@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import config
-from app.retrieval.encoder import regional_encoder
+from app.retrieval.encoder import regional_encoder, IndicPhoneticCanonicalizer
 
 logger = logging.getLogger("ExternalVerifiers")
 
@@ -93,8 +93,12 @@ class AdversarialDefenseAnalyzer:
             if ch in HOMOGLYPH_MAP:
                 homoglyph_hits += 1
 
-        norm_title = cleaned_title.translate(HOMOGLYPH_MAP)
-        norm_text = cleaned_text.translate(HOMOGLYPH_MAP)
+        norm_title = IndicPhoneticCanonicalizer.canonicalize(cleaned_title.translate(HOMOGLYPH_MAP))
+        norm_text = IndicPhoneticCanonicalizer.canonicalize(cleaned_text.translate(HOMOGLYPH_MAP))
+        raw_norm_count = sum(
+            1 for w in re.findall(r'[A-Za-z]+', f"{cleaned_title} {cleaned_text}".lower())
+            if w in IndicPhoneticCanonicalizer.PHONETIC_LEXICON
+        )
 
         leet_matches = LEET_WORD_RE.findall(f"{norm_title} {norm_text}")
         # Filter out legitimate model numbers / common units like 5G, COVID19, G20, Rs500
@@ -116,6 +120,8 @@ class AdversarialDefenseAnalyzer:
         if sus_leet:
             risk += min(0.35, len(sus_leet) * 0.12)
             vectors.append(f"Leetspeak token obfuscation ({', '.join(sus_leet[:3])})")
+        if raw_norm_count > 0:
+            vectors.append(f"Indic phonetic obfuscation canonicalized ({raw_norm_count} regional variants)")
         if inject_matches:
             risk += 0.65
             vectors.append("Adversarial verdict-override / prompt injection attempt")
@@ -129,6 +135,8 @@ class AdversarialDefenseAnalyzer:
             "attack_vectors_detected": vectors,
             "zero_width_chars_stripped": zero_width_hits,
             "homoglyphs_neutralized": homoglyph_hits,
+            "phonetic_variants_normalized": raw_norm_count,
+            "phonetic_soundex_codes": IndicPhoneticCanonicalizer.extract_phonetic_codes(f"{norm_title} {norm_text}"),
             "leetspeak_tokens": sus_leet[:5],
             "defense_status": "PERTURBATION_NEUTRALIZED" if vectors else "CLEAN_INPUT",
         }

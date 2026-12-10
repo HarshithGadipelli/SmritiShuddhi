@@ -149,7 +149,7 @@ const state = {
   adminAllArticles: [],
   adminInitialized: false,
   adminSubTab: 'workbench',
-  lastRecommendedAlgorithm: 'algorithm_6_proposed_hybrid',
+  lastRecommendedAlgorithm: 'algorithm_4_hybrid',
   researchSandboxId: null,
   lastDemoArticle: null,
   _analyzeSeq: 0,
@@ -157,7 +157,7 @@ const state = {
   _demoSeq: 0,
   workbenchMode: 'live',
   selectedTarget: null,
-  selectedStrategy: 'algorithm_6_proposed_hybrid',
+  selectedStrategy: 'algorithm_4_hybrid',
   ws: null,
   uploadedFile: null,
   uploadedFileMeta: null
@@ -1806,7 +1806,11 @@ function renderScanResult(data) {
       const subLabel = sub.total_clauses_analyzed > 0
         ? `${sub.is_half_truth ? '⚠️ Half-Truth' : '✓ Coherent'} (${Math.round((sub.partial_truth_ratio || 0) * 100)}% ok / ${sub.total_clauses_analyzed} clauses)`
         : 'Single Assertion';
-      const wxLabel = wx.triggered ? `✓ ${wx.city || 'City'} (${wx.temp_actual_c ?? '--'}°C)` : 'No Weather Claim';
+      const wxLabel = wx.triggered ? `✓ ${wx.city || 'City'} (${wx.temp_actual_c ?? '--'}°C)` : 'Domain N/A';
+      const trackDetail = data.evaluation_tracks_detail || {};
+      const fcHonestStatus = trackDetail.Track_P_FactCheck_API_Registry || fc.status || 'SKIPPED';
+      const execCnt = data.tracks_executed_count ?? Object.values(data.evaluation_tracks_registry || {}).filter(Boolean).length;
+      const skipCnt = data.tracks_skipped_count ?? Math.max(0, 21 - execCnt);
 
       extGrid.innerHTML = `
         <div style="background: var(--bg-surface); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle);">
@@ -1819,7 +1823,7 @@ function renderScanResult(data) {
         </div>
         <div style="background: var(--bg-surface); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle);">
           <div style="color: var(--text-dim); font-size: 0.72rem; font-weight: 700;">GOOGLE FACT CHECK API</div>
-          <div><strong>${escapeHtml(fc.status || 'CHECKED')}</strong> (${fcMatches} claim matches)</div>
+          <div><strong>${escapeHtml(String(fcHonestStatus))}</strong> (${fcMatches} matches)</div>
         </div>
         <div style="background: var(--bg-surface); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle);">
           <div style="color: var(--text-dim); font-size: 0.72rem; font-weight: 700;">HEADLINE STANCE (HSDI)</div>
@@ -1834,8 +1838,8 @@ function renderScanResult(data) {
           <div><strong>${subLabel}</strong></div>
         </div>
         <div style="background: var(--bg-surface); padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-subtle);">
-          <div style="color: var(--text-dim); font-size: 0.72rem; font-weight: 700;">ZERO-KNOWLEDGE &amp; WEATHER</div>
-          <div><strong>${escapeHtml(zk.disposition || 'STANDARD')}</strong> • ${escapeHtml(wxLabel)}</div>
+          <div style="color: var(--text-dim); font-size: 0.72rem; font-weight: 700;">21-TRACK AUDIT TELEMETRY</div>
+          <div><strong>${execCnt} Executed</strong> • ${skipCnt} Skipped/N/A (${escapeHtml(zk.disposition || 'STD')} • ${escapeHtml(wxLabel)})</div>
         </div>
         ${gem ? `<div style="grid-column: 1 / -1; background: rgba(139, 92, 246, 0.08); padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(139, 92, 246, 0.3);">
           <div style="color: var(--accent-purple); font-size: 0.72rem; font-weight: 700;">✨ GEMINI BORDERLINE ANALYST NOTE</div>
@@ -2114,7 +2118,7 @@ async function executeCheckedBatchUnlearning() {
     sampleIds = fallback.map(b => b.sample_id || b.news_id);
   }
   const sel = document.getElementById('adminActiveStrategySelect');
-  const strategy = (sel && sel.value) || 'algorithm_6_proposed_hybrid';
+  const strategy = (sel && sel.value) || 'algorithm_4_hybrid';
 
   switchAdminSubTab('workbench');
   runPurgeStepperAnimation();
@@ -2398,7 +2402,7 @@ async function sendToWorkbench(newsId, requestId = null) {
   }, 140);
 
   if (state.workbenchMode === 'research_demo') {
-    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." — duplicating & running all 7 models in Research Demo Mode.`, 'info');
+    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." — duplicating & running all 6 distinct models in Research Demo Mode.`, 'info');
     await prepareResearchDemoFromTarget(true);
   } else {
     showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." into Live Production Unlearning Workbench.`, 'info');
@@ -2659,10 +2663,9 @@ async function executeSelectedUnlearning(strategy, autoSelectBest = false) {
       'algorithm_1_sisa': 'Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)',
       'algorithm_2_svm': 'Algorithm 2: Exact Cholesky-524d / Block-Woodbury',
       'algorithm_3_lora': 'Algorithm 3: SIFT-Mask Modular LoRA (r=8)',
-      'algorithm_4_hybrid': 'Algorithm 4: Hybrid v1 (SISA + H^-1 + LoRA + Vector)',
+      'algorithm_4_hybrid': 'Algorithm 4: Unified Master Hybrid (ERASE + Cholesky-524d + DaRE-RF + S3T/SIFT + Merkle)',
       'algorithm_5_dare_forest': 'Algorithm 5: DaRE-RF Exact Forensic Forest (140d)',
-      'algorithm_6_proposed_hybrid': 'Algorithm 6: Proposed Unified v2 Master Hybrid',
-      'all_benchmark': 'All 7 Unlearning Strategies Concurrent Benchmark'
+      'all_benchmark': 'All 6 Distinct Unlearning Strategies Benchmark'
     };
     const stratName = stratNames[usedAlgo] || usedAlgo;
     await loadLiveShardStats();
@@ -2886,31 +2889,43 @@ async function analyzeSelectedArticleForUnlearning() {
     const bestBanner = document.getElementById('analyzerBestBanner');
     if (bestBanner) {
       const reasons = Array.isArray(analysis.recommendation_rationale) ? analysis.recommendation_rationale : [];
+      const mt = analysis.measured_telemetry || {};
+      const telemLine = mt.cholesky_524d_leverage !== undefined
+        ? `<div style="font-size:0.74rem; color:var(--accent-cyan); margin-top:4px;">Pre-Flight Cholesky-524d Leverage: <code>${Number(mt.cholesky_524d_leverage).toFixed(4)}</code> • Rank-1 Preview Shift: <code>${Number(mt.cholesky_rank1_shift_preview || 0).toExponential(2)}</code> • S3T Tail: <code>${escapeHtml(String(mt.s3t_target_slice || 'N/A'))}</code></div>`
+        : '';
       bestBanner.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
           <strong style="color:var(--accent-green); font-size:0.86rem;">⭐ Best Chosen Algorithm: ${escapeHtml(analysis.recommended_algorithm_name || state.lastRecommendedAlgorithm)}</strong>
           <span class="badge-pill badge-green">Suitability Score: ${analysis.recommended_score || 95}/100</span>
         </div>
         <div style="font-size:0.78rem; color:var(--text-main); margin-top:4px;">${reasons.map(r => `• ${escapeHtml(r)}`).join(' ')}</div>
+        ${telemLine}
       `;
     }
 
     const tbody = document.getElementById('analyzerCandidatesBody');
     if (tbody) {
       const cands = analysis.candidates || [];
-      tbody.innerHTML = cands.map((c, idx) => `
+      tbody.innerHTML = cands.map((c, idx) => {
+        const predAccCell = (c.predicted_accuracy_before_pct != null && c.predicted_accuracy_after_pct != null)
+          ? `${c.predicted_accuracy_before_pct}% → <strong class="accent-green">${c.predicted_accuracy_after_pct}%</strong>`
+          : '<span class="muted">Pending Run</span>';
+        const l2Cell = c.predicted_l2_parity != null ? `<code>${Number(c.predicted_l2_parity).toExponential(1)}</code>` : '<span class="muted">Pre-Flight</span>';
+        const miaCell = c.predicted_mia_auc != null ? `<code>${Number(c.predicted_mia_auc).toFixed(3)}</code>` : '<span class="muted">Pending Run</span>';
+        return `
         <tr class="${idx === 0 ? 'row-recommended' : ''}">
           <td><strong>${escapeHtml(c.algorithm_name || c.algorithm_id)}</strong> ${idx === 0 ? '<span class="badge-pill badge-green">BEST</span>' : ''}</td>
           <td><strong>${c.suitability_score}/100</strong></td>
-          <td>${c.predicted_accuracy_before_pct}% → <strong class="accent-green">${c.predicted_accuracy_after_pct}%</strong></td>
+          <td>${predAccCell}</td>
           <td><code>${Number(c.compute_cost_ratio_pct ?? 20).toFixed(1)}%</code></td>
           <td><code>${Number(c.model_state_modified_kb ?? 12).toFixed(2)} KB</code></td>
           <td><code>${c.predicted_time_ms} ms</code></td>
-          <td><code>${Number(c.predicted_l2_parity || 0).toExponential(1)}</code></td>
-          <td><code>${Number(c.predicted_mia_auc || 0.5).toFixed(3)}</code></td>
+          <td>${l2Cell}</td>
+          <td>${miaCell}</td>
           <td style="font-size:0.72rem;">${(c.reasons || []).map(r => escapeHtml(r)).join('; ')}</td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     }
     if (seq !== state._analyzeSeq) return;
     showToast(`✓ XAI & Suitability Analysis complete — Best: ${analysis.recommended_algorithm_name}`, 'success');
@@ -2999,8 +3014,8 @@ async function prepareResearchDemoFromTarget(autoRunAll = true) {
   const titleEl = document.getElementById('researchDemoSandboxTitle');
   if (titleEl) {
     titleEl.innerText = autoRunAll
-      ? 'Duplicating article into 7 isolated clones & executing all 7 unlearning algorithms...'
-      : 'Spawning 7 isolated duplicate clones...';
+      ? 'Duplicating article into 6 isolated clones & executing all 6 distinct unlearning algorithms...'
+      : 'Spawning 6 isolated duplicate clones...';
   }
   const seq = ++state._demoSeq;
   const articlePayload = {
@@ -3024,7 +3039,7 @@ async function prepareResearchDemoFromTarget(autoRunAll = true) {
     if (autoRunAll) {
       await runResearchDemoAlgorithm(null, true);
     } else {
-      showToast(`🧪 Spawned 7 isolated duplicate clones in Research Demo Sandbox (${sb.sandbox_id})!`, 'success');
+      showToast(`🧪 Spawned 6 isolated duplicate clones in Research Demo Sandbox (${sb.sandbox_id})!`, 'success');
     }
   } catch (e) {
     if (seq !== state._demoSeq) return;
@@ -3079,7 +3094,7 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false, selectedIds
     renderResearchDemoSandbox(data.sandbox);
     const msg = (selectedIds && selectedIds.length)
       ? `✓ Compared ${selectedIds.length} selected algorithms on isolated duplicate clones!`
-      : (runAll ? '✓ Executed all 7 algorithms on 7 separate duplicate clones!' : `✓ Executed ${algorithmId} on its isolated clone!`);
+      : (runAll ? '✓ Executed all 6 distinct algorithms on 6 separate duplicate clones!' : `✓ Executed ${algorithmId} on its isolated clone!`);
     showToast(msg, 'success');
   } catch (e) {
     showToast(`Research demo execution error: ${e.message}`, 'error');
@@ -3099,16 +3114,15 @@ function renderResearchDemoCharts(runs) {
     algorithm_1_sisa: 'Algo 1: S3T SISA',
     algorithm_2_svm: 'Algo 2: Cholesky/Woodbury',
     algorithm_3_lora: 'Algo 3: SIFT-LoRA',
-    algorithm_4_hybrid: 'Algo 4: Hybrid v1',
-    algorithm_5_dare_forest: 'Algo 5: DaRE-RF',
-    algorithm_6_proposed_hybrid: 'Algo 6: Proposed v2',
+    algorithm_5_dare_forest: 'Algo 5: DaRE-RF 140d',
+    algorithm_4_hybrid: 'Algo 4: Unified Master',
   }[id] || id);
 
   const accRows = runs.map(r => {
     const accPct = (Number(r.retain_accuracy_after || 0) * 100).toFixed(2);
     const f1Pct = (Number(r.f1_after || 0) * 100).toFixed(2);
     const miaScore = Number(r.mia_auc || 0.5).toFixed(3);
-    const col = (r.algorithm_id === 'algorithm_6_proposed_hybrid' || r.algorithm_id === 'algorithm_4_hybrid') ? 'var(--accent-green)' : (r.algorithm_id === 'baseline_retrain' ? 'var(--accent-purple)' : 'var(--accent-cyan)');
+    const col = r.algorithm_id === 'algorithm_4_hybrid' ? 'var(--accent-green)' : (r.algorithm_id === 'baseline_retrain' ? 'var(--accent-purple)' : 'var(--accent-cyan)');
     return `
       <div class="chart-bar-row">
         <div class="chart-bar-label-row">
@@ -3126,7 +3140,7 @@ function renderResearchDemoCharts(runs) {
     const costPct = Number(r.compute_cost_ratio_pct ?? (r.algorithm_id === 'baseline_retrain' ? 100 : 20)).toFixed(1);
     const stateKb = Number(r.model_state_modified_kb ?? 10).toFixed(2);
     const eff = Number(r.hybrid_efficiency_score ?? 85).toFixed(1);
-    const col = r.algorithm_id === 'baseline_retrain' ? 'var(--accent-crimson)' : ((r.algorithm_id === 'algorithm_6_proposed_hybrid' || r.algorithm_id === 'algorithm_4_hybrid') ? 'var(--accent-green)' : 'var(--accent-amber)');
+    const col = r.algorithm_id === 'baseline_retrain' ? 'var(--accent-crimson)' : (r.algorithm_id === 'algorithm_4_hybrid' ? 'var(--accent-green)' : 'var(--accent-amber)');
     return `
       <div class="chart-bar-row">
         <div class="chart-bar-label-row">
@@ -3247,7 +3261,7 @@ function renderResearchDemoSandbox(sb) {
       `;
     }).join('');
   }
-  const totalClones = Object.keys(sb.clones || {}).length || 7;
+  const totalClones = Object.keys(sb.clones || {}).length || 6;
   if (obsBox && summary.executed_count > 0) {
     obsBox.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
@@ -3339,12 +3353,11 @@ function renderBenchmarkTable(benchmarkData) {
     if (titleEl) {
       const stratLabels = {
         'baseline_retrain': 'Baseline: Full Retraining from Scratch',
-        'algorithm_1_sisa': 'Algorithm 1: S3T Micro-Slice SISA',
+        'algorithm_1_sisa': 'Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)',
         'algorithm_2_svm': 'Algorithm 2: Cholesky-524d / Block-Woodbury',
-        'algorithm_3_lora': 'Algorithm 3: SIFT-Mask LoRA',
-        'algorithm_4_hybrid': 'Algorithm 4: Unified Hybrid Engine',
+        'algorithm_3_lora': 'Algorithm 3: SIFT-Mask Modular LoRA (r=8)',
         'algorithm_5_dare_forest': 'Algorithm 5: DaRE-RF Exact Forensic Forest (140d)',
-        'algorithm_6_proposed_hybrid': 'Algorithm 6: Proposed Unified v2 Master Hybrid'
+        'algorithm_4_hybrid': 'Algorithm 4: Unified Master Hybrid'
       };
       const key = (benchmarkData.executed_strategy && benchmarkData.executed_strategy !== 'all_benchmark')
         ? benchmarkData.executed_strategy : benchmarkData.recommended_algorithm;
@@ -4330,155 +4343,10 @@ async function initBenchmarkTable() {
     console.warn('Could not load live benchmark on init:', e);
   }
 
-  // Fallback offline schema (used only if backend benchmark endpoint is unreachable)
-  const fallback = {
-    executed_strategy: 'algorithm_6_proposed_hybrid',
-    recommended_algorithm: 'algorithm_6_proposed_hybrid',
-    recommendation_summary: 'Algorithm 6 (Proposed Unified v2 Master Hybrid) erases vectors (ERASE Qdrant/pgvector/Graph/Redis), executes O(d^2) Cholesky-524d / Block-Woodbury & DaRE-RF pruning, retrains affected S3T S=10 micro-slice & SIFT-Mask LoRA, and seals a Merkle exclusion receipt.',
-    results: [
-      {
-        algorithm_id: 'baseline_retrain',
-        algorithm_name: 'Baseline: Full Retraining from Scratch',
-        structural_family: 'Gold Standard Naive Reference',
-        execution_time_ms: 820.0,
-        speedup_vs_retrain: '1.0x (Reference)',
-        retain_accuracy_before: 0.72,
-        retain_accuracy_after: 0.72,
-        precision_before: 0.72,
-        precision_after: 0.72,
-        recall_before: 0.72,
-        recall_after: 0.72,
-        f1_before: 0.72,
-        f1_after: 0.72,
-        forget_influence_remaining_pct: 0.0,
-        weight_l2_parity: 0.0,
-        mia_auc: 0.50,
-        parameters_modified_pct: 100.0,
-        is_recommended: false
-      },
-      {
-        algorithm_id: 'algorithm_1_sisa',
-        algorithm_name: 'Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)',
-        structural_family: 'Data-Partitioning Family (S3T K=5 x S=10)',
-        execution_time_ms: 2100.0,
-        speedup_vs_retrain: 'K=5 Isolate',
-        retain_accuracy_before: 0.74,
-        retain_accuracy_after: 0.74,
-        precision_before: 0.74,
-        precision_after: 0.74,
-        recall_before: 0.74,
-        recall_after: 0.74,
-        f1_before: 0.74,
-        f1_after: 0.74,
-        forget_influence_remaining_pct: 0.0,
-        weight_l2_parity: 0.0,
-        mia_auc: 0.50,
-        parameters_modified_pct: 20.0,
-        is_recommended: false
-      },
-      {
-        algorithm_id: 'algorithm_2_svm',
-        algorithm_name: 'Algorithm 2: Exact Cholesky-524d / Block-Woodbury',
-        structural_family: 'Exact Algebraic (CHOLESKY_WOODBURY)',
-        execution_time_ms: 4.5,
-        speedup_vs_retrain: '>100x',
-        retain_accuracy_before: 0.78,
-        retain_accuracy_after: 0.78,
-        precision_before: 0.78,
-        precision_after: 0.78,
-        recall_before: 0.78,
-        recall_after: 0.78,
-        f1_before: 0.78,
-        f1_after: 0.78,
-        forget_influence_remaining_pct: 0.0,
-        weight_l2_parity: 1e-14,
-        mia_auc: 0.50,
-        parameters_modified_pct: 1.5,
-        is_recommended: false
-      },
-      {
-        algorithm_id: 'algorithm_3_lora',
-        algorithm_name: 'Algorithm 3: SIFT-Mask Modular LoRA (r=8)',
-        structural_family: 'PEFT Adapter Masking + DaRE-RF (140d)',
-        execution_time_ms: 1.8,
-        speedup_vs_retrain: '>1000x',
-        retain_accuracy_before: 0.73,
-        retain_accuracy_after: 0.73,
-        precision_before: 0.73,
-        precision_after: 0.73,
-        recall_before: 0.73,
-        recall_after: 0.73,
-        f1_before: 0.73,
-        f1_after: 0.73,
-        forget_influence_remaining_pct: 0.0,
-        weight_l2_parity: 0.0,
-        mia_auc: 0.50,
-        parameters_modified_pct: 4.17,
-        is_recommended: false
-      },
-      {
-        algorithm_id: 'algorithm_4_hybrid',
-        algorithm_name: 'Algorithm 4: Hybrid v1 (SISA + H^-1 + LoRA + Vector)',
-        structural_family: 'Hybrid v1 (S3T SISA + H^-1 + LoRA + Vector Purge)',
-        execution_time_ms: 2150.0,
-        speedup_vs_retrain: '>10x Full Purge',
-        retain_accuracy_before: 0.76,
-        retain_accuracy_after: 0.76,
-        precision_before: 0.76,
-        precision_after: 0.76,
-        recall_before: 0.76,
-        recall_after: 0.76,
-        f1_before: 0.76,
-        f1_after: 0.76,
-        forget_influence_remaining_pct: 0.0,
-        weight_l2_parity: 1e-14,
-        mia_auc: 0.50,
-        parameters_modified_pct: 20.0,
-        is_recommended: false
-      },
-      {
-        algorithm_id: 'algorithm_5_dare_forest',
-        algorithm_name: 'Algorithm 5: DaRE-RF Exact Forensic Forest (140d)',
-        structural_family: 'Exact Tree-Based DaRE Unlearning',
-        execution_time_ms: 6.2,
-        speedup_vs_retrain: '>120x',
-        retain_accuracy_before: 0.77,
-        retain_accuracy_after: 0.77,
-        precision_before: 0.77,
-        precision_after: 0.77,
-        recall_before: 0.77,
-        recall_after: 0.77,
-        f1_before: 0.77,
-        f1_after: 0.77,
-        forget_influence_remaining_pct: 0.0,
-        weight_l2_parity: 0.0,
-        mia_auc: 0.50,
-        parameters_modified_pct: 2.5,
-        is_recommended: false
-      },
-      {
-        algorithm_id: 'algorithm_6_proposed_hybrid',
-        algorithm_name: 'Algorithm 6: Proposed Unified v2 Master Hybrid',
-        structural_family: 'Unified Multi-Layer Protocol v2',
-        execution_time_ms: 48.0,
-        speedup_vs_retrain: '>15x Exact v2',
-        retain_accuracy_before: 0.79,
-        retain_accuracy_after: 0.79,
-        precision_before: 0.79,
-        precision_after: 0.79,
-        recall_before: 0.79,
-        recall_after: 0.79,
-        f1_before: 0.79,
-        f1_after: 0.79,
-        forget_influence_remaining_pct: 0.0,
-        weight_l2_parity: 1e-14,
-        mia_auc: 0.50,
-        parameters_modified_pct: 2.0,
-        is_recommended: true
-      }
-    ]
-  };
-  renderBenchmarkTable(fallback);
+  const tbody = document.getElementById('benchmarkTableBody');
+  if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:var(--text-dim); padding:16px;">Select any article or click <strong>Compare All 6 Models</strong> to run genuine live backend benchmarks (zero mock metrics displayed).</td></tr>';
+  }
 }
 
 function handleNewsSearch(e) {
