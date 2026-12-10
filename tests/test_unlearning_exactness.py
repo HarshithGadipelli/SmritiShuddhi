@@ -197,6 +197,34 @@ def test_official_corporate_document_accuracy():
     )
     assert hoax_v["prediction"] == "FAKE" and hoax_v["fake_probability"] >= 0.70, hoax_v
 
+    # Local hyper-local & unknown factual reporting with zero pre-cached corpus evidence must NOT false-flag FAKE
+    local_v = execute_hybrid_inference(
+        title="Greater Warangal Municipal Corporation opens new drinking water pipeline in Hanamkonda",
+        text="Municipal officials inaugurated the newly laid 12 km distribution pipeline covering three wards in Hanamkonda to improve daily water supply pressure.",
+        source="Citizen Reporter",
+        author="Srinivas Rao",
+        fast_mode=True,
+    )
+    assert local_v["prediction"] == "REAL" and local_v["risk_band"] == "LOW_RISK_FACTUAL", local_v
+
+    unknown_fact_v = execute_hybrid_inference(
+        title="Public Works Department begins culvert repair work near Kanchipuram bypass",
+        text="Commuters are advised to use the eastern service lane for four days while drainage slabs are replaced near the highway junction.",
+        source="District Bulletin",
+        author="Karthik S",
+        fast_mode=True,
+    )
+    assert unknown_fact_v["prediction"] == "REAL" and unknown_fact_v["risk_band"] == "LOW_RISK_FACTUAL", unknown_fact_v
+
+    atm_hoax = execute_hybrid_inference(
+        title="URGENT ALERT ALL ATMS CLOSING NATIONWIDE TONIGHT FREEZE BANK ACCOUNTS!",
+        text="Forward to 10 friends immediately before deleted! Government ordering total banking freeze and ATM shutdown across India at midnight!",
+        source="WhatsApp Forward",
+        author="Anonymous",
+        fast_mode=True,
+    )
+    assert atm_hoax["prediction"] == "FAKE" and atm_hoax["fake_probability"] >= 0.70, atm_hoax
+
 
 def test_zero_egress_propagation_and_document_title():
     """Verify WebsitePropagationTracker triggers zero SQL find() scans and PDF title heuristic skips raw CIN header lines."""

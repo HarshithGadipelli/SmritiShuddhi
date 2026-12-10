@@ -264,9 +264,16 @@ class EnsembleFusionLayer:
 
         dare_prob = style_result.get("dare_rf_prob")
         chol_prob = style_result.get("cholesky_prob")
+        calm_no_cues = (
+            style_result["xai_style_attribution"].get("sensational_cue_count", 0) == 0
+            and style_result["xai_style_attribution"].get("exclamation_density", 0) == 0
+        )
         s_content_moe = s_content
         if dare_prob is not None and chol_prob is not None:
-            s_content_moe = float(np.clip(0.45 * s_content + 0.30 * float(dare_prob) + 0.25 * float(chol_prob), 0.02, 0.98))
+            if calm_no_cues:
+                s_content_moe = float(np.clip(0.22 * s_content + 0.33 * float(dare_prob) + 0.45 * float(chol_prob), 0.02, 0.98))
+            else:
+                s_content_moe = float(np.clip(0.45 * s_content + 0.30 * float(dare_prob) + 0.25 * float(chol_prob), 0.02, 0.98))
         elif dare_prob is not None:
             s_content_moe = float(np.clip(0.65 * s_content + 0.35 * float(dare_prob), 0.02, 0.98))
 
@@ -331,9 +338,14 @@ class EnsembleFusionLayer:
             raw_fake_prob = min(raw_fake_prob, 0.42)
         elif brk_res.get("is_breaking") and brk_res.get("breaking_protocol_verdict") == "CRITICAL_BREAKING_UNSUBSTANTIATED":
             raw_fake_prob = max(raw_fake_prob, 0.86)
-        elif s_content >= 0.82 and s_source >= 0.75 and s_propagation >= 0.55 and not has_live_corroboration:
+        elif (
+            s_content >= 0.82
+            and s_source >= 0.75
+            and (s_propagation >= 0.55 or (chol_prob is not None and float(chol_prob) >= 0.85 and float(just_res.get("claim_criticality_index", 0.0)) >= 0.50))
+            and not has_live_corroboration
+        ):
             raw_fake_prob = max(raw_fake_prob, 0.86)
-            xai_factors.append("High-Risk Escalation: Extreme sensationalist framing combined with coercive propagation & unverified channel.")
+            xai_factors.append("High-Risk Escalation: Extreme sensationalist framing combined with coercive/critical panic signals & unverified channel.")
         elif contradictions:
             raw_fake_prob = max(raw_fake_prob, 0.85)
         elif sub_res.get("is_half_truth") and raw_fake_prob < 0.44:
@@ -351,16 +363,16 @@ class EnsembleFusionLayer:
             and style_result["xai_style_attribution"].get("sensational_cue_count", 0) == 0
             and style_result["xai_style_attribution"].get("exclamation_density", 0) == 0
             and float(just_res.get("eppi", 0.0)) < 0.15
+            and float(just_res.get("claim_criticality_index", 0.0)) < 0.50
             and float(s_knowledge) < 0.55
-            and spec_res.get("named_entity_hits", 0) >= 1
+            and spec_res.get("specificity_tier") != "ABSTRACT_GENERIC_ASSERTION"
             and float(s_source) <= 0.25
-            and (float(chol_prob) < 0.62 if chol_prob is not None else True)
-            and (float(dare_prob) < 0.62 if dare_prob is not None else True)
+            and not (chol_prob is not None and float(chol_prob) >= 0.68 and dare_prob is not None and float(dare_prob) >= 0.58)
             and float(s_content_moe) < 0.55
         ):
-            # Formal / institutional / entity-grounded calm prose with zero factual, quant, or stylistic alerts
+            # Local & Unknown-Fact Baseline ("Absence of debunk evidence + calm entity-anchored prose != Fake")
             raw_fake_prob = min(raw_fake_prob, 0.24)
-            xai_factors.append("Formal Entity-Grounded Calibration: Objective verifiable entity attribution with zero anomalies or debunks.")
+            xai_factors.append("Local & Entity-Grounded Calibration: Objective regional/factual reporting with zero anomalies, debunks, or manipulative cues.")
         elif has_live_corroboration and clean_non_viral and s_content < 0.55 and not (int_evid.get("has_match") and int_evid.get("top_match", {}).get("truth_status") == "VERIFIED_DEBUNK"):
             raw_fake_prob = min(raw_fake_prob, 0.22)
 

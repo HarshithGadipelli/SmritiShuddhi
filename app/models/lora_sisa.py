@@ -515,13 +515,16 @@ class LoRADrivenSemanticSISAEngine:
         if xai_info["stylistic_framing_risk"] == "HIGH":
             s_style = float(np.clip(raw_s_style + cue_bonus, 0.05, 0.96))
         elif xai_info["sensational_cue_count"] == 0 and xai_info["exclamation_density"] == 0 and (xai_info["all_caps_word_ratio"] < 0.08 or formal_register_hits >= 2):
-            # Objective calm prose: when shards diverge strongly (std >= 0.24) on unseen local/domain names
-            # or formal corporate/institutional text (e.g. SEBI/BSE/RBI acronyms), shrink OOD LoRA dispersion.
+            # Objective calm prose: when zero sensational/exclamation/caps cues exist, damp out-of-distribution
+            # LoRA confidence on unfamiliar local towns, regional names, or new unknown factual topics.
             base_clean = (0.40 * raw_s_style + 0.40 * median_s_style + 0.20 * min_s_style) if std_shards >= 0.24 else raw_s_style
             if formal_register_hits >= 2 and xai_info["hedge_word_density"] < 0.04:
                 base_clean = min(base_clean, 0.28)
             elif std_shards >= 0.28 and min_s_style < 0.15:
                 base_clean = min(base_clean, 0.34)
+            elif xai_info["hedge_word_density"] < 0.03 and xai_info["emotional_arousal_score"] < 0.12:
+                # Calm unemotional factual style with no manipulation cues: bound OOD uncertainty
+                base_clean = min(base_clean, 0.42 + max(0.0, base_clean - 0.50) * 0.22)
             if base_clean < 0.65:
                 s_style = float(np.clip(base_clean - 0.08, 0.04, 0.95))
             else:

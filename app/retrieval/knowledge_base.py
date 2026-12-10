@@ -516,10 +516,10 @@ class ContextPropagationAnalyzer:
     ]
 
     VIRAL_PROPAGATION_PATTERNS = [
-        r'\b(forward to all|share before deleted|share before midnight|viral alert|breaking dhamaka)\b',
-        r'\b(secret exposed|hidden truth|leak exposed|panic|urgent warning|warning to public)\b',
-        r'\b(forwarded as received|must forward|send to 10 friends|share in all groups|share maximum|don\'t ignore)\b',
-        r'\b(ban tonight|withdrawing tonight|breaking alert|save your money immediately)\b'
+        r'\b(forward to all|forward to \d+ friends?|send to \d+ friends?|share before (?:it is )?(?:deleted|removed)|share before midnight|viral alert|breaking dhamaka)\b',
+        r'\b(secret exposed|hidden truth|leak exposed|panic|urgent warning|urgent alert|warning to public|emergency warning)\b',
+        r'\b(forwarded as received|must forward|share in all groups|share maximum|don\'t ignore|do not (?:drink|eat))\b',
+        r'\b(ban tonight|withdrawing tonight|closing nationwide|banking freeze|freeze bank accounts?|breaking alert|save your money immediately)\b'
     ]
 
     def analyze_context_and_propagation(self, source: str, author: str, title: str, text: str) -> Dict[str, Any]:
@@ -669,10 +669,11 @@ class EntitySpecificityAnalyzer:
             if w.istitle() and not w.isupper() and w.lower() not in {"an", "the", "in", "on", "at", "to", "for", "of", "and", "a", "yesterday", "today", "tomorrow"}
         ]
 
-        # Classification into specificity tiers
-        if named_entity_hits >= 1 or len(capitalized_names) >= 2:
+        # Classification into specificity tiers (also respect non-Latin Indic scripts as valid regional entities)
+        has_indic_script = bool(re.search(r'[\u0900-\u097F\u0C00-\u0C7F\u0B80-\u0BFF]', combined))
+        if named_entity_hits >= 1 or len(capitalized_names) >= 2 or (has_indic_script and generic_hits == 0):
             tier = "HIGH_SPECIFICITY_VERIFIABLE"
-            xai_note = "Entity Specificity: High named entity attribution (verifiable institutional anchors or named individuals detected)."
+            xai_note = "Entity Specificity: High named entity attribution (verifiable institutional anchors, local proper nouns, or regional entity markers)."
             vagueness_penalty = 0.0
         elif generic_hits >= 2 or (generic_hits >= 1 and len(capitalized_names) == 0):
             tier = "ABSTRACT_GENERIC_ASSERTION"

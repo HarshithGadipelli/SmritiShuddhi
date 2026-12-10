@@ -378,7 +378,7 @@ class QdrantVectorStore:
         domain_anchors = {
             "rbi", "500", "2000", "1000", "isro", "chandrayaan", "aditya", "aadhaar", "uidai",
             "tatkal", "irctc", "laptop", "5000", "neet", "rafale", "epfo", "upi", "npci", "sim",
-            "demonetization", "demonetized", "lottery", "miracle", "cancer", "perpetual", "water",
+            "demonetization", "demonetized", "lottery", "miracle", "cancer", "perpetual", "water_car",
         }
         relevant_candidates = []
         for c in candidates:
@@ -393,8 +393,8 @@ class QdrantVectorStore:
                 # Require genuine semantic + specific topical overlap before matching an OFFICIAL_DEBUNK
                 passes = (
                     score >= 0.84
-                    or (len(shared_anchors) >= 1 and len(shared) >= 2 and score >= 0.60)
-                    or (len(shared) >= 3 and score >= 0.66)
+                    or (len(shared_anchors) >= 1 and len(shared) >= 2 and score >= 0.64)
+                    or (len(shared) >= 3 and score >= 0.68)
                 )
             else:
                 passes = score >= 0.84 or len(shared) >= 2 or (len(shared_anchors) >= 1 and score >= 0.56)
