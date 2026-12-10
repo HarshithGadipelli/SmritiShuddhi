@@ -3435,9 +3435,77 @@ async function loadUnlearningLedger() {
         <td><span class="badge-pill badge-green">${escapeHtml(item.status || 'PURGED')}</span></td>
       </tr>
     `).join('');
+    loadUnlearnedHistory();
     initScrollPaperTurns();
   } catch (err) {
     console.error('Ledger error:', err);
+  }
+}
+
+async function loadUnlearnedHistory() {
+  try {
+    const res = await fetch('/api/v1/admin/unlearned-history');
+    const data = await res.json();
+    const tbody = document.getElementById('unlearnedHistoryTableBody');
+    if (!tbody) return;
+    const history = data.history || [];
+    if (history.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="ledger-empty-td">No unlearned articles archived yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = history.slice(0, 20).map(item => {
+      const nid = item.news_id || item.sample_id || '';
+      const ts = (item.unlearned_at || '').slice(0, 19).replace('T', ' ');
+      const isRestored = Boolean(item.restored);
+      const statusBadge = isRestored
+        ? `<span class="badge-pill badge-green">RESTORED (${escapeHtml(item.restored_status || 'ACTIVE')})</span>`
+        : `<span class="badge-pill badge-amber">PURGED (0% WEIGHT)</span>`;
+      const actionBtn = isRestored
+        ? `<span class="badge-pill badge-green">Restored</span>`
+        : `<button type="button" class="btn btn-primary btn-xs" onclick="restoreUnlearnedArticle('${escapeAttr(nid)}', this)">♻️ Restore Article</button>`;
+      return `
+        <tr>
+          <td><code>${escapeHtml(ts || 'Recent')}</code></td>
+          <td><strong>${escapeHtml(nid)}</strong><br><small>${escapeHtml(item.sample_id || '')}</small></td>
+          <td><strong>${escapeHtml((item.title || 'Archived Article').slice(0, 56))}</strong><br><small>${escapeHtml(item.category || 'General')} • ${escapeHtml(item.source || 'Wire')}</small></td>
+          <td><span class="badge-pill badge-cyan">${escapeHtml(item.unlearned_strategy || 'Hybrid')}</span></td>
+          <td>${statusBadge}</td>
+          <td>${actionBtn}</td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    console.error('Unlearned history load error:', err);
+  }
+}
+
+async function restoreUnlearnedArticle(newsId, btnEl) {
+  if (!newsId) return;
+  const orig = btnEl ? btnEl.innerText : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerText = 'Restoring...';
+  }
+  try {
+    const res = await fetch(`/api/v1/admin/unlearned-history/${encodeURIComponent(newsId)}/restore`, {
+      method: 'POST',
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Restore failed');
+    showToast(`♻️ Restored "${newsId}" cleanly (${data.status || 'PUBLISHED'})!`, 'success');
+    await Promise.all([
+      loadUnlearnedHistory(),
+      loadAdminQueue(),
+      typeof loadPublishedFeed === 'function' ? loadPublishedFeed() : Promise.resolve(),
+      typeof refreshDbExplorerTelemetry === 'function' ? refreshDbExplorerTelemetry() : Promise.resolve(),
+    ]);
+  } catch (err) {
+    console.error('Restore error:', err);
+    showToast(`Restore failed: ${err.message}`, 'error');
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerText = orig || '♻️ Restore Article';
+    }
   }
 }
 

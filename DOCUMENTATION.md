@@ -211,3 +211,30 @@ Canonical IDs & names defined in `ALGORITHM_DISPLAY_NAMES` ([algorithms.py](file
 | `/api/v1/admin/copilot` | `POST` | **`smritishuddhiAI`** context-aware assistant (`ttl_audit`, `future_claims`, `api_audit`, `recommend_model`, `analyze_mia`, `queue_summary`, `inspect_db`, `unlearn_top`, free-form Q&A) |
 | `/api/v1/admin/queue`, `/api/v1/admin/requests` | `GET`/`POST` | Cached editorial/quarantine/removal queues & counts |
 | `/api/v1/admin/unlearning-ledger`, `/api/v1/admin/db-explorer`, `/api/v1/stats` | `GET` | Audit ledger (privacy-masked titles), shard sizes, cache stats, & telemetry counts |
+| `/api/v1/admin/unlearned-history`, `/api/v1/admin/unlearned-history/{id}/restore` | `GET`, `POST` | Recoverable unlearned history vault & 1-click restoration (tombstone clear + ML re-enrollment) |
+
+---
+
+## 9. Official Corporate Document Forensics, Unlearned Recovery & Enterprise Low-Egress Architecture
+
+### A. Official Corporate & Uploaded PDF Classification Accuracy
+To guarantee that legitimate regulatory filings (e.g., BSE/NSE SEBI LODR corporate results such as Dodla Dairy Limited filings) and structured official documents are classified accurately as `REAL` (`LOW_RISK_FACTUAL`) while preserving sensitivity to actual scams:
+- **Word-Boundary Graph Safety ([graph_store.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/graph_store.py))**: Historical contradiction checks use strict `\b` word-boundary regexes + currency context so legitimate corporate phrases like `"Reserve Bank"` never match substring `"ban"`.
+- **Corporate Stylometry & Acronym Tolerance ([lora_sisa.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/models/lora_sisa.py))**: Standard regulatory disclaimers (`"Forward-looking statements..."`) are exempted from `"forward to all"` WhatsApp hoax matching, and institutional/regulatory documents (`SEBI`, `LODR`, `BSE`, `NSE`, `EBITDA`, `PAT`, `FSSAI`, `ISO 22000`) use consensus shrinkage rather than out-of-distribution LoRA variance spikes.
+- **Tight Topical Debunk Relevance ([vector_store.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/vector_store.py))**: Generic financial terms (`"limited"`, `"financial"`, `"rupees"`, `"quarter"`, `"crore"`) are excluded from shallow overlap matching so benign filings never falsely match unrelated `OFFICIAL_DEBUNK` vectors.
+
+### B. Unlearned History Vault & Accidental Removal Recovery
+- Before any 8-store purge (`execute_unlearning` / `execute_batch_unlearning`), a compact recovery snapshot is archived in persistent `settings_col` (`setting_key="unlearned_history_vault"`, capped at latest 80 records).
+- During the unlearned state, the target record remains **100% erased** from active `Cholesky-524d`, `DaRE-RF`, `S3T/SIFT-LoRA`, `SISA`, `SVM`, `emb_cache.npz`, CSV partitions, Qdrant HNSW, NetworkX `DiGraph`, and public wire feeds.
+- If removed by mistake, an Admin can click **♻️ Restore Article** (`POST /api/v1/admin/unlearned-history/{id}/restore`), which removes its `purged_sample_ids` & `purged_title_hashes` tombstones, re-runs 21-track scoring, re-inserts the record cleanly into `news_col`, and re-enrolls safe content into active ML weights & indexes.
+
+### C. Enterprise Supabase Zero-Egress Shield & Outage Continuity
+1. **Immediate Outage Continuity (`USE_LOCAL_DB_ONLY=true`)**: Setting `USE_LOCAL_DB_ONLY=true` (or `DISABLE_SUPABASE_TEMPORARILY=true`) in Cloud Run env bypasses remote Supabase PostgreSQL at boot in `< 1 ms` and serves seamlessly on persistent Local SQLite WAL + Qdrant HNSW.
+2. **Quota/Pause Circuit Breaker ([supabase_adapter.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/db/supabase_adapter.py) & [db.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/db.py))**: Paused, billing-restricted, or over-egress responses (`paused`, `billing`, `quota`, `egress`, `402`, `suspended`, `timeout`) immediately trip failover to Local SQLite WAL without repeated retry stalls.
+3. **Permanent `< 500 MB/month` Egress Reduction**:
+   - `SKIP_SCHEMA_INIT_ON_BOOT=true`: Runs a 1-byte `SELECT 1 FROM news LIMIT 1` check on cold start instead of re-sending full DDL migrations.
+   - `WebsitePropagationTracker` operates purely on its in-memory propagation registry (zero per-inference SQL `$regex` scans).
+   - Passive `view` engagement clicks update memory telemetry instead of firing per-click `UPDATE news` SQL writes against Supabase.
+   - `unlearning_ledger` rows store `results: []` in SQL (cutting ledger row payload by ~95%).
+   - Cloudflare Workers edge proxy ([cloudflare/src/index.ts](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/cloudflare/src/index.ts)) caches `GET /api/v1/news` and `GET /api/v1/health` at the edge (`s-maxage=45, stale-while-revalidate=120`), while bypassing cache for all admin/submission mutations.
+

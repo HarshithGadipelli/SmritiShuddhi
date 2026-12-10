@@ -26,8 +26,8 @@ MODELS_CACHE_DIR = ROOT_DIR / "models_cache"
 
 EMOTIONAL_MANIPULATION_PATTERNS = [
     r'(!{2,}|\?{2,})',
-    r'\b(shocking|you won\'t believe|urgent|share before deleted|must watch|breaking news|exposed|forwards?|viral claim)\b',
-    r'\b(secret exposed|hidden truth|conspiracy|alert|beware|dhamaka|khatra|muft|free gift|banned overnight)\b',
+    r'\b(shocking|you won\'t believe|urgent warning|urgent alert|share before deleted|must watch|viral claim|forward(?:ed)?\s+(?:to\s+\d+|this\s+to|as\s+received|in\s+all)|must\s+forward)\b',
+    r'\b(secret exposed|hidden truth|conspiracy|viral alert|beware|dhamaka|khatra|muft|free gift|banned overnight)\b',
 ]
 
 HEDGE_WORDS = {"allegedly", "reportedly", "rumor", "rumour", "claims", "unconfirmed", "sources say", "might", "could"}
@@ -499,16 +499,29 @@ class LoRADrivenSemanticSISAEngine:
         eval_preds = active_predictions if active_predictions else shard_predictions
         raw_s_style = float(0.60 * float(np.mean(eval_preds)) + 0.40 * sift_prob)
         median_s_style = float(np.median(eval_preds)) if eval_preds else raw_s_style
+        min_s_style = float(np.min(eval_preds)) if eval_preds else raw_s_style
         std_shards = float(np.std(eval_preds)) if len(eval_preds) > 1 else 0.0
         agree_ratio = round(max(0.0, 1.0 - std_shards * 2.0), 4)
+
+        low_text = f"{title} {text}".lower()
+        formal_register_hits = sum(1 for tok in (
+            "limited", "ltd", "regulation", "sebi", "bse", "nse", "cin:", "board of directors",
+            "chartered accountants", "unaudited", "consolidated", "ebitda", "financial results",
+            "press release", "official statement", "ministry", "spokesperson", "according to",
+            "issued by", "compliance officer", "company secretary", "audit committee", "rupees", "crore"
+        ) if tok in low_text)
 
         cue_bonus = min(xai_info["sensational_cue_count"] * 0.14 + xai_info["exclamation_density"] * 1.1, 0.35)
         if xai_info["stylistic_framing_risk"] == "HIGH":
             s_style = float(np.clip(raw_s_style + cue_bonus, 0.05, 0.96))
-        elif xai_info["sensational_cue_count"] == 0 and xai_info["exclamation_density"] == 0 and xai_info["all_caps_word_ratio"] < 0.08:
-            # Objective calm prose: when shards diverge strongly (std >= 0.28) on unseen local/domain names,
-            # use median consensus instead of being pulled high by two outlier shards.
-            base_clean = (0.45 * raw_s_style + 0.55 * median_s_style) if std_shards >= 0.28 else raw_s_style
+        elif xai_info["sensational_cue_count"] == 0 and xai_info["exclamation_density"] == 0 and (xai_info["all_caps_word_ratio"] < 0.08 or formal_register_hits >= 2):
+            # Objective calm prose: when shards diverge strongly (std >= 0.24) on unseen local/domain names
+            # or formal corporate/institutional text (e.g. SEBI/BSE/RBI acronyms), shrink OOD LoRA dispersion.
+            base_clean = (0.40 * raw_s_style + 0.40 * median_s_style + 0.20 * min_s_style) if std_shards >= 0.24 else raw_s_style
+            if formal_register_hits >= 2 and xai_info["hedge_word_density"] < 0.04:
+                base_clean = min(base_clean, 0.28)
+            elif std_shards >= 0.28 and min_s_style < 0.15:
+                base_clean = min(base_clean, 0.34)
             if base_clean < 0.65:
                 s_style = float(np.clip(base_clean - 0.08, 0.04, 0.95))
             else:
@@ -517,7 +530,6 @@ class LoRADrivenSemanticSISAEngine:
             s_style = float(np.clip(raw_s_style, 0.04, 0.96))
 
         # Word-level gradient-attribution style influence (which words raise fake logit)
-        low_text = f"{title} {text}".lower()
         dominant_domain = "general"
         for dom, kws in [
             ("finance", ("rbi", "rupee", "bank", "sensex", "tax", "upi", "gst")),

@@ -289,9 +289,12 @@ class TemporalGraphEngine:
                         f"Fabricated Event Contradiction: Official record shows '{event_name}' was verified as fake by Railways on {anchor_date}."
                     )
 
-            # Contradiction: 500 currency note ban
+            # Contradiction: 500 currency note ban (word-boundary safe so "bank" never matches "ban")
             if "500 Note Ban" in event_name:
-                if any(w in combined.lower() for w in ["ban", "withdrawn", "invalid", "star mark"]):
+                if (
+                    re.search(r'\b(500|banknote|banknotes|currency note|notes)\b', combined, re.IGNORECASE)
+                    and re.search(r'\b(ban|banned|banning|withdrawn|withdraw|invalid|invalidated|demonetiz\w*|star mark)\b', combined, re.IGNORECASE)
+                ):
                     contradictions.append(
                         f"Chronological Contradiction: RBI reaffirmed 500 Rupee notes are fully valid on {anchor_date}."
                     )

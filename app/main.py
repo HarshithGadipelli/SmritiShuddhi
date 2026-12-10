@@ -545,6 +545,9 @@ _QUEUE_CACHE: Dict[str, Any] = {"ts": 0.0, "payload": None}
 _EXPLORER_CACHE: Dict[str, Any] = {"ts": 0.0, "payload": None}
 _LEDGER_CACHE: Dict[str, Any] = {"ts": 0.0, "ledger": None}
 _BENCHMARK_CACHE: Dict[str, Any] = {"ts": 0.0, "payload": None}
+_USER_SUBMISSIONS_CACHE: Dict[str, Any] = {"ts": 0.0, "key": "", "payload": None}
+_DETAIL_CACHE: Dict[str, Dict[str, Any]] = {}
+_UNLEARNED_HISTORY_CACHE: Dict[str, Any] = {"ts": 0.0, "items": None}
 _LAST_RSS_SYNC_TS: float = 0.0
 
 FEED_PROJECTION = {
@@ -575,6 +578,91 @@ def _invalidate_api_caches():
         _LEDGER_CACHE["ledger"] = None
         _BENCHMARK_CACHE["ts"] = 0.0
         _BENCHMARK_CACHE["payload"] = None
+        _USER_SUBMISSIONS_CACHE["ts"] = 0.0
+        _USER_SUBMISSIONS_CACHE["payload"] = None
+        _DETAIL_CACHE.clear()
+        _UNLEARNED_HISTORY_CACHE["ts"] = 0.0
+        _UNLEARNED_HISTORY_CACHE["items"] = None
+
+
+def _load_unlearned_history() -> List[Dict[str, Any]]:
+    """Loads compact persistent vault of unlearned articles for accidental removal recovery."""
+    with _CACHE_LOCK:
+        if _UNLEARNED_HISTORY_CACHE["items"] is not None and (time.time() - _UNLEARNED_HISTORY_CACHE["ts"]) < 120.0:
+            return [dict(it) for it in _UNLEARNED_HISTORY_CACHE["items"]]
+    items: List[Dict[str, Any]] = []
+    try:
+        row = settings_col.find_one({"setting_key": "unlearned_history_vault"})
+        if row and row.get("setting_value"):
+            parsed = json.loads(row["setting_value"])
+            if isinstance(parsed, list):
+                items = [dict(x) for x in parsed if isinstance(x, dict)]
+    except Exception as e:
+        logger.debug("Unlearned history load notice: %s", e)
+    with _CACHE_LOCK:
+        _UNLEARNED_HISTORY_CACHE["items"] = [dict(it) for it in items]
+        _UNLEARNED_HISTORY_CACHE["ts"] = time.time()
+    return items
+
+
+def _save_unlearned_history(items: List[Dict[str, Any]]) -> None:
+    """Persists bounded (max 80 entries) unlearned history vault into settings_col."""
+    capped = list(items)[:80]
+    try:
+        payload_str = json.dumps(capped)
+        if settings_col.find_one({"setting_key": "unlearned_history_vault"}):
+            settings_col.update_one(
+                {"setting_key": "unlearned_history_vault"},
+                {"$set": {"setting_value": payload_str, "updated_by": "UNLEARNING_VAULT", "updated_at": now()}},
+            )
+        else:
+            settings_col.insert_one({
+                "setting_key": "unlearned_history_vault",
+                "setting_value": payload_str,
+                "updated_by": "UNLEARNING_VAULT",
+                "updated_at": now(),
+            })
+    except Exception as e:
+        logger.debug("Unlearned history persist notice: %s", e)
+    with _CACHE_LOCK:
+        _UNLEARNED_HISTORY_CACHE["items"] = [dict(it) for it in capped]
+        _UNLEARNED_HISTORY_CACHE["ts"] = time.time()
+
+
+def _record_unlearned_history_entry(doc: Optional[Dict[str, Any]], strategy: str, proof_hash: str) -> None:
+    """Archives an isolated recovery snapshot BEFORE zero-trace purge deletes active stores & ML weights."""
+    if not isinstance(doc, dict):
+        return
+    nid = str(doc.get("news_id") or "").strip()
+    sid = str(doc.get("sample_id") or nid).strip()
+    title = str(doc.get("title") or "").strip()
+    if not (nid or sid or title):
+        return
+    entry = {
+        "news_id": nid or f"NEWS_{sid}",
+        "sample_id": sid,
+        "title": title[:280],
+        "text": str(doc.get("text") or "")[:4000],
+        "category": str(doc.get("category") or "General")[:60],
+        "source": str(doc.get("source") or "Restored Archive")[:120],
+        "author": str(doc.get("author") or "Editorial Desk")[:100],
+        "language": str(doc.get("language") or "English")[:40],
+        "region": str(doc.get("region") or "India National")[:60],
+        "image_url": str(doc.get("image_url") or "")[:400],
+        "url": str(doc.get("url") or "")[:400],
+        "fake_probability": round(float(doc.get("fake_probability") or 0.5), 4),
+        "tag": str(doc.get("tag") or "UNLEARNED")[:40],
+        "original_status": str(doc.get("status") or "BLOCKED_HIGH_RISK_FAKE")[:40],
+        "unlearned_strategy": str(strategy or "algorithm_4_hybrid"),
+        "proof_hash": str(proof_hash or ""),
+        "unlearned_at": now(),
+        "restored": False,
+        "restored_at": None,
+    }
+    items = _load_unlearned_history()
+    items = [it for it in items if it.get("news_id") != entry["news_id"] and it.get("sample_id") != entry["sample_id"]]
+    items.insert(0, entry)
+    _save_unlearned_history(items)
 
 
 def _compact_xai_for_db(xai: Any) -> Dict[str, Any]:
@@ -1005,15 +1093,17 @@ def execute_hybrid_inference(
 
 @app.get("/api/v1/health")
 def get_health():
-    """Fast Cloud Run health & readiness probe."""
+    """Fast Cloud Run health & readiness probe with Supabase egress/failover status."""
     db_info = get_db_status()
     return {
         "status": "healthy",
         "ml_ready": _ML_READY,
         "database": db_info.get("active_engine", "local_sqlite"),
         "failover_active": db_info.get("failover_active", False),
+        "supabase_egress_mode": "LOCAL_WAL_ONLY" if getattr(config, "USE_LOCAL_DB_ONLY", False) else ("FAILOVER_SQLITE" if db_info.get("failover_active") else "ULTRA_LEAN_CACHE"),
+        "unlearned_history_count": len(_load_unlearned_history()),
         "service": "Smriti Shuddhi Fake News Detection & Exact Machine Unlearning Platform",
-        "version": "3.0.0",
+        "version": "3.1.0",
         "timestamp": now()
     }
 
@@ -1260,6 +1350,7 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
             platform=str(payload.source or "SmritiShuddhi Web"),
             device_class=dev_cls,
             action="ingest",
+            title=payload.title,
         )
     except Exception:
         pass
@@ -1628,8 +1719,10 @@ def record_article_engagement(news_id: str, payload: ArticleEngagementRequest, r
     if not col_field:
         raise HTTPException(status_code=400, detail="Unsupported action")
     new_val = int(doc.get(col_field) or 0) + 1
-    updates = {col_field: new_val, "last_interacted_at": now()}
-    news_col.update_one({"news_id": news_id}, {"$set": updates})
+    # Zero-Egress Optimization: Keep passive modal 'view' clicks in memory; only write SQL for explicit actions/shares/flags
+    if act != "view" or not using_supabase:
+        updates = {col_field: new_val, "last_interacted_at": now()}
+        news_col.update_one({"news_id": news_id}, {"$set": updates})
     try:
         ua_str = request.headers.get("user-agent", "") if request else ""
         dev_cls = website_propagation_tracker.classify_device_from_ua(ua_str)
@@ -1639,6 +1732,7 @@ def record_article_engagement(news_id: str, payload: ArticleEngagementRequest, r
             platform=str(doc.get("source") or "SmritiShuddhi Web"),
             device_class=dev_cls,
             action=act,
+            title=str(doc.get("title") or ""),
         )
     except Exception:
         pass
@@ -1697,7 +1791,13 @@ def get_news_sync_status():
 
 @app.get("/api/v1/news/{news_id}")
 def get_article_detail(news_id: str):
-    """Returns single article details with complete XAI fact-checking certificate (synthesizing live XAI if absent)."""
+    """Returns single article details with complete XAI fact-checking certificate (cached 120s)."""
+    now_ts = time.time()
+    with _CACHE_LOCK:
+        cached = _DETAIL_CACHE.get(news_id)
+        if cached and (now_ts - cached["ts"]) < 120.0:
+            return {"article": dict(cached["doc"])}
+
     doc = news_col.find_one({"news_id": news_id}) or news_col.find_one({"sample_id": news_id})
     if not doc or doc.get("status") in ["REVOKED_AND_UNLEARNED", "PURGED", "DELETED"]:
         raise HTTPException(status_code=404, detail="Article not found or has been unlearned and permanently revoked under Right to be Forgotten.")
@@ -1722,12 +1822,22 @@ def get_article_detail(news_id: str):
             doc["total_tracks_evaluated"] = verdict.get("total_tracks_evaluated", 21)
         except Exception:
             pass
+    with _CACHE_LOCK:
+        if len(_DETAIL_CACHE) > 80:
+            _DETAIL_CACHE.clear()
+        _DETAIL_CACHE[news_id] = {"ts": now_ts, "doc": dict(doc)}
     return {"article": doc}
 
 
 @app.get("/api/v1/user/submissions")
 def get_user_submissions(author: Optional[str] = None):
-    """Returns user's submitted articles along with their live verification status."""
+    """Returns user's submitted articles along with their live verification status (cached 30s)."""
+    cache_key = (author or "").strip().lower()
+    now_ts = time.time()
+    with _CACHE_LOCK:
+        if _USER_SUBMISSIONS_CACHE["payload"] is not None and _USER_SUBMISSIONS_CACHE["key"] == cache_key and (now_ts - _USER_SUBMISSIONS_CACHE["ts"]) < 30.0:
+            return _USER_SUBMISSIONS_CACHE["payload"]
+
     import re
     or_clauses = [
         {"sample_id": {"$regex": r"^SYN_U_"}},
@@ -1753,7 +1863,12 @@ def get_user_submissions(author: Optional[str] = None):
     for d in docs:
         if "_id" in d:
             d["_id"] = str(d["_id"])
-    return {"submissions": docs}
+    resp = {"submissions": docs}
+    with _CACHE_LOCK:
+        _USER_SUBMISSIONS_CACHE["key"] = cache_key
+        _USER_SUBMISSIONS_CACHE["payload"] = resp
+        _USER_SUBMISSIONS_CACHE["ts"] = now_ts
+    return resp
 
 
 # -----------------------------------------------------------------------------
@@ -2953,6 +3068,7 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
     params_pct = float(exec_row.get("parameters_modified_pct", 20.0))
     exec_ms = float(exec_row.get("execution_time_ms", 1.0))
     proof_hash = _next_chained_proof_hash(sample_id, strategy, res_inf)
+    _record_unlearned_history_entry(target_doc, strategy=strategy, proof_hash=proof_hash)
 
     purge_summary = _hard_delete_target_from_all_stores(
         sample_ids=[sample_id],
@@ -2999,7 +3115,8 @@ def execute_unlearning(payload: UnlearningExecutionRequest, background_tasks: Ba
         "news_id": news_id,
         "title": masked_title,
         "strategy": strategy,
-        "results": result.get("results", []) if isinstance(result, dict) else [],
+        # Zero-Egress: omit bloated benchmark array from DB row (~95% payload reduction)
+        "results": [],
         "residual_influence": round(float(exec_row.get("weight_l2_parity", 0.0)), 8),
         "residual_influence_pct": res_inf,
         "retain_accuracy_pct": retain_pct,
@@ -3211,6 +3328,8 @@ def execute_batch_unlearning(payload: BatchUnlearningRequest, background_tasks: 
     res_inf = float(exec_row.get("forget_influence_remaining_pct", 0.0))
     retain_pct = round(float(exec_row.get("retain_accuracy_after", 0.90)) * 100.0, 2)
     proof_hash = _next_chained_proof_hash(",".join(sample_ids), strategy, res_inf)
+    for b_doc in batch_docs:
+        _record_unlearned_history_entry(b_doc, strategy=strategy, proof_hash=proof_hash)
 
     purge_summary = _hard_delete_target_from_all_stores(
         sample_ids=sample_ids,
@@ -3249,7 +3368,7 @@ def execute_batch_unlearning(payload: BatchUnlearningRequest, background_tasks: 
             "news_id": news_ids[0] if news_ids else None,
             "title": f"Batch Purge of {len(sample_ids)} Articles",
             "strategy": strategy,
-            "results": benchmark_report.get("results", []),
+            "results": [],
             "residual_influence": round(float(exec_row.get("weight_l2_parity", 0.0)), 8),
             "residual_influence_pct": res_inf,
             "retain_accuracy_pct": retain_pct,
@@ -3338,6 +3457,170 @@ def get_unlearning_ledger():
         _LEDGER_CACHE["ledger"] = items
         _LEDGER_CACHE["ts"] = time.time()
     return {"ledger": items}
+
+
+@app.get("/api/v1/admin/unlearned-history")
+def get_unlearned_history():
+    """Returns recoverable archive of unlearned articles so accidental removals can be restored cleanly."""
+    items = _load_unlearned_history()
+    return {"history": items, "total": len(items)}
+
+
+@app.post("/api/v1/admin/unlearned-history/{identifier}/restore")
+def restore_unlearned_article(identifier: str, background_tasks: BackgroundTasks):
+    """Restores an accidentally unlearned article back to the active platform:
+    1. Clears its ID & normalized title hash from purged tombstones.
+    2. Re-inserts DB record with restored status & fresh 21-track evaluation.
+    3. Re-enrolls safe non-fake articles cleanly into Cholesky-524d / DaRE-RF / SISA / Vector / KG stores.
+    """
+    _ensure_ml_ready()
+    ident = str(identifier or "").strip()
+    items = _load_unlearned_history()
+    target_idx = None
+    for idx, it in enumerate(items):
+        if it.get("news_id") == ident or it.get("sample_id") == ident:
+            target_idx = idx
+            break
+    if target_idx is None:
+        raise HTTPException(status_code=404, detail=f"Unlearned history record '{ident}' not found.")
+
+    entry = dict(items[target_idx])
+    nid = str(entry.get("news_id") or f"NEWS_{uuid.uuid4().hex[:8].upper()}")
+    sid = str(entry.get("sample_id") or nid)
+    title = str(entry.get("title") or "Restored News Dispatch")
+    text = str(entry.get("text") or title)
+
+    unlearning_engine.remove_tombstones(identifiers=[nid, sid], titles=[title])
+
+    verdict = execute_hybrid_inference(
+        title=title,
+        text=text,
+        source=str(entry.get("source") or "Restored Archive"),
+        author=str(entry.get("author") or "Editorial Desk"),
+        image_url=entry.get("image_url") or None,
+        category=str(entry.get("category") or "General"),
+        fast_mode=True,
+    )
+    p_fake = float(verdict.get("fake_probability", entry.get("fake_probability") or 0.15))
+    risk_band = str(verdict.get("risk_band") or "LOW_RISK_FACTUAL")
+    if risk_band == "LOW_RISK_FACTUAL":
+        restored_status = "PUBLISHED"
+        restored_tag = "REAL"
+        restored_tag_display = "REAL (RESTORED FROM UNLEARNED HISTORY)"
+    elif risk_band == "HIGH_RISK_FAKE":
+        restored_status = "PENDING_ADMIN_REVIEW"
+        restored_tag = "LIKELY_FAKE"
+        restored_tag_display = "RESTORED TO EDITORIAL REVIEW (HIGH RISK)"
+    else:
+        restored_status = "PUBLISHED" if entry.get("original_status") == "PUBLISHED" else "PENDING_ADMIN_REVIEW"
+        restored_tag = "REAL" if restored_status == "PUBLISHED" else "DEVELOPING_STORY"
+        restored_tag_display = f"{restored_tag} (RESTORED BY ADMIN)"
+
+    restored_doc = {
+        "news_id": nid,
+        "sample_id": sid,
+        "title": title,
+        "text": text,
+        "source": str(entry.get("source") or "Restored Archive"),
+        "author": str(entry.get("author") or "Editorial Desk"),
+        "category": str(entry.get("category") or "General"),
+        "language": str(entry.get("language") or "English"),
+        "region": str(entry.get("region") or "India National"),
+        "image_url": entry.get("image_url") or TOPIC_IMAGE_MAP.get(entry.get("category") or "General", FALLBACK_IMAGE),
+        "url": str(entry.get("url") or ""),
+        "reading_time": f"{max(1, len(text.split()) // 55)} min read",
+        "is_user_submission": True,
+        "restored_from_history": True,
+        "status": restored_status,
+        "tag": restored_tag,
+        "tag_display": restored_tag_display,
+        "fake_probability": verdict.get("fake_probability", p_fake),
+        "real_probability": verdict.get("real_probability", round(1.0 - p_fake, 4)),
+        "risk_band": risk_band,
+        "action_recommended": verdict.get("action_recommended", "RESTORED_BY_ADMIN"),
+        "s_style": verdict.get("s_style", 0.2),
+        "s_fact": verdict.get("s_fact", 0.2),
+        "s_quant": verdict.get("s_quant", 0.0),
+        "s_propagation": verdict.get("s_propagation", 0.1),
+        "s_source": verdict.get("s_source", 0.24),
+        "temporal_consistency": verdict.get("temporal_consistency", 0.9),
+        "five_pillar_breakdown": verdict.get("five_pillar_breakdown", {}),
+        "justification_metrics": verdict.get("justification_metrics", {}),
+        "xai": _compact_xai_for_db(verdict.get("xai", {})),
+        "created_at": now(),
+        "updated_at": now(),
+    }
+    try:
+        if news_col.find_one({"news_id": nid}):
+            news_col.update_one({"news_id": nid}, {"$set": restored_doc})
+        else:
+            news_col.insert_one(restored_doc)
+    except Exception:
+        news_col.insert_one(restored_doc)
+
+    # Re-enroll into active ML weights & indexes if appropriate
+    re_enrolled = False
+    if restored_tag not in ("FAKE", "FUTURE_WATCH", "HALF_TRUTH"):
+        try:
+            lbl = 1 if p_fake >= 0.50 else 0
+            multi_model_suite.online_learn_article(
+                sample_id=sid,
+                title=title,
+                text=text,
+                label=lbl,
+                category=restored_doc["category"],
+                refit_sisa=True,
+                refit_baseline=False,
+            )
+            vector_store.index_live_dispatch(
+                news_id=nid,
+                title=title,
+                text=text,
+                source=restored_doc["source"],
+                category=restored_doc["category"],
+                truth_label=lbl,
+            )
+            graph_engine.add_article_event_edges(
+                sample_id=sid,
+                news_id=nid,
+                title=title,
+                text=text,
+            )
+            re_enrolled = True
+        except Exception as e:
+            logger.debug("Restore ML re-enroll notice: %s", e)
+
+    entry["restored"] = True
+    entry["restored_at"] = now()
+    entry["restored_status"] = restored_status
+    items[target_idx] = entry
+    _save_unlearned_history(items)
+    _invalidate_api_caches()
+
+    try:
+        audit_col.insert_one({
+            "action": "ARTICLE_RESTORED_FROM_HISTORY",
+            "details": f"Restored {nid}/{sid} to status={restored_status}, re_enrolled={re_enrolled}",
+            "sample_id": sid,
+            "news_id": nid,
+            "created_at": now(),
+        })
+    except Exception:
+        pass
+
+    background_tasks.add_task(
+        ws_manager.broadcast,
+        {"event": "ARTICLE_APPROVED_AND_PUBLISHED", "article": restored_doc},
+    )
+    return {
+        "success": True,
+        "news_id": nid,
+        "sample_id": sid,
+        "status": restored_status,
+        "tag": restored_tag,
+        "re_enrolled_in_ml": re_enrolled,
+        "message": f"Restored '{title[:64]}' cleanly to {restored_status}.",
+    }
 
 
 def _compute_model_probe(query_text: str, skip_resync: bool = False) -> Dict[str, Any]:

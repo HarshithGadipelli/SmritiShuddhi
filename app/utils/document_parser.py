@@ -677,10 +677,26 @@ def extract_document_with_metadata(file_bytes: bytes, filename: str) -> Tuple[st
     if not suggested_title:
         lines = [line.strip() for line in body.splitlines() if line.strip()]
         if lines:
-            first_line = lines[0]
+            chosen_idx = 0
+            # Prefer a meaningful Subject/Headline over boilerplate header codes (CIN/Ref/Page/Address)
+            for idx, ln in enumerate(lines[:8]):
+                low_ln = ln.lower()
+                if re.match(r'^(sub|subject)\s*[:\-]', low_ln):
+                    chosen_idx = idx
+                    break
+                if idx == 0 and (
+                    len(ln.split()) < 3
+                    or re.match(r'^(page\s*\d+|cin\s*:|ref\s*:|date\s*:|to\s*,?$|\d+[/-]\d+)', low_ln)
+                ):
+                    continue
+                if len(ln.split()) >= 4 and not low_ln.startswith(("tel:", "email:", "website:", "regd")):
+                    chosen_idx = idx
+                    break
+            first_line = re.sub(r'^(?:sub|subject)\s*[:\-]\s*', '', lines[chosen_idx], flags=re.IGNORECASE).strip() or lines[0]
             suggested_title = (first_line[:97] + "...") if len(first_line) > 100 else first_line
             if len(lines) > 1:
-                body = "\n\n".join(lines[1:])
+                remaining = [ln for idx, ln in enumerate(lines) if idx != chosen_idx]
+                body = "\n\n".join(remaining) if chosen_idx == 0 else "\n\n".join(lines)
         else:
             suggested_title = filename.rsplit(".", 1)[0].replace("_", " ").replace("-", " ").title()
 

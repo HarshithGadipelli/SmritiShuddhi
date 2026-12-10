@@ -8,6 +8,8 @@ load_dotenv(BASE_DIR / '.env')
 # Database & Core Services (Supabase PostgreSQL / pgvector + Secondary + SQLite Failover)
 DATABASE_URL = os.getenv('DATABASE_URL', os.getenv('SUPABASE_DB_URL', ''))
 SECONDARY_DATABASE_URL = os.getenv('SECONDARY_DATABASE_URL', '')
+USE_LOCAL_DB_ONLY = os.getenv('USE_LOCAL_DB_ONLY', os.getenv('DISABLE_SUPABASE_TEMPORARILY', 'false')).lower() == 'true'
+SKIP_SCHEMA_INIT_ON_BOOT = os.getenv('SKIP_SCHEMA_INIT_ON_BOOT', 'true').lower() == 'true'
 SUPABASE_URL = os.getenv('SUPABASE_URL', '')
 SUPABASE_KEY = os.getenv('SUPABASE_KEY', '')
 SUPABASE_STORAGE_BUCKET = os.getenv('SUPABASE_STORAGE_BUCKET', 'smriti-shuddhi-storage')

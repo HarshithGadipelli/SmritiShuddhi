@@ -161,6 +161,123 @@ def test_fp16_cache_proposed_hybrid_and_ram():
     assert npz_path.stat().st_size < 15 * 1024 * 1024
 
 
+def test_official_corporate_document_accuracy():
+    """Verify official SEBI/BSE corporate filings & central bank bulletins score REAL while hoaxes score FAKE."""
+    from app.main import execute_hybrid_inference
+
+    dodla_v = execute_hybrid_inference(
+        title="Outcome of Board Meeting held on February 04, 2025 pursuant to Regulation 30 and Regulation 33 of SEBI (LODR) Regulations, 2015",
+        text=(
+            "DODLA DAIRY LIMITED CIN L15209TG1995PLC020324. The Board of Directors of Dodla Dairy Limited approved "
+            "the Unaudited Consolidated Financial Results for the quarter ended December 31, 2024 with Limited Review "
+            "Report issued by Statutory Auditors B S R & Co LLP. Revenue Rs 9,012.40 million, EBITDA Rs 884.10 million, "
+            "PAT Rs 562.30 million. Forward-looking statements involve business uncertainties."
+        ),
+        source="Uploaded Document",
+        author="Company Secretary",
+        fast_mode=True,
+    )
+    assert dodla_v["prediction"] == "REAL" and dodla_v["risk_band"] == "LOW_RISK_FACTUAL", dodla_v
+
+    rbi_v = execute_hybrid_inference(
+        title="Reserve Bank of India keeps repo rate unchanged at 6.50 percent in MPC review",
+        text="Reserve Bank of India Governor chaired the Monetary Policy Committee meeting in Mumbai and maintained FY25 growth projection at 7.0 percent.",
+        source="RBI Central Bulletin",
+        author="RBI Bureau",
+        fast_mode=True,
+    )
+    assert rbi_v["prediction"] == "REAL" and rbi_v["risk_band"] == "LOW_RISK_FACTUAL", rbi_v
+
+    hoax_v = execute_hybrid_inference(
+        title="URGENT RBI BANNING 500 RUPEE NOTES TONIGHT AT MIDNIGHT",
+        text="Forward to all groups before deleted! RBI has secretly ordered banks to freeze and withdraw all 500 currency notes starting midnight tonight!",
+        source="WhatsApp Forward",
+        author="Anonymous",
+        fast_mode=True,
+    )
+    assert hoax_v["prediction"] == "FAKE" and hoax_v["fake_probability"] >= 0.70, hoax_v
+
+
+def test_zero_egress_propagation_and_document_title():
+    """Verify WebsitePropagationTracker triggers zero SQL find() scans and PDF title heuristic skips raw CIN header lines."""
+    from app.retrieval.external_verifiers import website_propagation_tracker
+    from app.utils.document_parser import parse_base64_document
+    import base64
+
+    class GuardedCol:
+        def find(self, *args, **kwargs):
+            raise AssertionError("measure_website_diffusion must NOT query remote SQL collections")
+
+    website_propagation_tracker.record_diffusion_event(
+        news_id="NEWS_ZERO_EGRESS_1",
+        sample_id="SYN_ZERO_1",
+        platform="SmritiShuddhi Web",
+        action="ingest",
+        title="Dodla Dairy Limited Financial Filing",
+    )
+    diff = website_propagation_tracker.measure_website_diffusion(
+        GuardedCol(), "Dodla Dairy Limited Financial Filing", "Official corporate release"
+    )
+    assert diff["similar_site_submissions"] >= 1
+    website_propagation_tracker.purge_propagation_trace(["NEWS_ZERO_EGRESS_1", "SYN_ZERO_1"])
+
+    sample_txt = (
+        "CIN: L15209TG1995PLC020324\n"
+        "Page 1\n"
+        "Sub: Outcome of Board Meeting for Unaudited Q3 Financial Results\n"
+        "Revenue from operations reached Rs 901 crore.\n"
+    ).encode("utf-8")
+    parsed = parse_base64_document("dodla.txt", base64.b64encode(sample_txt).decode("ascii"))
+    assert "Outcome of Board Meeting" in parsed["title"], parsed
+
+
+def test_unlearned_history_archive_and_restore():
+    """Verify unlearning archives a recoverable snapshot and restore clears tombstones & restores article."""
+    from fastapi import BackgroundTasks
+    from app.main import (
+        news_col,
+        _record_unlearned_history_entry,
+        _load_unlearned_history,
+        _save_unlearned_history,
+        get_unlearned_history,
+        restore_unlearned_article,
+        _hard_delete_target_from_all_stores,
+    )
+    from app.unlearning.engine import unlearning_engine
+
+    nid = "NEWS_RESTORE_TEST_99"
+    sid = "SYN_U_RESTORE99"
+    title = "Restorable Official Corporate Test Release"
+    doc = {
+        "news_id": nid,
+        "sample_id": sid,
+        "title": title,
+        "text": "Dodla Dairy Limited corporate filing test verification body text.",
+        "category": "Banking & Economy",
+        "source": "Uploaded Document",
+        "author": "Editorial Tester",
+        "fake_probability": 0.14,
+        "tag": "REAL",
+        "status": "PUBLISHED",
+    }
+    _record_unlearned_history_entry(doc, strategy="algorithm_6_proposed_hybrid", proof_hash="abcd1234" * 4)
+    unlearning_engine.record_purged_ids([sid, nid])
+    unlearning_engine.record_purged_titles([title])
+
+    hist = get_unlearned_history()
+    assert any(it.get("news_id") == nid for it in hist.get("history", []))
+
+    res = restore_unlearned_article(nid, BackgroundTasks())
+    assert res["success"] is True and res["news_id"] == nid
+    assert sid not in set(unlearning_engine.get_purged_ids())
+    assert news_col.find_one({"news_id": nid}) is not None
+
+    # Clean up test artifacts from SQLite/stores/history vault
+    _hard_delete_target_from_all_stores(sample_ids=[sid], news_ids=[nid], titles=[title], texts=[doc["text"]])
+    _save_unlearned_history([it for it in _load_unlearned_history() if it.get("news_id") != nid])
+    unlearning_engine.remove_tombstones([nid, sid], [title])
+
+
 if __name__ == "__main__":
     test_unified_524d_tensor_and_indic_phonetic()
     test_single_and_batch_cholesky_woodbury_exactness()
@@ -168,4 +285,7 @@ if __name__ == "__main__":
     test_zero_ghost_recall_qdrant_erase_and_networkx_graph()
     test_byzantine_guard_and_inference_routing()
     test_fp16_cache_proposed_hybrid_and_ram()
+    test_official_corporate_document_accuracy()
+    test_zero_egress_propagation_and_document_title()
+    test_unlearned_history_archive_and_restore()
     print("ALL_EXACTNESS_AND_ARCHITECTURE_TESTS_PASSED")

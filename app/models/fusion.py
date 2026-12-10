@@ -342,8 +342,25 @@ class EnsembleFusionLayer:
             raw_fake_prob = min(raw_fake_prob, 0.10)
         elif fc_res.get("factcheck_risk") is not None and fc_res["factcheck_risk"] <= 0.15 and s_content < 0.35 and not contradictions:
             raw_fake_prob = min(raw_fake_prob, 0.16)
-        elif source_verdict == "VERIFIED_INSTITUTIONAL_WIRE" and s_content < 0.30 and clean_non_viral and not sub_res.get("is_half_truth"):
-            raw_fake_prob = min(raw_fake_prob, 0.08)
+        elif source_verdict == "VERIFIED_INSTITUTIONAL_WIRE" and s_content < 0.35 and clean_non_viral and not sub_res.get("is_half_truth"):
+            raw_fake_prob = min(raw_fake_prob, 0.14)
+        elif (
+            clean_non_viral
+            and not sub_res.get("is_half_truth")
+            and not (int_evid.get("has_match") and int_evid.get("top_match", {}).get("truth_status") == "VERIFIED_DEBUNK")
+            and style_result["xai_style_attribution"].get("sensational_cue_count", 0) == 0
+            and style_result["xai_style_attribution"].get("exclamation_density", 0) == 0
+            and float(just_res.get("eppi", 0.0)) < 0.15
+            and float(s_knowledge) < 0.55
+            and spec_res.get("named_entity_hits", 0) >= 1
+            and float(s_source) <= 0.25
+            and (float(chol_prob) < 0.62 if chol_prob is not None else True)
+            and (float(dare_prob) < 0.62 if dare_prob is not None else True)
+            and float(s_content_moe) < 0.55
+        ):
+            # Formal / institutional / entity-grounded calm prose with zero factual, quant, or stylistic alerts
+            raw_fake_prob = min(raw_fake_prob, 0.24)
+            xai_factors.append("Formal Entity-Grounded Calibration: Objective verifiable entity attribution with zero anomalies or debunks.")
         elif has_live_corroboration and clean_non_viral and s_content < 0.55 and not (int_evid.get("has_match") and int_evid.get("top_match", {}).get("truth_status") == "VERIFIED_DEBUNK"):
             raw_fake_prob = min(raw_fake_prob, 0.22)
 
@@ -424,7 +441,11 @@ class EnsembleFusionLayer:
                 "all_caps_word_ratio": style_result["xai_style_attribution"]["all_caps_word_ratio"],
                 "highlighted_html": style_result["xai_style_attribution"].get("highlighted_html", ""),
                 "emotional_arousal_score": style_result["xai_style_attribution"].get("emotional_arousal_score", 0.5),
-                "detected_cues": style_result["xai_style_attribution"].get("detected_cues", [])
+                "detected_cues": style_result["xai_style_attribution"].get("detected_cues", []),
+                "cholesky_prob": chol_prob,
+                "dare_rf_prob": dare_prob,
+                "sift_merged_prob": style_result.get("sift_merged_prob"),
+                "s3t_micro_slices": style_result.get("s3t_micro_slices")
             },
             "factual_retrieval_analysis": {
                 "s_fact": s_knowledge,

@@ -80,7 +80,7 @@ class UnlearningEngine:
     def get_purged_title_hashes(self) -> set:
         now_ts = time.time()
         with self._purged_cache_lock:
-            if self._purged_hashes_mem is not None and (now_ts - self._purged_hashes_sync_ts) < 15.0:
+            if self._purged_hashes_mem is not None and (now_ts - self._purged_hashes_sync_ts) < 180.0:
                 return set(self._purged_hashes_mem)
         hashes = set()
         if self.purged_titles_path.exists():
@@ -144,7 +144,7 @@ class UnlearningEngine:
     def get_purged_ids(self) -> List[str]:
         now_ts = time.time()
         with self._purged_cache_lock:
-            if self._purged_ids_mem is not None and (now_ts - self._purged_ids_sync_ts) < 15.0:
+            if self._purged_ids_mem is not None and (now_ts - self._purged_ids_sync_ts) < 180.0:
                 return sorted(self._purged_ids_mem)
         purged = set()
         if self.purged_ids_path.exists():
@@ -195,6 +195,57 @@ class UnlearningEngine:
                 })
         except Exception as e:
             logger.debug("Supabase purged_sample_ids mirror notice: %s", e)
+
+    def remove_tombstones(self, identifiers: List[str], titles: Optional[List[str]] = None) -> Dict[str, int]:
+        """Removes IDs and normalized title hashes from purged tombstones when an Admin restores an article."""
+        drop_ids = {str(s).strip() for s in (identifiers or []) if str(s).strip()}
+        drop_hashes = {self._norm_title_hash(t) for t in (titles or []) if t}
+        drop_hashes.discard("")
+
+        removed_ids = 0
+        removed_hashes = 0
+
+        existing_ids = set(self.get_purged_ids())
+        before_ids = len(existing_ids)
+        existing_ids -= drop_ids
+        removed_ids = max(0, before_ids - len(existing_ids))
+        with self._purged_cache_lock:
+            self._purged_ids_mem = set(existing_ids)
+            self._purged_ids_sync_ts = time.time()
+        try:
+            sorted_ids = sorted(existing_ids)
+            self.purged_ids_path.write_text(json.dumps(sorted_ids, indent=2), encoding="utf-8")
+            from db import settings_col, now
+            payload_str = json.dumps(sorted_ids)
+            if settings_col.find_one({"setting_key": "purged_sample_ids"}):
+                settings_col.update_one(
+                    {"setting_key": "purged_sample_ids"},
+                    {"$set": {"setting_value": payload_str, "updated_by": "ADMIN_RESTORE", "updated_at": now()}},
+                )
+        except Exception as e:
+            logger.debug("Tombstone ID restore cleanup notice: %s", e)
+
+        existing_hashes = set(self.get_purged_title_hashes())
+        before_hashes = len(existing_hashes)
+        existing_hashes -= drop_hashes
+        removed_hashes = max(0, before_hashes - len(existing_hashes))
+        with self._purged_cache_lock:
+            self._purged_hashes_mem = set(existing_hashes)
+            self._purged_hashes_sync_ts = time.time()
+        try:
+            sorted_hashes = sorted(existing_hashes)
+            self.purged_titles_path.write_text(json.dumps(sorted_hashes, indent=2), encoding="utf-8")
+            from db import settings_col, now
+            payload_h = json.dumps(sorted_hashes)
+            if settings_col.find_one({"setting_key": "purged_title_hashes"}):
+                settings_col.update_one(
+                    {"setting_key": "purged_title_hashes"},
+                    {"$set": {"setting_value": payload_h, "updated_by": "ADMIN_RESTORE", "updated_at": now()}},
+                )
+        except Exception as e:
+            logger.debug("Tombstone title restore cleanup notice: %s", e)
+
+        return {"removed_ids": removed_ids, "removed_title_hashes": removed_hashes}
 
     def _materialize_partition_csvs(self, train_csv_path: Optional[Path] = None, respect_purged: bool = True) -> bool:
         """Fast hash-only split of train.csv into shard_0..N CSVs when pre-trained .pt adapters exist without CSVs."""

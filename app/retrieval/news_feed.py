@@ -208,17 +208,17 @@ def clean_html(raw_html: str) -> str:
 
 
 def categorize_headline(title: str, text: str) -> str:
-    """Determines realistic newspaper category based on keyword heuristics."""
+    """Determines realistic newspaper category based on keyword heuristics across corporate, news & docs."""
     content = f"{title} {text}".lower()
     if any(k in content for k in ['space', 'isro', 'nasa', 'satellite', 'moon', 'lunar', 'orbit', 'astronomy', 'telescope', 'अंतरिक्ष', 'इसरो', 'चंद्रयान', 'ఉపగ్రహం']):
         return "Science & Space"
-    if any(k in content for k in ['rbi', 'bank', 'rupee', 'stock', 'stocks', 'share', 'shares', 'nse', 'bse', 'sebi', 'sensex', 'nifty', 'dodla', 'market', 'inflation', 'economy', 'gdp', 'tariff', 'diesel', 'rate', 'profit', 'earnings', 'रुपया', 'बैंक', 'अर्थव्यवस्था', 'బడ్జెట్', 'రూపాయి']):
+    if any(k in content for k in ['rbi', 'bank', 'rupee', 'stock', 'stocks', 'share', 'shares', 'nse', 'bse', 'sebi', 'lodr', 'sensex', 'nifty', 'dodla', 'ebitda', 'dividend', 'quarter', 'unaudited', 'financial results', 'limited', 'market', 'inflation', 'economy', 'gdp', 'tariff', 'diesel', 'rate', 'profit', 'earnings', 'revenue', 'रुपया', 'बैंक', 'अर्थव्यवस्था', 'బడ్జెట్', 'రూపాయి']):
         return "Banking & Economy"
     if any(k in content for k in ['imd', 'heatwave', 'rain', 'rainfall', 'monsoon', 'drizzle', 'shower', 'temperature', 'cyclone', 'storm', 'weather', 'flood', 'मौसम', 'गर्मी', 'बारिश', 'मानसून', 'వర్షం', 'వాతావరణం']):
         return "Weather & Safety"
     if any(k in content for k in ['ai', 'tech', 'software', 'google', 'microsoft', 'algorithm', 'cyber', 'chip', 'model', 'computing', 'तकनीक', 'सॉफ्टवेयर', 'సాంకేతిక']):
         return "Technology & AI"
-    if any(k in content for k in ['court', 'minister', 'government', 'scheme', 'pib', 'election', 'parliament', 'law', 'supreme', 'सरकार', 'सुप्रीम कोर्ट', 'योजना', 'ప్రభుత్వం', 'తీర్పు']):
+    if any(k in content for k in ['court', 'minister', 'government', 'scheme', 'pib', 'election', 'parliament', 'law', 'supreme', 'fssai', 'compliance', 'statutory', 'सरकार', 'सुप्रीम कोर्ट', 'योजना', 'ప్రభుత్వం', 'తీర్పు']):
         return "Governance & Policy"
     if any(k in content for k in ['film', 'movie', 'cinema', 'bollywood', 'tollywood', 'hollywood', 'oscar', 'actor', 'actress', 'director', 'box office', 'netflix', 'ott', 'cbfc', 'फ़िल्म', 'सिनेमा', 'సినిమా']):
         return "Entertainment & Cinema"

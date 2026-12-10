@@ -44,8 +44,39 @@ export default {
     if (pathname.startsWith("/api/") || pathname === "/ws" || pathname.startsWith("/static/uploads/")) {
       const upstreamUrl = resolveBackendUrl(requestUrl, env);
       const upstreamHeaders = buildUpstreamHeaders(request, requestUrl);
+      const isPublicEdgeCacheable =
+        request.method === "GET" &&
+        (pathname === "/api/v1/news" || pathname === "/api/v1/health") &&
+        !requestUrl.searchParams.has("nocache");
 
       try {
+        if (isPublicEdgeCacheable && typeof caches !== "undefined") {
+          const edgeCache = caches.default;
+          const cacheKey = new Request(upstreamUrl.toString(), { method: "GET" });
+          const cached = await edgeCache.match(cacheKey);
+          if (cached) {
+            return cached;
+          }
+          const upstreamRequest = new Request(upstreamUrl.toString(), {
+            method: "GET",
+            headers: upstreamHeaders,
+            redirect: "manual",
+          });
+          const upstreamResponse = await fetch(upstreamRequest);
+          if (upstreamResponse.ok) {
+            const respHeaders = new Headers(upstreamResponse.headers);
+            respHeaders.set("Cache-Control", "public, max-age=45, s-maxage=45, stale-while-revalidate=120");
+            const cacheableResp = new Response(upstreamResponse.body, {
+              status: upstreamResponse.status,
+              statusText: upstreamResponse.statusText,
+              headers: respHeaders,
+            });
+            await edgeCache.put(cacheKey, cacheableResp.clone());
+            return cacheableResp;
+          }
+          return upstreamResponse;
+        }
+
         const upstreamRequest = new Request(upstreamUrl.toString(), {
           method: request.method,
           headers: upstreamHeaders,

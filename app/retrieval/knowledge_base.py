@@ -194,6 +194,12 @@ class QuantitativeAnomalyEngine:
             r'\b(will\s+(?:be|become|reach|hit|touch|cross|exceed|soar|surge|rise|fall|drop)|might\s+(?:be|become|reach|hit)|could\s+(?:be|become|reach|hit)|may\s+(?:be|become|reach|hit)|expected\s+to|projected\s+to|forecast(?:ed)?|predict(?:ed)?|next\s+(?:day|week|month|quarter|year)|tomorrow|by\s+20(?:2[6-9]|3\d))\b',
             combined,
         ))
+        is_statutory_disclaimer_only = bool(re.search(
+            r'\b(forward[- ]looking statements?|regulation\s+3[03]|sebi\s*\(?lodr\)?|limited\s+review\s+report|statutory\s+auditors|audit\s+committee|board\s+of\s+directors|regrouped\s+or\s+reclassified)\b',
+            combined,
+        )) and not bool(re.search(r'\b(gold|crude|sensex|nifty|rupee)\b.*\b(will|might|could|reach|become|lakh)\b', combined))
+        if is_statutory_disclaimer_only:
+            is_future_forecast = False
         has_coercive_hoax_framing = bool(re.search(
             r'(share\s+before\s+(?:deleted|removed)|forward\s+to\s+\d+|secret\s+exposed|banned?\s+(?:all|tonight|midnight)|overnight)',
             combined,
@@ -524,6 +530,14 @@ class ContextPropagationAnalyzer:
         # 1. Source Credibility Scoring (Pillar 5)
         is_trusted = any(ts in src_lower for ts in self.TRUSTED_SOURCES)
         is_unverified_source = any(us in src_lower or us in author_lower for us in self.UNVERIFIED_SOURCE_MARKERS)
+        corporate_regulatory_cues = [
+            "regulation 30", "regulation 33", "sebi (lodr)", "lodr regulations", "cin:", "cin ",
+            "chartered accountants", "statutory auditors", "company secretary", "audit committee",
+            "board of directors", "limited review report", "consolidated financial results",
+            "unaudited financial results", "exchange plaza", "phiroze jeejeebhoy", "fssai license",
+            "iso 22000", "compliance officer", "isin:"
+        ]
+        corporate_cue_hits = sum(1 for cue in corporate_regulatory_cues if cue in combined)
 
         if is_trusted:
             source_risk = 0.05
@@ -531,6 +545,9 @@ class ContextPropagationAnalyzer:
         elif is_unverified_source:
             source_risk = 0.85
             source_verdict = "UNVERIFIED_VIRAL_CHANNEL"
+        elif corporate_cue_hits >= 2:
+            source_risk = 0.12
+            source_verdict = "VERIFIED_INSTITUTIONAL_WIRE"
         else:
             source_risk = 0.24
             source_verdict = "INDEPENDENT_CITIZEN_SUBMISSION"
@@ -626,8 +643,8 @@ class EntitySpecificityAnalyzer:
     ]
 
     INSTITUTIONAL_ENTITY_MARKERS = [
-        r'\b(isro|drdo|iit|iisc|aiims|csir|icmr|dst|barc|tifr|nasa|mit|stanford|oxford|cambridge|who|rbi|sebi|pib|bse|nse|imd)\b',
-        r'\b(dr\.|prof\.|professor|minister|ministry|director|spokesperson|chief justice|court|patent|limited|ltd\.?|dairy|bank)\b',
+        r'\b(isro|drdo|iit|iisc|aiims|csir|icmr|dst|barc|tifr|nasa|mit|stanford|oxford|cambridge|who|rbi|sebi|pib|bse|nse|imd|lodr|fssai)\b',
+        r'\b(dr\.|prof\.|professor|minister|ministry|director|spokesperson|chief justice|court|patent|limited|ltd\.?|llp|dairy|bank|chartered accountants|company secretary|audit committee|board of directors)\b',
         r'\b(hyderabad|telangana|andhra pradesh|rangareddy|nadergul|mumbai|delhi|bengaluru|chennai|kolkata)\b'
     ]
 
@@ -954,7 +971,7 @@ class SubClaimDecompositionEngine:
                 r'\b(panic|midnight|curfew|ban(?:s|ned|ning)?|freeze|emergency|destroy|secret\s+(?:exposed|order)|alert|forward before|share before|overnight lockdown|evacuated tonight|permanently\s+(?:grounded|closed|suspended|sealed|banned)|(?:flights?|airspace)\s+(?:worldwide\s+)?(?:are\s+)?(?:permanently\s+)?(?:grounded|closed|shut)|shut(?:s|ting)?\s+down\s+(?:globally|worldwide|overnight)|unverified\s+(?:social\s+)?posts?|total\s+blackout)\b',
                 clause_lower,
             ))
-            has_entity_or_anchor = bool(re.search(r'\b(?:isro|rbi|pib|imd|who|un|nato|unesco|nasa|sebi|bse|nse|icc|fifa|bcci|cbfc|india|delhi|hyderabad|mumbai|london|tokyo|washington|government|ministry|supreme court|parliament|festival|released|announced|signed|reported)\b', clause_lower))
+            has_entity_or_anchor = bool(re.search(r'\b(?:isro|rbi|pib|imd|who|un|nato|unesco|nasa|sebi|bse|nse|icc|fifa|bcci|cbfc|india|delhi|hyderabad|mumbai|london|tokyo|washington|government|ministry|supreme court|parliament|festival|released|announced|signed|reported|limited|board|auditors|regulation|ebitda|revenue|profit|dividend|company|dairy|bank|university|hospital)\b', clause_lower))
             if has_panic:
                 unverified_clauses.append({
                     "clause": clause,
@@ -1137,7 +1154,7 @@ class MultimodalForensicsEngine:
 
         # 2. Metadata Integrity & Provenance (MIV)
         author_valid = bool(auth_str and auth_str not in self.GENERIC_AUTHORS and len(auth_str) >= 3)
-        has_domain = bool(re.search(r'\.[a-z]{2,}(/|$)', src_str)) or any(w in src_str for w in ["times", "hindu", "reuters", "pib", "isro", "bbc", "ani", "ndtv", "express"])
+        has_domain = bool(re.search(r'\.[a-z]{2,}(/|$)', src_str)) or any(w in src_str for w in ["times", "hindu", "reuters", "pib", "isro", "bbc", "ani", "ndtv", "express", "upload", "filing", "corporate", "bse", "nse", "sebi", "official"])
 
         words_count = max(len(text.split()), 1)
         expected_reading_minutes = max(1, words_count // 200)

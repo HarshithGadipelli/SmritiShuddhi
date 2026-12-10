@@ -961,6 +961,7 @@ class WebsitePropagationTracker:
         device_class: str = "Desktop Browser",
         action: str = "ingest",
         sample_id: Optional[str] = None,
+        title: str = "",
     ) -> Dict[str, Any]:
         nid = str(news_id or "").strip()
         if not nid:
@@ -968,6 +969,7 @@ class WebsitePropagationTracker:
         rec = self.propagation_registry.setdefault(nid, {
             "news_id": nid,
             "sample_id": str(sample_id or ""),
+            "title": str(title or "")[:180],
             "platforms": [],
             "device_classes": [],
             "share_events": 0,
@@ -975,6 +977,8 @@ class WebsitePropagationTracker:
             "flag_events": 0,
             "last_seen": datetime.now(timezone.utc).isoformat(),
         })
+        if title and not rec.get("title"):
+            rec["title"] = str(title)[:180]
         if sample_id and not rec.get("sample_id"):
             rec["sample_id"] = str(sample_id)
         if platform and platform not in rec["platforms"]:
@@ -1022,7 +1026,11 @@ class WebsitePropagationTracker:
         return cnt
 
     def measure_website_diffusion(self, news_col: Any, title: str, text: str) -> Dict[str, Any]:
+        """Measures platform propagation diffusion strictly from in-memory propagation registry
+        to guarantee ZERO remote database egress / regex scans per inference request.
+        """
         words = [w for w in re.findall(r"[A-Za-z0-9]{4,}", (title or "").lower())][:4]
+        word_set = set(words)
         duplicate_count = 1
         total_views = 0
         total_shares = 0
@@ -1030,23 +1038,14 @@ class WebsitePropagationTracker:
         earliest_ts = None
 
         try:
-            if len(words) >= 2:
-                regex_q = ".*".join(re.escape(w) for w in words[:2])
-                similar = list(
-                    news_col.find(
-                        {"title": {"$regex": regex_q}},
-                        projection={"_id": 0, "news_id": 1, "view_count": 1, "share_count": 1, "flag_count": 1, "created_at": 1},
-                    ).limit(50)
-                )
-            else:
-                similar = []
-            if similar:
-                duplicate_count = max(1, len(similar))
-                for doc in similar:
-                    total_views += int(doc.get("view_count") or 0)
-                    total_shares += int(doc.get("share_count") or 0)
-                    total_flags += int(doc.get("flag_count") or 0)
-                    cts = doc.get("created_at")
+            for rec in self.propagation_registry.values():
+                rec_title = str(rec.get("title") or "").lower()
+                if word_set and rec_title and sum(1 for w in word_set if w in rec_title) >= min(2, len(word_set)):
+                    duplicate_count += 1
+                    total_views += int(rec.get("view_events") or 0)
+                    total_shares += int(rec.get("share_events") or 0)
+                    total_flags += int(rec.get("flag_events") or 0)
+                    cts = rec.get("last_seen")
                     if cts:
                         try:
                             dt = datetime.fromisoformat(str(cts).replace("Z", "+00:00"))

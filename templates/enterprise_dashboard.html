@@ -1578,6 +1578,36 @@
             </div>
           </div>
 
+          <div class="ledger-box" id="unlearnedHistoryBox">
+            <div class="ledger-header">
+              <h4>♻️ Unlearned History &amp; Accidental Removal Recovery</h4>
+              <button type="button" class="btn btn-secondary btn-xs" onclick="loadUnlearnedHistory()">Refresh History</button>
+            </div>
+            <p class="card-caption p-0-16-mt-8">
+              Deleted articles stay 100% purged from active ML weights (`Cholesky-524d`, `DaRE-RF`, `S3T/LoRA`), Qdrant, and NetworkX.
+              If an article was unlearned unexpectedly, restore it cleanly back to the active platform below.
+            </p>
+            <div class="ledger-table-wrapper">
+              <table class="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Unlearned At</th>
+                    <th>News / Sample ID</th>
+                    <th>Headline &amp; Domain</th>
+                    <th>Algorithm Used</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="unlearnedHistoryTableBody">
+                  <tr>
+                    <td colspan="6" class="ledger-empty-td">No unlearned history archived yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="admin-card telemetry-card-explorer">
             <div class="card-header header-cyan flex-between-center-wrap">
               <div>

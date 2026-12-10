@@ -365,6 +365,11 @@ class QdrantVectorStore:
             "claims", "video", "photo", "share", "official", "government", "govt", "state", "district",
             "january", "february", "march", "april", "may", "june", "july", "august", "september",
             "october", "november", "december", "2024", "2025", "2026", "rises", "falls", "slight",
+            "limited", "company", "board", "directors", "financial", "results", "quarter", "ended",
+            "rupees", "million", "crore", "statement", "pursuant", "regulation", "listed", "mumbai",
+            "hyderabad", "bengaluru", "chennai", "delhi", "kolkata", "telangana", "karnataka",
+            "percent", "market", "total", "income", "profit", "unaudited", "consolidated", "standalone",
+            "press", "release", "office", "registered", "annual", "year", "month", "months", "nine",
         }
         q_tokens = {
             w for w in _re.findall(r"[A-Za-z0-9\u0900-\u097F\u0C00-\u0C7F]{3,}", (query_text or "").lower())
@@ -373,16 +378,27 @@ class QdrantVectorStore:
         domain_anchors = {
             "rbi", "500", "2000", "1000", "isro", "chandrayaan", "aditya", "aadhaar", "uidai",
             "tatkal", "irctc", "laptop", "5000", "neet", "rafale", "epfo", "upi", "npci", "sim",
+            "demonetization", "demonetized", "lottery", "miracle", "cancer", "perpetual", "water",
         }
         relevant_candidates = []
         for c in candidates:
             score = float(c.get("similarity_score", 0.0))
             doc_str = f"{c.get('title', '')} {c.get('text', '')}".lower()
-            doc_tokens = set(_re.findall(r"[A-Za-z0-9\u0900-\u097F\u0C00-\u0C7F]{3,}", doc_str))
+            doc_tokens = set(_re.findall(r"[A-Za-z0-9\u0900-\u097F\u0C00-\u0C7F]{3,}", doc_str)) - q_stops
             shared = q_tokens.intersection(doc_tokens)
             shared_anchors = shared.intersection(domain_anchors)
+            is_debunk_cand = (c.get("source_type") == "OFFICIAL_DEBUNK" or int(c.get("truth_label", 0)) == 1)
             c.pop("text", None)
-            if score >= 0.84 or len(shared) >= 2 or (len(shared_anchors) >= 1 and score >= 0.56):
+            if is_debunk_cand:
+                # Require genuine semantic + specific topical overlap before matching an OFFICIAL_DEBUNK
+                passes = (
+                    score >= 0.84
+                    or (len(shared_anchors) >= 1 and len(shared) >= 2 and score >= 0.60)
+                    or (len(shared) >= 3 and score >= 0.66)
+                )
+            else:
+                passes = score >= 0.84 or len(shared) >= 2 or (len(shared_anchors) >= 1 and score >= 0.56)
+            if passes:
                 c["shared_terms"] = sorted(shared)[:5]
                 relevant_candidates.append(c)
 

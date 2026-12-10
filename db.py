@@ -5,7 +5,7 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Any, List, Optional
-from config import MONGO_URI, MONGO_DB, DATA_DIR, DATABASE_URL, SECONDARY_DATABASE_URL
+from config import MONGO_URI, MONGO_DB, DATA_DIR, DATABASE_URL, SECONDARY_DATABASE_URL, USE_LOCAL_DB_ONLY
 from app.db.sqlite_adapter import SQLiteDB, _apply_projection
 
 logger = logging.getLogger("Database")
@@ -457,7 +457,9 @@ sqlite_store = SQLiteDB(SQLITE_DB_FILE, migrate_json_path=LOCAL_DB_FILE)
 primary_backend = None
 primary_label = "Local Persistent SQLite (Zero-Cost WAL)"
 
-if DATABASE_URL and ("postgres://" in DATABASE_URL or "postgresql://" in DATABASE_URL):
+if USE_LOCAL_DB_ONLY:
+    logger.info("USE_LOCAL_DB_ONLY=true -> Bypassing remote Supabase PostgreSQL and running on Persistent SQLite WAL.")
+elif DATABASE_URL and ("postgres://" in DATABASE_URL or "postgresql://" in DATABASE_URL):
     try:
         from app.db.supabase_adapter import SupabaseDB
         primary_backend = SupabaseDB(DATABASE_URL)
@@ -468,7 +470,7 @@ if DATABASE_URL and ("postgres://" in DATABASE_URL or "postgresql://" in DATABAS
         logger.warning("Could not connect to Primary PostgreSQL (%s). Checking secondary / SQLite store.", e)
         using_supabase = False
 
-if not using_supabase and SECONDARY_DATABASE_URL and ("postgres://" in SECONDARY_DATABASE_URL or "postgresql://" in SECONDARY_DATABASE_URL):
+if not USE_LOCAL_DB_ONLY and not using_supabase and SECONDARY_DATABASE_URL and ("postgres://" in SECONDARY_DATABASE_URL or "postgresql://" in SECONDARY_DATABASE_URL):
     try:
         from app.db.supabase_adapter import SupabaseDB
         primary_backend = SupabaseDB(SECONDARY_DATABASE_URL)

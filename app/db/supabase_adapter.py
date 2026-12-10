@@ -243,13 +243,14 @@ class SupabaseCollection:
                 msg = str(e).lower()
                 is_quota_or_conn = any(tok in msg for tok in (
                     "quota", "egress", "exceeded", "402", "payment",
-                    "restricted", "suspended", "max clients", "timeout",
-                    "read-only", "read only", "connection", "closed", "refused", "could not"
+                    "restricted", "suspended", "paused", "billing", "over_quota", "bandwidth",
+                    "max clients", "too many connections", "terminating connection",
+                    "timeout", "read-only", "read only", "connection", "closed", "refused", "could not"
                 ))
                 if is_quota_or_conn:
                     self.db.mark_degraded(str(e))
                 logger.warning("Supabase SQL notice on %s (attempt %d): %s", self.table_name, attempt + 1, e)
-                if any(tok in msg for tok in ("quota", "egress", "exceeded", "402", "payment", "restricted", "suspended")):
+                if any(tok in msg for tok in ("quota", "egress", "exceeded", "402", "payment", "restricted", "suspended", "paused", "billing", "bandwidth")):
                     return None if fetch_one else []
                 if attempt < 2:
                     time.sleep(0.2 * (attempt + 1))
@@ -398,11 +399,20 @@ class SupabaseDB:
         self._local = threading.local()
         self.degraded = False
         self.last_error = ""
-        # Verify initial connectivity and apply schema
+        # Verify initial connectivity; skip heavy schema/seed roundtrips when schema already exists
         startup_conn = self._create_raw_connection()
         try:
-            self._initialize_schema(startup_conn)
-            self._seed_initial_data(startup_conn)
+            skip_schema_init = os.getenv("SKIP_SCHEMA_INIT_ON_BOOT", "true").lower() == "true"
+            schema_present = False
+            try:
+                startup_conn.run("SELECT 1 FROM news LIMIT 1;")
+                schema_present = True
+            except Exception:
+                schema_present = False
+            if not schema_present or not skip_schema_init:
+                self._initialize_schema(startup_conn)
+            if not schema_present:
+                self._seed_initial_data(startup_conn)
         finally:
             try:
                 startup_conn.close()
@@ -442,7 +452,7 @@ class SupabaseDB:
             except Exception as e:
                 last_err = e
                 msg = str(e).lower()
-                if any(tok in msg for tok in ("quota", "egress", "exceeded", "402", "payment", "restricted", "suspended")):
+                if any(tok in msg for tok in ("quota", "egress", "exceeded", "402", "payment", "restricted", "suspended", "paused", "billing", "bandwidth")):
                     self.mark_degraded(str(e))
                     raise
                 if "emaxconnsession" in msg or "max clients" in msg or "timeout" in msg:
