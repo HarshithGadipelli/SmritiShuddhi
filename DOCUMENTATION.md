@@ -2,7 +2,7 @@
 
 > **Smriti Shuddhi** (*"Purification of Memory"*) is a production-deployed, multilingual (**EN / HI / TE / TA / Hinglish-Tenglish-Tanglish**), multimodal fake news verification and cryptographically verifiable exact machine unlearning platform.
 >
-> It combines a **21-Track Concurrent Neuro-Symbolic & Multimodal Verification Pipeline (Tracks A–U + Bayesian MoE Fusion)** with a **7-Strategy Exact Machine Unlearning Suite (`524d` Cholesky / Block-Woodbury, `140d` DaRE-RF, `S3T` $K=5 \times S=10$ SISA, `SIFT-LoRA`, `Hybrid v1`, `Proposed Unified v2 Master`, and `Gold Baseline`)**, **8-Store Feature- & Propagation-Level Zero-Trace Purge**, **Strict Sibling Preservation**, **Automated 24h TTL + 3-Day Retroactive Audits**, **`smritishuddhiAI` Operations Copilot**, and **Lean Free-Tier Cloud Architecture**.
+> It combines a **21-Track Concurrent Neuro-Symbolic & Multimodal Verification Pipeline (Tracks A–U + Bayesian MoE Fusion)** with a **6-Strategy Non-Duplicate Exact Machine Unlearning Suite (`524d` Cholesky / Block-Woodbury, `140d` DaRE-RF, `S3T` $K=5 \times S=10$ SISA, `SIFT-LoRA`, `Unified Master Hybrid`, and `Gold Baseline`)**, **8-Store Feature- & Propagation-Level Zero-Trace Purge**, **Strict Sibling Preservation**, **Automated 24h TTL + 3-Day Retroactive Audits**, **`smritishuddhiAI` Operations Copilot**, and **Lean Free-Tier Cloud Architecture**.
 
 - **Frontend (Cloudflare Pages Primary & Worker Proxy):** `https://smritishuddhi.pages.dev` (`smritishuddhi.smritishuddhi.workers.dev`)
 - **Backend API (Google Cloud Run `asia-south1`):** `https://smritishuddhi-889339834867.asia-south1.run.app`
@@ -44,10 +44,10 @@ flowchart TB
         Block["BLOCKED_HIGH_RISK_FAKE -> Quarantine Queue + 24h Auto-Unlearn Countdown + pHash Registry"]
     end
 
-    subgraph Part2["Part 2: 7-Strategy Exact Unlearning, Sibling Isolation & 8-Store Purge"]
-        LiveMode["Live Mode: Proposed Unified v2 Master (Algo 6) / Bulk Select / 24h Auto-TTL Sweep / Byzantine Guard"]
-        DemoMode["Research Demo Mode: Isolated 7-Clone DeepCopy Sandbox (Zero Live DB Mutation)"]
-        Purge8["Strict Target-ID Isolation + 8-Store Purge (DB News, Training, SISA CSVs, SVM H^-1,\nQdrant/pgvector, Cache/KG, 524d/140d/pHash Features, Propagation/Device Traces) + Merkle Root"]
+    subgraph Part2["Part 2: 6-Strategy Exact Unlearning, Sibling Isolation & 8-Store Purge"]
+        LiveMode["Live Mode: Unified Master Hybrid (algorithm_4_hybrid) / Bulk Select / 24h Auto-TTL Sweep / Byzantine Guard"]
+        DemoMode["Research Demo Mode: Isolated 6-Clone DeepCopy Sandbox (Zero Live DB Mutation)"]
+        Purge8["Strict Target-ID Isolation + 8-Store Purge (DB News, Training, SISA CSVs, Cholesky/SVM,\nQdrant/pgvector, Cache/KG, 524d/140d/pHash Features, Propagation/Device Traces) + Merkle Root"]
     end
 
     CR --> Ingest --> Norm --> Heads --> Fusion
@@ -63,7 +63,7 @@ flowchart TB
 
 ### Role-Based Interface Boundaries ([enterprise_dashboard.html](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/templates/enterprise_dashboard.html), [dashboard.js](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/static/dashboard.js))
 - **Citizen / Journalist (`USER` / `REPORTER`):** Views the **Reporter Front Page Edition Desk** (`#reporterFrontPageCard`), reads full broadsheet dispatches & XAI certificates (`#articleModal` with solid opaque `var(--bg-card)` panels), uses blank placeholder-guided **Submit News & Scan** (text, URL, or multimodal file + optional Quick Test Scenarios), listens via AI Anchor TTS, flags outdated articles, and monitors **My Submissions**.
-- **Admin (`ADMIN`):** Unlocks `.admin-only-ui` / `.admin-only-tab` controls: **Knowledge Graph** modal, **Sync Live Wire**, **API Settings**, **Admin Live Wire Stream** tab, **Admin Research Lab & Unlearning Workbench** (single/bulk multi-select unlearning, `Hold 24h` TTL override, **🧹 Prune Stale Wire**, **🔍 Re-Audit Published**), Live Process Pipeline (`#liveChosenProcessCard`), **Unified 7-Clone Research Demo Mode** (`#btnSpawnAndCompareAll7` + `#researchDemoProcessGrid`), Interactive Memory Probe, 4-Pillar Evaluation Scorecard, Merkle Ledger, and **`smritishuddhiAI` Copilot**.
+- **Admin (`ADMIN`):** Unlocks `.admin-only-ui` / `.admin-only-tab` controls: **Knowledge Graph** modal, **Sync Live Wire**, **API Settings**, **Admin Live Wire Stream** tab, **Admin Research Lab & Unlearning Workbench** (single/bulk multi-select unlearning, `Hold 24h` TTL override, **🧹 Prune Stale Wire**, **🔍 Re-Audit Published**), Live Process Pipeline (`#liveChosenProcessCard`), **Unified 6-Clone Research Demo Mode** (`#btnSpawnAndCompareAll7` + `#researchDemoProcessGrid`), Interactive Memory Probe, 4-Pillar Evaluation Scorecard, Merkle Ledger, and **`smritishuddhiAI` Copilot**.
 
 ---
 
@@ -89,17 +89,17 @@ flowchart TB
 | :--- | :--- | :--- |
 | **Track A** | Frozen `deberta-v3-xsmall` + $K=5$ Rank-8 LoRA + `Track A2/A3` (`Cholesky-524d` & `DaRE-RF 140d`) | Stylistic sensationalism & manipulation intent (`s_style`). |
 | **Track B** | `MultilingualRegionalEncoder` (`384d` BGE) + Qdrant HNSW + optional `pgvector` | Cosine retrieval vs. verified corpus & debunk archive (`s_fact`). |
-| **Track C** | `ChronologicalGraphEngine` (NetworkX + optional Neo4j) | Entity timeline consistency & unverified future-ban anomalies (`s_context`). |
+| **Track C** | `ChronologicalGraphEngine` (NetworkX + optional Neo4j) | Entity timeline consistency, canonical event hashing (`RECYCLED_ARCHIVE_HIJACK`), & continuous `PUBLISHED` graph enrollment (`add_article_event_edges`). |
 | **Track D** | `QuantitativeAnomalyEngine` ([knowledge_base.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/knowledge_base.py)) | Sensex, RBI INR, MCX Gold (`lakh`/`crore`/`k` multiplier normalization + `FUTURE_COMMODITY_PROJECTION` deferral), Brent crude, global temperatures, box-office, sports bounds (`s_quant`). |
 | **Track E** | `PropagationAnalyzer` ([knowledge_base.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/knowledge_base.py)) | Forward triggers (`forward before deleted`), anonymous chain framing, source accreditation (`s_propagation`, `s_source`). |
 | **Track F** | `InternalEvidenceEngine` | Offline verified sovereign & institutional campaign debunk matching. |
 | **Track G** | `EntitySpecificityAnalyzer` | Entity attribution depth vs. vague anonymous clickbait penalty. |
 | **Track H** | `JustificationMetricsEngine` & `HeadlineStanceAnalyzer` | `HSDI` headline-body divergence, Shannon Entropy $H(X)$, `TTR`, Panic Index `EPPI`, Criticality `CCI`. |
-| **Track I** | `BreakingNewsCorroborationEngine` (`CSCI`) | Cross-wire breaking corroboration vs. `CRITICAL_BREAKING_UNSUBSTANTIATED`. |
+| **Track I** | `BreakingNewsCorroborationEngine` (`CSCI`) | Cross-wire breaking corroboration with token-Jaccard (`>0.82`) Syndication De-Duplication collapsing copy-paste non-Tier-1 clusters into `Effective_Sources = 1.0`. |
 | **Track J** | `SubclaimDecompositionEngine` | Clause-level decomposition isolating **Half-Truths (`PARTIALLY_TRUE_MISLEADING`)**. |
 | **Track K** | `ZeroKnowledgeDisambiguator` | Separates authentic scoops, impossible claims, and `STAGE_FUTURE_FORECAST_WATCH`. |
 | **Track L** | `MultimodalForensicsEngine` ([knowledge_base.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/knowledge_base.py)) & [document_parser.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/utils/document_parser.py) | Image **ELA splice analysis**, **64-bit `pHash` recycled-image registry**, **EXIF software tamper detection**, image-headline congruence (`IHTC`), audio/video transcription, & W3C Schema.org `ClaimReview` JSON-LD. |
-| **Track M** | `AdversarialDefense` ([external_verifiers.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/external_verifiers.py)) | Zero-width characters, Unicode homoglyphs, leetspeak obfuscation & prompt injection stripping. |
+| **Track M** | `AdversarialDefense` ([external_verifiers.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/external_verifiers.py)) | Zero-width characters, Unicode homoglyphs, leetspeak obfuscation, Indic phonetic variant normalization (`IndicPhoneticCanonicalizer`), & prompt injection stripping. |
 | **Track N** | `StructuredNER` | Named entity & SPO triple extraction, quote lineage, optional Wikidata plausibility checks. |
 | **Track O** | `LiveWeatherVerifier` (**Open-Meteo API**, zero-key) | Real-time global meteorological temperature/rain corroboration. |
 | **Track P** | `LiveFactCheckClient` (**Google Fact Check API** + IFCN/PIB RSS fallback) | Known debunk registry cross-checking. |
@@ -107,7 +107,7 @@ flowchart TB
 | **Track R** | `WebsitePropagationTracker` ([external_verifiers.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/external_verifiers.py)) | Diffusion velocity $\mathrm{d}M/\mathrm{d}t$, duplicate bursts, platform/channel & anonymized device class tracking. |
 | **Track S** | `IndicPhoneticCanonicalizer` + `SCRIPT_ZSCORE_STATS` | Multilingual canonicalization & per-script Z-score alignment across EN, HI, TE, TA & Romanized Indic dialects. |
 | **Track T** | `EnsembleFusionLayer` calibration ([fusion.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/models/fusion.py)) | LoRA shard std $\sigma_{\text{shards}}$, calibrated uncertainty & counterfactual minimal-edit hints. |
-| **Track U** | `GeminiFactSynthesisClient` | Grounded plain-English forensic summary (with zero-cost deterministic offline fallback). |
+| **Track U** | `GeminiFactSynthesisClient` | Grounded plain-English forensic summary (with zero-cost deterministic offline fallback); `evaluation_tracks_detail` honestly reports `EXECUTED_*` vs `SKIPPED_FAST_MODE` / `SKIPPED_NO_API_KEY` / `NOT_TRIGGERED_FOR_DOMAIN`. |
 
 ---
 
@@ -124,19 +124,18 @@ flowchart TB
 
 ---
 
-## 4. The 7 Exact Machine Unlearning Algorithms & Strict Isolation
+## 4. The 6 Exact Machine Unlearning Algorithms & Strict Isolation
 
 Canonical IDs & names defined in `ALGORITHM_DISPLAY_NAMES` ([algorithms.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/unlearning/algorithms.py)):
 
 | Strategy ID | Display Name | Complexity & Mechanism | Proof Guarantee |
 | :--- | :--- | :--- | :--- |
 | `baseline_retrain` | **Baseline: Full Retraining from Scratch** | Drops target row(s) and refits on frozen static TF-IDF corpus. Complexity: $O(N \cdot d)$. | $L_2 = 0.0$ naive gold reference. |
-| `algorithm_1_sisa` | **Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)** | Maps `sha256(sample_id) % K` and retrains only affected shard / tail slice $S=10$. | Sibling shards untouched; localized parameter scope. |
-| `algorithm_2_svm` | **Algorithm 2: Exact Cholesky-524d / Block-Woodbury** | $O(d^2)$ Givens `cholupdate(R, x, '-')` for $m=1$; Block-Woodbury `P_u` ($O(m d^2)$) for $m>1$, plus Platt `(a,b)` refit strictly on $D \setminus D_f$ & SVM $H^{-1}$. | Matches clean-room Gold Ridge down to $\|\Delta w\|_2 = 7.974 \times 10^{-15}$, `cos=1.0`. |
-| `algorithm_3_lora` | **Algorithm 3: SIFT-Mask Modular LoRA (r=8)** | Zeroes targeted domain/sub-slice Rank-8 LoRA delta $B_{k,s}$ ($O(1)$) + DaRE subtree prune; base $W_0$ frozen. | Sub-millisecond adapter neutralization. |
-| `algorithm_4_hybrid` | **Algorithm 4: Hybrid v1 (SISA + H^-1 + LoRA + Vector)** | Full sequential SISA + $H^{-1}$ + Cholesky + LoRA + Vector/Cache/Graph purge + chained SHA-256 ledger. | Complete multi-store erasure v1. |
-| `algorithm_5_dare_forest` | **Algorithm 5: DaRE-RF Exact Forensic Forest (140d)** | Maintains node split caches on `140d` forensic+epistemic vectors; prunes **only** tree paths intersecting forgotten targets ($O(\log N)$). | Exact non-linear tree parity on untouched branches. |
-| `algorithm_6_proposed_hybrid` | **Algorithm 6: Proposed Unified v2 Master Hybrid** *(Live Default)* | **Phase 1 ERASE:** Vector/KG/Cache/`pHash`/Propagation wipe -> **Phase 2 Exact:** Cholesky-`524d`/Block-Woodbury + DaRE-RF -> **Phase 3 Structural:** `S3T` tail slice $S=10$ + `SIFT-LoRA` + Merkle Exclusion Root. | Fastest exact full-stack protocol across every storage & ML layer. |
+| `algorithm_1_sisa` | **Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)** | Routes live records to tail slice $S=9$ and retrains only the affected `(k, s)` micro-slice head. | Sibling shards & slices untouched; localized parameter scope. |
+| `algorithm_2_svm` | **Algorithm 2: Exact Cholesky-524d / Block-Woodbury** | $O(d^2)$ Givens `cholupdate(R, x, '-')` for $m=1$; Block-Woodbury `P_u` ($O(m d^2)$) for $m>1$, evaluated cleanly on unified `524d` geometry with Platt `(a,b)` refit strictly on $D \setminus D_f$. | Matches clean-room Gold Ridge down to $\|\Delta w\|_2 < 10^{-14}$, `cos=1.0`. |
+| `algorithm_3_lora` | **Algorithm 3: SIFT-Mask Modular LoRA (r=8)** | Zeroes targeted domain/sub-slice Rank-8 LoRA delta $B_{k,s}$ ($O(1)$) and recomputes `SIFT-Mask` merged adapter; base $W_0$ frozen. | Sub-millisecond adapter neutralization. |
+| `algorithm_5_dare_forest` | **Algorithm 5: DaRE-RF Exact Forensic Forest (140d)** | Maintains node split caches on `140d` forensic+epistemic vectors; prunes **only** tree subtrees intersecting forgotten targets ($O(\log N)$). | Exact non-linear tree parity on untouched branches. |
+| `algorithm_4_hybrid` | **Algorithm 4: Unified Master Hybrid (S3T + Cholesky-524d + DaRE-RF + SIFT-LoRA)** *(Live Default & Recommended)* | **Phase 1 ERASE:** Vector/KG/Cache/`pHash`/Propagation wipe -> **Phase 2 Exact:** Cholesky-`524d`/Block-Woodbury + `140d` DaRE-RF -> **Phase 3 Structural:** `S3T` tail slice $S=9$ + `SIFT-LoRA` + Merkle Exclusion Root. *(Backward-compatible alias: `algorithm_6_proposed_hybrid`.)* | Complete authentic full-stack protocol; Live Mode (`execute_fast_live`) returns only this genuinely executed row with un-fudged `total_ms`. |
 
 ### Zero Collateral Deletions & 8-Store Zero-Trace Verification ([main.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/main.py))
 - **Strict Target-ID Scoping:** `_hard_delete_target_from_all_stores()`, `QdrantVectorStore.remove_evidence_by_identifier()`, and `ChronologicalGraphEngine.purge_article()` delete by exact `news_id` / `sample_id` whenever IDs are provided (eliminating loose headline substring collisions) and return **`sibling_preservation_proof`** (`retained_other_articles_before == retained_other_articles_after`, `zero_collateral_deletions: true`).
@@ -149,7 +148,7 @@ Canonical IDs & names defined in `ALGORITHM_DISPLAY_NAMES` ([algorithms.py](file
   6. `cache_and_knowledge_graph` (`0 keys/nodes`)
   7. `feature_level_524d_140d_and_media` (`0` residual rows in `cholesky_engine`, `dare_engine`, `sisa_engine`, `flagged_phash_registry`)
   8. `propagation_and_platform_traces` (`0` share/view/platform/device entries in `WebsitePropagationTracker`)
-- **4-Pillar Empirical Evidence (`/api/v1/admin/evaluation-suite`) & Sparse Merkle Audit ([merkle_audit.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/unlearning/merkle_audit.py)):** Evaluates Macro-F1, Weighted F1, ROC-AUC, PR-AUC, MCC, Kappa, 10-bin ECE, MCE, Brier, Log-Loss, Weight $L_2$ parity, Empirical MIA AUC ($\approx 0.50$), Retain Utility Delta, plus chained SHA-256 & Sparse Merkle Exclusion Proofs (`DPDP_ACT_2023_GDPR_ART17`).
+- **4-Pillar Empirical Evidence (`/api/v1/admin/evaluation-suite`) & Sparse Merkle Audit ([merkle_audit.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/unlearning/merkle_audit.py)):** Evaluates Macro-F1, Weighted F1, ROC-AUC, PR-AUC, MCC, Kappa, 10-bin ECE, MCE, Brier, Log-Loss, Weight $L_2$ parity, genuine Rank-Based Wilcoxon-Mann-Whitney Empirical MIA AUC ($\approx 0.50$), Retain Utility Delta, plus chained SHA-256 & Sparse Merkle Exclusion Proofs (`DPDP_ACT_2023_GDPR_ART17`). Pre-flight suitability analysis (`analyze_article_unlearning_suitability`) computes live non-mutating Cholesky leverage telemetry and leaves post-unlearn $L_2$ / MIA fields `None` (`Pending Run`) until execution.
 
 ---
 
@@ -194,8 +193,8 @@ Canonical IDs & names defined in `ALGORITHM_DISPLAY_NAMES` ([algorithms.py](file
 | `/api/v1/graph/data` | `GET` | Admin Chronological Entity Knowledge Graph nodes & edges |
 | `/api/v1/auth/*` | `POST`/`GET` | Login, registration, and session role lookup |
 | `/api/v1/admin/articles` | `GET` | Searchable unified catalog across `REALTIME_WIRE`, `USER_SUBMISSION`, `EXISTING_CORPUS` |
-| `/api/v1/admin/article-analysis/{news_id}` | `GET`/`POST` | Article XAI + suitability scores across all 7 unlearning strategies |
-| `/api/v1/admin/unlearning-strategy` | `GET`/`POST` | Read or switch active default unlearning algorithm across all 7 strategies |
+| `/api/v1/admin/article-analysis/{news_id}` | `GET`/`POST` | Article XAI + non-mutating Cholesky-524d pre-flight leverage suitability across all 6 distinct strategies |
+| `/api/v1/admin/unlearning-strategy` | `GET`/`POST` | Read or switch active default unlearning algorithm across all 6 distinct strategies (`algorithm_6_proposed_hybrid` aliases to `algorithm_4_hybrid`) |
 | `/api/v1/admin/unlearn` | `POST` | Live exact unlearn + Byzantine Guard + 8-store zero-trace verification + sibling preservation + propagation purge + Merkle receipt |
 | `/api/v1/admin/unlearn-batch` | `POST` | Multi-select bulk unlearn (Block-Woodbury $m>1$ + batch shard purge + `process_steps`) |
 | `/api/v1/admin/auto-unlearn-expired` | `POST` | Sweep expired 24h `BLOCKED_HIGH_RISK_FAKE` items (respecting `ADMIN_HELD_MANUAL_REVIEW`) |
@@ -204,8 +203,8 @@ Canonical IDs & names defined in `ALGORITHM_DISPLAY_NAMES` ([algorithms.py](file
 | `/api/v1/admin/audit-existing-news` | `POST` | Proactively re-audit already-published articles for updated fakes or `>180d` staleness |
 | `/api/v1/admin/label-flip` | `POST` | Exact $O(d^2)$ Cholesky label flip (`cholupdate` `-` old `+` new) |
 | `/api/v1/admin/evaluation-suite` | `GET` | Complete 4-Pillar Empirical Verification Scorecard |
-| `/api/v1/admin/research-demo/prepare` | `POST` | Spawn 7 isolated `copy.deepcopy()` article clones |
-| `/api/v1/admin/research-demo/run` | `POST` | Unified all-7 benchmark (`run_all=true`), checked subset, or single clone with `process_steps` |
+| `/api/v1/admin/research-demo/prepare` | `POST` | Spawn 6 isolated `copy.deepcopy()` article clones (`baseline_retrain`, `algorithm_1_sisa`, `algorithm_2_svm`, `algorithm_3_lora`, `algorithm_5_dare_forest`, `algorithm_4_hybrid`) |
+| `/api/v1/admin/research-demo/run` | `POST` | Unified all-6 benchmark (`run_all=true`), checked subset, or single clone with `process_steps` |
 | `/api/v1/admin/research-demo/{sandbox_id}` | `GET`/`DELETE` | Inspect or dispose of Research Demo sandbox |
 | `/api/v1/admin/model-probe` | `POST` | Probe active model residual memory (`ZERO_RESIDUAL_MEMORIZATION`) |
 | `/api/v1/admin/copilot` | `POST` | **`smritishuddhiAI`** context-aware assistant (`ttl_audit`, `future_claims`, `api_audit`, `recommend_model`, `analyze_mia`, `queue_summary`, `inspect_db`, `unlearn_top`, free-form Q&A) |

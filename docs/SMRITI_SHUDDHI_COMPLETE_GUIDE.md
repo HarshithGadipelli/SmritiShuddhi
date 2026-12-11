@@ -14,8 +14,8 @@
 5. [The 21-Track Fake News Detection Engine (Tracks A–U + Bayesian MoE Fusion)](#5-the-21-track-fake-news-detection-engine)
 6. [Unified 524-Dimensional Feature Geometry & Backbone Design](#6-unified-524-dimensional-feature-geometry)
 7. [Which Models Hold Article Influence & How Unlearning Removes It](#7-which-models-hold-article-influence--how-unlearning-removes-it)
-8. [The 7 Exact Machine Unlearning Algorithms](#8-the-7-exact-machine-unlearning-algorithms)
-9. [Live Unlearning Mode vs. Research Demo Mode (7-Clone Sandbox)](#9-live-unlearning-mode-vs-research-demo-mode)
+8. [The 6 Exact Machine Unlearning Algorithms](#8-the-6-exact-machine-unlearning-algorithms)
+9. [Live Unlearning Mode vs. Research Demo Mode (6-Clone Sandbox)](#9-live-unlearning-mode-vs-research-demo-mode)
 10. [24-Hour Auto-Unlearn Policy & Bulk Multi-Select Operations](#10-24-hour-auto-unlearn-policy--bulk-multi-select-operations)
 11. [Four-Pillar Empirical Verification & Merkle Cryptographic Receipts](#11-four-pillar-empirical-verification--merkle-cryptographic-receipts)
 12. [`smritishuddhiAI` Operations Copilot & External API Integrations](#12-smritishuddhiai-operations-copilot--external-api-integrations)
@@ -56,7 +56,7 @@ Admins unlock all full-stack observability and surgical unlearning controls via 
   - Live Auto-Best Model Selector & **Step-by-Step Execution Process Pipeline (`#liveChosenProcessCard`)** showing exactly what phase ran during live erasure.
   - Interactive Model Residual Memory Probe & Four-Pillar Empirical Verification Dashboard.
   - Immutable Merkle Cryptographic Audit Ledger.
-- **Admin Research Demo Sandbox (7-Clone Evaluator)**: Isolated deep-copy evaluation comparing all 7 unlearning methods simultaneously on identical cloned article memory without mutating production telemetry or live model weights.
+- **Admin Research Demo Sandbox (6-Clone Evaluator)**: Isolated deep-copy evaluation comparing all 6 distinct unlearning methods simultaneously on identical cloned article memory without mutating production telemetry or live model weights.
 - **`smritishuddhiAI` Copilot**: Context-aware operations assistant inspecting live queue telemetry, 24h TTL expiry, `FUTURE_WATCH` claims, external API readiness, active target XAI, and 4-Pillar parity.
 
 ---
@@ -79,7 +79,7 @@ flowchart TD
     G --> K["24h TTL Timer Expires OR Admin Triggers Single/Bulk Unlearn"]
     H --> L["Admin Triggers Retraction Unlearn (or Hold 24h Exempts From TTL)"]
 
-    K --> M["6. Exact Unlearning Execution (Algorithm 6 Master Hybrid / Auto-Best Strategy)"]
+    K --> M["6. Exact Unlearning Execution (Algorithm 4 Unified Master Hybrid / Auto-Best Strategy)"]
     L --> M
     M --> N["7. Physical Hard Delete + Purge Cholesky/Woodbury, DaRE-RF, SISA S=10, SIFT-LoRA, Qdrant, KG, Cache"]
     N --> O["8. Four-Pillar Verification & SHA-256 Merkle Exclusion Receipt Logged"]
@@ -130,11 +130,11 @@ This claim is neither an already-proven historical hoax nor a verified present f
 | **Track F** | Internal Evidence Archive | `InternalEvidenceEngine` | Corroborates against verified local newsroom knowledge archive. |
 | **Track G** | Entity Specificity & Vagueness | `EntitySpecificityAnalyzer` | Measures named entity depth vs. vague anonymous attributions (`entity_depth`). |
 | **Track H** | Evidentiary Justification & Stance | `HSDI`, Shannon Entropy $H(X)$, `TTR`, `EPPI`, `CCI`, `HeadlineStanceAnalyzer` | Quantifies clickbait headline-body divergence (`HSDI`), panic pressure (`EPPI`), and crisis extremity (`CCI`). |
-| **Track I** | Zero-Day Breaking Protocol | `BreakingCorroborationEngine` (`CSCI`) | Prevents false blocking of genuine breaking news not yet present in static datasets. |
+| **Track I** | Zero-Day Breaking Protocol | `BreakingCorroborationEngine` (`CSCI` + Token-Jaccard `>0.82` Dedup) | Prevents false blocking of genuine breaking news and collapses copy-paste syndicated bot clusters into `Effective_Sources = 1.0`. |
 | **Track J** | Atomic Fact Decomposition | `SubclaimDecompositionEngine` | Breaks compound articles into atomic claims to isolate `HALF_TRUTH` / `PARTIALLY_TRUE_MISLEADING` manipulation inside mostly real stories. |
 | **Track K** | Zero-Knowledge Triad Disambiguator | `ZeroKnowledgeDisambiguator` | Separates authentic scoops, hoaxes, future forecasts (`STAGE_FUTURE_FORECAST_WATCH`), and insufficient-evidence claims. |
 | **Track L** | Multimodal Asset & Provenance | `MultimodalForensicsEngine` + Schema.org `ClaimReview` JSON-LD + EXIF/OCR parser | Extracts image metadata, OCR text from uploads, and structures machine-readable provenance. |
-| **Track M** | Adversarial Defense & Sanitization | `AdversarialDefense` | Strips zero-width characters, confusable Unicode homoglyphs, and prompt-injection attempts prior to NLP encoding. |
+| **Track M** | Adversarial Defense & Sanitization | `AdversarialDefense` + `IndicPhoneticCanonicalizer` | Strips zero-width characters, confusable Unicode homoglyphs, leetspeak, Indic phonetic spellings, and prompt-injection attempts prior to NLP encoding. |
 | **Track N** | Structured NER, SPO Triples & Wikidata | `StructuredNER` | Extracts Subject–Predicate–Object triples and checks entity plausibility against Wikidata/KG patterns. |
 | **Track O** | Real-Time Meteorological Telemetry (`app/retrieval/external_verifiers.py`) | `LiveWeatherVerifier` via **Open-Meteo** API | Cross-checks extreme weather/rainfall/temperature claims against real telemetry without paid keys. |
 | **Track P** | International Fact-Checking Registry (`external_verifiers.py`) | `LiveFactCheckClient` (**Google Fact Check Tools API** + IFCN RSS) | Queries known debunk registries when configured. |
@@ -142,7 +142,7 @@ This claim is neither an already-proven historical hoax nor a verified present f
 | **Track R** | Website Propagation Diffusion | `WebsitePropagationTracker` | Estimates online cross-domain diffusion velocity ($dM/dt$). |
 | **Track S** | Multilingual Dialect Grounding (`app/retrieval/encoder.py`) | `IndicPhoneticCanonicalizer` + `SCRIPT_ZSCORE_STATS` | Normalizes EN, Hindi (HI), Telugu (TE), Tamil (TA), Hinglish/Tenglish/Tanglish into unified feature space. |
 | **Track T** | Epistemic Calibration & Uncertainty | Ensemble calibration + SISA shard score variance (`shard_scores`, LoRA std) | Quantifies model uncertainty, calibrated $P_{\text{fake}}$, ECE, and Brier behavior. |
-| **Track U** | Gemini XAI Synthesizer (`external_verifiers.py`) | `GeminiFactSynthesisClient` (`GEMINI_API_KEY`) with deterministic offline fallback | Synthesizes crisp human-readable forensic explanations and counterfactual takeaways. |
+| **Track U** | Gemini XAI Synthesizer (`external_verifiers.py`) | `GeminiFactSynthesisClient` (`GEMINI_API_KEY`) with deterministic fallback | Synthesizes crisp human-readable forensic explanations and counterfactual takeaways; `evaluation_tracks_detail` honestly tracks `EXECUTED_*` vs `SKIPPED_*`. |
 
 *(Plus fast parametric heads **Track A2 (`CholeskyExactStreamEngine` 524d)** and **Track A3 (`DaRERandomForestEngine` 140d)** feeding pre-fusion ensemble signals.)*
 
@@ -190,38 +190,37 @@ When an enrolled article is learned via `online_learn_article` ([algorithms.py](
 
 ---
 
-## 8. The 7 Exact Machine Unlearning Algorithms
+## 8. The 6 Exact Machine Unlearning Algorithms
 
-All display names and benchmark metrics are unified cleanly under `ALGORITHM_DISPLAY_NAMES` in [algorithms.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/unlearning/algorithms.py) and synchronized across [main.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/main.py), [enterprise_dashboard.html](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/templates/enterprise_dashboard.html), and [dashboard.js](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/static/dashboard.js):
+All display names and benchmark metrics are unified cleanly under `ALGORITHM_DISPLAY_NAMES` in [algorithms.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/unlearning/algorithms.py) and synchronized across [main.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/main.py), [enterprise_dashboard.html](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/templates/enterprise_dashboard.html), and [dashboard.js](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/static/dashboard.js) (zero duplicate algorithm entries; legacy `algorithm_6_proposed_hybrid` resolves to `algorithm_4_hybrid` via `STRATEGY_ALIASES`):
 
 | ID | Canonical UI & API Display Name | Mathematical Mechanism & Complexity | Role |
 | :--- | :--- | :--- | :--- |
 | `baseline_retrain` | **Baseline: Full Retraining from Scratch** | Drops target rows from corpus and refits classifier cleanly on frozen feature geometry. Complexity: $O(N \cdot d)$. | Gold reference ($L_2 = 0.0$, 100% params updated). |
-| `algorithm_1_sisa` | **Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)** | Shards corpus into $K=5$ isolated shards ($S=10$ S3T micro-slices). Drops target row & retrains **only** affected shard(s)/tail slice. | Bounded retraining isolation (zero sibling contamination). |
-| `algorithm_2_svm` | **Algorithm 2: Exact Cholesky-524d / Block-Woodbury** | On unified `524d` geometry: Rank-1 Cholesky downdate `cholupdate(R, x, '-')` in $O(d^2)$ for `m=1`; Block-Woodbury `P_u` in $O(m d^2)$ for `m>1`, plus $H^{-1}$ downdate. | Ultra-fast machine-precision exact algebraic erasure (`L2 < 10^-14`). |
-| `algorithm_3_lora` | **Algorithm 3: SIFT-Mask Modular LoRA (r=8)** | SIFT-Masks the target domain sub-slice Rank-8 LoRA matrix delta ($O(1)$) paired with selective DaRE-RF subtree pruning ($O(\log N)$). | Instant domain/peft adapter neutralization without full tuning. |
-| `algorithm_4_hybrid` | **Algorithm 4: Hybrid v1 (SISA + H^-1 + LoRA + Vector)** | Sequential purge across SISA shards, $H^{-1}$ SVM + Cholesky-524d, DaRE-RF, SIFT-LoRA slice, vector store, graph, and cache. | Legacy full-stack hybrid baseline kept for comparison. |
-| `algorithm_5_dare_forest` | **Algorithm 5: DaRE-RF Exact Forensic Forest (140d)** | Maintains cached split thresholds & leaf histograms across `140d` forensic+epistemic vectors; prunes **only** tree nodes traversed by deleted samples. | Exact non-linear tree-ensemble unlearning. |
-| `algorithm_6_proposed_hybrid` | **Algorithm 6: Proposed Unified v2 Master Hybrid** | **3-Phase Atomic Protocol**: **(1) ERASE** Qdrant/`pgvector`/Graph/Redis; **(2) Exact Parametric Purge** via Cholesky-524d / Block-Woodbury (`m>1`) + DaRE-RF (`140d`); **(3) Structural S3T Micro-Slice (`S=10`) + SIFT-Mask LoRA + Merkle Exclusion Root**. | **Recommended Live Default**: Fastest exact full-stack master protocol across every storage and neural/algebraic/tree model layer. |
+| `algorithm_1_sisa` | **Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)** | Routes live/target rows into tail micro-slice $S=9$ inside $K=5$ shards ($S=10$ S3T slices) & retrains **only** the affected `(k, s)` micro-slice head. | Bounded retraining isolation (zero sibling contamination). |
+| `algorithm_2_svm` | **Algorithm 2: Exact Cholesky-524d / Block-Woodbury** | On unified `524d` geometry: Rank-1 Cholesky downdate `cholupdate(R, x, '-')` in $O(d^2)$ for `m=1`; Block-Woodbury `P_u` in $O(m d^2)$ for `m>1`, evaluated directly on `524d`. | Ultra-fast machine-precision exact algebraic erasure (`L2 < 10^-14`). |
+| `algorithm_3_lora` | **Algorithm 3: SIFT-Mask Modular LoRA (r=8)** | SIFT-Masks the target domain sub-slice Rank-8 LoRA matrix delta ($O(1)$) and recomputes consensus merged adapter (`W_0` frozen). | Instant domain/peft adapter neutralization without full tuning. |
+| `algorithm_5_dare_forest` | **Algorithm 5: DaRE-RF Exact Forensic Forest (140d)** | Maintains cached split thresholds & leaf histograms across `140d` forensic+epistemic vectors; prunes **only** tree subtrees traversed by deleted samples. | Exact non-linear tree-ensemble unlearning. |
+| `algorithm_4_hybrid` | **Algorithm 4: Unified Master Hybrid (S3T + Cholesky-524d + DaRE-RF + SIFT-LoRA)** | **3-Phase Atomic Protocol**: **(1) ERASE** Qdrant/`pgvector`/Graph/Redis; **(2) Exact Parametric Purge** via Cholesky-524d / Block-Woodbury (`m>1`) + DaRE-RF (`140d`); **(3) Structural S3T Tail Slice + SIFT-Mask LoRA + Merkle Exclusion Root**. | **Recommended Live Default**: Complete authentic full-stack protocol; Live Mode runs only this strategy with un-fudged `total_ms` and no fabricated sibling rows. |
 
 ### Step-by-Step Process Pipeline (`process_steps`)
-Every execution—whether **Live Mode** (shown in `#liveChosenProcessCard`) or **Research Demo Mode** (shown across `#researchDemoProcessGrid` for all 7 clones)—returns structured `process_steps` (`step`, `title`, `detail`, `status`) so Admins see **every concrete computational phase** actually executed (not generic status spinners).
+Every execution—whether **Live Mode** (shown in `#liveChosenProcessCard`) or **Research Demo Mode** (shown across `#researchDemoProcessGrid` for all 6 distinct clones)—returns structured `process_steps` (`step`, `title`, `detail`, `status`) so Admins see **every concrete computational phase** actually executed (not generic status spinners).
 
 ---
 
-## 9. Live Unlearning Mode vs. Research Demo Mode (7-Clone Sandbox)
+## 9. Live Unlearning Mode vs. Research Demo Mode (6-Clone Sandbox)
 
-> **Design Answer**: *"Do we need separate clone executions in Research Demo Mode, or a unified Spawn-7-Clones comparison workflow?"*
+> **Design Answer**: *"Do we need separate clone executions in Research Demo Mode, or a unified Spawn-6-Clones comparison workflow?"*
 
-### Why Research Demo Uses **One Unified 7-Clone Comparison** by Default
-Your requirement is to compare **how all 7 unlearning models behave on the exact same article under identical conditions** (speedup, accuracy preservation, Weight $L_2$ parity, MIA AUC, % parameters changed, and step-by-step trace).
+### Why Research Demo Uses **One Unified 6-Clone Comparison** by Default
+Your requirement is to compare **how all 6 distinct non-duplicate unlearning models behave on the exact same article under identical conditions** (speedup, accuracy preservation, Weight $L_2$ parity, Wilcoxon Rank-MIA AUC, % parameters changed, and step-by-step trace).
 
-- Running **one unified "Spawn 7 Isolated Clones & Compare All 7"** flow solves that cleanly in a single click:
-  1. Backend `ResearchDemoSandboxManager` creates **7 independent `copy.deepcopy()` model snapshots** (`baseline_retrain`, `algorithm_1_sisa`, `algorithm_2_svm`, `algorithm_3_lora`, `algorithm_4_hybrid`, `algorithm_5_dare_forest`, `algorithm_6_proposed_hybrid`) seeded with cloned copies of the selected article—**completely isolated from live production DB & live model weights**.
+- Running **one unified "Spawn 6 Isolated Clones & Compare All 6"** flow solves that cleanly in a single click:
+  1. Backend `ResearchDemoSandboxManager` creates **6 independent `copy.deepcopy()` model snapshots** (`baseline_retrain`, `algorithm_1_sisa`, `algorithm_2_svm`, `algorithm_3_lora`, `algorithm_5_dare_forest`, `algorithm_4_hybrid`) seeded with cloned copies of the selected article—**completely isolated from live production DB & live model weights**.
   2. Each clone runs unlearning independently on identical cloned input, preventing Model A's weight edits from contaminating Model B's "before" state.
-  3. The UI displays the full **7-Model Comparison Table**, **Four-Pillar Empirical Summary**, and **7-Card Side-by-Side Execution Process Grid (`#researchDemoProcessGrid`)** together.
-- **Should separate individual clone buttons clutter the main page?** **No.** Separate single-algorithm re-runs are tucked cleanly inside an expandable `<details class="research-advanced-details">` drawer (`Advanced: Inspect Single-Model Clone Individually`) so power users can still isolate one clone for debugging without cluttering the primary workflow.
-- **Important Difference from Live Mode**: Research Demo **never deletes** the real article from live Supabase/SQLite or mutates live `multi_model_suite` counts—that is why live queue counts (`e.g., 60`) stay unchanged after a Research Demo run and only drop when you run **Live Mode Unlearning**.
+  3. The UI displays the full **6-Model Comparison Table**, **Four-Pillar Empirical Summary**, and **6-Card Side-by-Side Execution Process Grid (`#researchDemoProcessGrid`)** together.
+- **Should separate individual clone buttons clutter the main page?** **No.** Separate single-algorithm re-runs are tucked cleanly inside an expandable `<details class="research-advanced-details">` drawer (`Advanced Option: Compare a Custom Subset or Re-run Any Single Clone Separately`) so power users can still isolate one clone for debugging without cluttering the primary workflow.
+- **Important Difference from Live Mode**: Research Demo **never deletes** the real article from live Supabase/SQLite or mutates live `multi_model_suite` counts—that is why live queue counts stay unchanged after a Research Demo run and only drop when you run **Live Mode Unlearning**. Live Mode (`execute_fast_live`) executes strictly the single selected/Auto-Best strategy without appending fake unexecuted comparison rows, and pre-flight suitability (`analyze_article_unlearning_suitability`) shows `Pending Run` / `Pre-Flight` rather than guessed post-run $L_2$ or MIA numbers.
 
 ---
 
@@ -315,5 +314,5 @@ Smriti Shuddhi is specifically tuned in [.env.example](file:///c:/Users/Harshith
 - [app/retrieval/vector_store.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/vector_store.py) & [app/retrieval/graph_store.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/retrieval/graph_store.py) — Qdrant/pgvector semantic retrieval & NetworkX/Neo4j chronological knowledge graph.
 - [app/db/supabase_adapter.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/db/supabase_adapter.py) & [app/db/sqlite_adapter.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/db/sqlite_adapter.py) — Dual persistence adapters with whitelisted column enforcement.
 - [app/cache/redis_controller.py](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/app/cache/redis_controller.py) — Redis / local zero-cost fallback cache controller.
-- [templates/enterprise_dashboard.html](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/templates/enterprise_dashboard.html), [static/dashboard.css](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/static/dashboard.css), [static/dashboard.js](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/static/dashboard.js) — Multi-theme broadsheet newspaper frontend, Reporter Front Page vs. Admin Workbench separation, Process Trace Visualizers, 24h TTL UI, Multi-Select Bulk Unlearn, Research 7-Clone Lab, and `smritishuddhiAI` panel.
+- [templates/enterprise_dashboard.html](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/templates/enterprise_dashboard.html), [static/dashboard.css](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/static/dashboard.css), [static/dashboard.js](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/static/dashboard.js) — Multi-theme broadsheet newspaper frontend, Reporter Front Page vs. Admin Workbench separation, Process Trace Visualizers, 24h TTL UI, Multi-Select Bulk Unlearn, Research 6-Clone Lab, and `smritishuddhiAI` panel.
 - [cloudflare/src/index.ts](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/cloudflare/src/index.ts) & [cloudflare/wrangler.jsonc](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/cloudflare/wrangler.jsonc) — Cloudflare Worker edge proxy + asset caching rules.
