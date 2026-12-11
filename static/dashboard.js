@@ -2277,12 +2277,11 @@ async function executeCheckedBatchUnlearning() {
     newsIds = fallback.map(b => b.news_id);
     sampleIds = fallback.map(b => b.sample_id || b.news_id);
   }
-  const sel = document.getElementById('adminActiveStrategySelect');
-  const strategy = (sel && sel.value) || 'algorithm_4_hybrid';
+  const strategy = 'AUTO_BEST';
 
   switchAdminSubTab('workbench');
   runPurgeStepperAnimation();
-  logTerminal('BULK_UNLEARN', `Executing multi-article unlearning across ${sampleIds.length} checked articles via [${strategy}]...`);
+  logTerminal('BULK_UNLEARN', `Executing Auto-Best multi-article unlearning across ${sampleIds.length} checked articles...`);
   try {
     const res = await fetch('/api/v1/admin/unlearn-batch', {
       method: 'POST',
@@ -2293,8 +2292,8 @@ async function executeCheckedBatchUnlearning() {
     state.selectedQueueItems = {};
     updateSelectedQueueBadge();
     renderBenchmarkTable(data.benchmark);
-    renderLiveChosenProcessCard(data.process_steps, strategy);
-    renderLiveBeforeAfterSystemCard(data.system_before, data.system_after, strategy, false, null);
+    renderLiveChosenProcessCard(data.process_steps, data.strategy || strategy);
+    renderLiveBeforeAfterSystemCard(data.system_before, data.system_after, data.strategy || strategy, true, null);
     renderZeroTraceProofCard(data.zero_trace_verification);
     if (data.clearance_certificate) {
       renderClearanceCertificate(data.clearance_certificate, `Bulk Purge (${data.batch_count} articles)`);
@@ -2305,7 +2304,7 @@ async function executeCheckedBatchUnlearning() {
     await loadPublishedNews();
     await loadLiveShardStats();
     await refreshDbExplorerTelemetry();
-    showToast(`✓ Bulk unlearned ${data.batch_count} selected articles cleanly via ${strategy}!`, 'success');
+    showToast(`✓ Bulk unlearned ${data.batch_count} selected articles cleanly via Auto-Best (${data.strategy || 'Hybrid'})!`, 'success');
   } catch (e) {
     showToast(`Bulk unlearning error: ${e.message}`, 'error');
   }
@@ -2454,6 +2453,16 @@ async function executeCheckedBatchUnlearning() {
 
 async function selectTargetArticleById(newsId) {
   if (!newsId) return;
+  const sampleEl = document.getElementById('targetSampleIdDisplay');
+  const titleEl = document.getElementById('targetTitleDisplay');
+  const bodyEl = document.getElementById('targetBodyDisplay');
+  const tagEl = document.getElementById('targetRiskTag');
+
+  if (sampleEl) sampleEl.innerText = `⏳ Loading matching story (${newsId})...`;
+  if (titleEl) titleEl.innerText = 'Loading matching story details & forensic verification state...';
+  if (bodyEl) bodyEl.innerText = 'Fetching article text, XAI explanation, and active training footprint...';
+  if (tagEl) tagEl.innerText = 'LOADING...';
+
   let item = (state.adminBlockedMap && state.adminBlockedMap[newsId]) ? state.adminBlockedMap[newsId] : null;
   if (!item && Array.isArray(state.adminAllArticles)) {
     item = state.adminAllArticles.find(a => a.news_id === newsId) || null;
@@ -2461,18 +2470,23 @@ async function selectTargetArticleById(newsId) {
   if (!item && Array.isArray(state.allNews)) {
     item = state.allNews.find(a => a.news_id === newsId) || null;
   }
-  if (!item) {
+  if (!item || !item.text) {
     try {
       const res = await fetch(`/api/v1/news/${encodeURIComponent(newsId)}`);
       if (res.ok) {
         const d = await res.json();
-        item = d.article;
+        if (d.article) item = d.article;
       }
     } catch (e) {
       console.warn('Failed to fetch article detail for workbench:', e);
     }
   }
-  if (!item) return;
+  if (!item) {
+    if (sampleEl) sampleEl.innerText = `TARGET SAMPLE: ${newsId} (Not found)`;
+    if (titleEl) titleEl.innerText = `No active record found for "${newsId}".`;
+    if (tagEl) tagEl.innerText = 'NOT_FOUND';
+    return;
+  }
 
   if (!state.adminBlockedMap) state.adminBlockedMap = {};
   state.adminBlockedMap[newsId] = item;
@@ -2485,12 +2499,7 @@ async function selectTargetArticleById(newsId) {
     riskBand: item.risk_band || 'HIGH_RISK_FAKE'
   };
 
-  const sampleEl = document.getElementById('targetSampleIdDisplay');
-  const titleEl = document.getElementById('targetTitleDisplay');
-  const bodyEl = document.getElementById('targetBodyDisplay');
-  const tagEl = document.getElementById('targetRiskTag');
   const probeInput = document.getElementById('probeQueryInput');
-
   if (sampleEl) sampleEl.innerText = `TARGET SAMPLE: ${state.selectedTarget.sampleId}`;
   if (titleEl) titleEl.innerText = state.selectedTarget.title;
   if (bodyEl) bodyEl.innerText = state.selectedTarget.text;
@@ -2550,12 +2559,29 @@ async function executeDirectUnlearn(sampleId, newsId) {
   }
 }
 
+async function loadMatchingStoryIntoWorkbench(newsId, btnEl = null) {
+  if (!newsId) return;
+  const orig = btnEl ? btnEl.innerText : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerText = '⏳ Loading matching story...';
+  }
+  try {
+    await sendToWorkbench(newsId);
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerText = orig || `⚡ Load Matching Story (${newsId})`;
+    }
+  }
+}
+
 async function sendToWorkbench(newsId, requestId = null) {
   switchTab('admin');
   switchAdminSubTab('workbench');
   await selectTargetArticleById(newsId);
   if (!state.selectedTarget || state.selectedTarget.newsId !== newsId) {
-    showToast(`Unable to load article "${newsId}" into Machine Unlearning Workbench.`, 'error');
+    showToast(`Unable to load matching article "${newsId}" into Machine Unlearning Workbench.`, 'error');
     return;
   }
   if (requestId) {
@@ -2568,35 +2594,32 @@ async function sendToWorkbench(newsId, requestId = null) {
   }, 140);
 
   if (state.workbenchMode === 'research_demo') {
-    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." — duplicating & running all 6 distinct models in Research Demo Mode.`, 'info');
+    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." — duplicating & running all 6 distinct models in Research Lab.`, 'info');
     await prepareResearchDemoFromTarget(true);
   } else {
-    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." into Live Production Unlearning Workbench.`, 'info');
+    showToast(`Loaded "${state.selectedTarget.title.slice(0, 48)}..." into Live Auto-Best Unlearning Workbench.`, 'info');
     await analyzeSelectedArticleForUnlearning();
   }
 }
 
 function executeRecommendedUnlearning() {
-  const sel = document.getElementById('adminActiveStrategySelect');
-  const activeStrat = (sel && sel.value) || 'algorithm_4_hybrid';
-  executeSelectedUnlearning(activeStrat);
+  executeSelectedUnlearning('AUTO_BEST', true);
 }
 
 async function saveActiveUnlearningStrategy() {
-  const sel = document.getElementById('adminActiveStrategySelect');
-  const strategy = sel ? sel.value : 'algorithm_4_hybrid';
+  const strategy = 'AUTO_BEST';
   try {
     const res = await fetch('/api/v1/admin/unlearning-strategy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ strategy })
+      body: JSON.stringify({ strategy: 'algorithm_4_hybrid' })
     });
     if (res.ok) {
-      showToast(`Saved active unlearning protocol: ${strategy}`, 'success');
+      showToast('Live Auto-Best Unlearning Router active.', 'success');
       await initBenchmarkTable();
     }
   } catch (e) {
-    showToast(`Failed to save strategy: ${e.message}`, 'error');
+    showToast(`Failed to verify strategy: ${e.message}`, 'error');
   }
 }
 
@@ -2609,11 +2632,10 @@ async function executeBatchUnlearning() {
   const batch = blocked.slice(0, 3);
   const sampleIds = batch.map(b => b.sample_id || b.news_id);
   const newsIds = batch.map(b => b.news_id);
-  const sel = document.getElementById('adminActiveStrategySelect');
-  const strategy = (sel && sel.value) || 'algorithm_4_hybrid';
+  const strategy = 'AUTO_BEST';
 
   runPurgeStepperAnimation();
-  logTerminal('BATCH_UNLEARN', `Executing batch unlearning across ${sampleIds.length} articles via [${strategy}]...`);
+  logTerminal('BATCH_UNLEARN', `Executing Auto-Best batch unlearning across ${sampleIds.length} articles...`);
   try {
     const res = await fetch('/api/v1/admin/unlearn-batch', {
       method: 'POST',
@@ -3205,11 +3227,11 @@ async function prepareResearchDemoFromTarget(autoRunAll = true) {
     if (autoRunAll) {
       await runResearchDemoAlgorithm(null, true);
     } else {
-      showToast(`🧪 Spawned 6 isolated duplicate clones in Research Demo Sandbox (${sb.sandbox_id})!`, 'success');
+      showToast(`🧬 Spawned 6 isolated duplicate clones in Research Lab (${sb.sandbox_id})!`, 'success');
     }
   } catch (e) {
     if (seq !== state._demoSeq) return;
-    showToast(`Failed to prepare Research Demo sandbox: ${e.message}`, 'error');
+    showToast(`Failed to prepare Research Sandbox: ${e.message}`, 'error');
   }
 }
 
@@ -3263,7 +3285,7 @@ async function runResearchDemoAlgorithm(algorithmId, runAll = false, selectedIds
       : (runAll ? '✓ Executed all 6 distinct algorithms on 6 separate duplicate clones!' : `✓ Executed ${algorithmId} on its isolated clone!`);
     showToast(msg, 'success');
   } catch (e) {
-    showToast(`Research demo execution error: ${e.message}`, 'error');
+    showToast(`Research Lab execution error: ${e.message}`, 'error');
   } finally {
     if (btnAll) btnAll.disabled = false;
     if (btnUnified) btnUnified.disabled = false;
@@ -3392,6 +3414,13 @@ function renderResearchDemoSandbox(sb) {
       const klLine = r.output_kl_divergence !== undefined ? `<div style="font-size:0.68rem; color:var(--text-dim);">KL=${Number(r.output_kl_divergence).toExponential(1)}${cosLine}</div>` : '';
       const eceLine = r.delta_ece !== undefined ? `<div style="font-size:0.68rem; color:var(--text-dim);">ΔECE=${Number(r.delta_ece).toFixed(5)}</div>` : '';
       const gp = r.prediction_parity_vs_gold !== undefined ? ` / Gold Δ=${Number(r.prediction_parity_vs_gold).toExponential(1)}` : '';
+      const pm = r.probe_memory || {};
+      const probePctVal = Number(pm.residual_influence_pct ?? 0);
+      const probeClean = pm.memorization_status !== 'RESIDUAL_TRACE_DETECTED' && probePctVal === 0;
+      const f1DeltaNum = pm.retain_f1_delta_pct !== undefined ? Number(pm.retain_f1_delta_pct) : ((Number(r.f1_after ?? 0) - Number(r.f1_before ?? 0)) * 100);
+      const f1DeltaTxt = `${f1DeltaNum >= 0 ? '+' : ''}${f1DeltaNum.toFixed(3)}%`;
+      const probeBadge = `<span class="badge-pill ${probeClean ? 'badge-green' : 'badge-crimson'}">${probePctVal.toFixed(4)}% Residual</span>`;
+      const probeDetailLine = pm.probe_detail ? `<div style="font-size:0.68rem; color:var(--text-dim); margin-top:3px;">${escapeHtml(pm.probe_detail)}</div>` : '';
       return `
         <tr>
           <td>
@@ -3401,10 +3430,11 @@ function renderResearchDemoSandbox(sb) {
           <td><strong class="accent-cyan">${r.execution_time_ms} ms</strong><div style="font-size:0.68rem; color:var(--text-dim);">${costPct} (${escapeHtml(spTxt)})</div></td>
           <td><code>${sizeMod}</code><div style="font-size:0.68rem; color:var(--accent-green);">${sizeFreed} freed</div></td>
           <td>${accB} → <strong class="accent-green">${accA}</strong> <span style="font-size:0.7rem; color:var(--text-dim);">(${deltaPct})</span>${eceLine}</td>
-          <td>${f1B} → <strong>${f1A}</strong></td>
+          <td>${f1B} → <strong>${f1A}</strong> <div style="font-size:0.68rem; color:var(--text-dim);">Retain Δ: ${f1DeltaTxt}</div></td>
           <td>${Number(r.forget_prob_before ?? 0).toFixed(4)} → <strong>${Number(r.forget_prob_after ?? 0).toFixed(4)}</strong>${lossLine}</td>
           <td><code>L2=${Number(r.weight_l2_parity ?? 0).toExponential(1)}${gp}</code>${klLine}</td>
           <td><code>${Number(r.mia_auc ?? 0.5).toFixed(4)}</code></td>
+          <td>${probeBadge}${probeDetailLine}</td>
           <td style="font-size:0.72rem;">
             <span class="badge-pill badge-green">Eff: ${effIdx} • ${escapeHtml(r.system_equivalence_verdict || 'EQUIVALENT')}</span>
             <div style="margin-top:3px; color:var(--text-main);">${escapeHtml(r.observation || '')}</div>
@@ -3419,14 +3449,17 @@ function renderResearchDemoSandbox(sb) {
   if (processGrid && runs.length > 0) {
     processGrid.innerHTML = runs.map(r => {
       const steps = Array.isArray(r.process_steps) ? r.process_steps : [];
+      const pm = r.probe_memory || {};
+      const probePct = Number(pm.residual_influence_pct ?? 0).toFixed(4);
       return `
         <div class="research-process-card">
           <div class="research-process-head">
             <strong>${escapeHtml(r.algorithm_name || r.algorithm_id)}</strong>
-            <span class="badge-pill badge-green">${r.execution_time_ms} ms • MIA ${Number(r.mia_auc || 0.5).toFixed(3)}</span>
+            <span class="badge-pill badge-green">${r.execution_time_ms} ms • Probe ${probePct}% • MIA ${Number(r.mia_auc || 0.5).toFixed(3)}</span>
           </div>
           <ol class="research-process-list">
             ${steps.map(st => `<li><strong>${escapeHtml(st.step || '')}:</strong> ${escapeHtml(st.detail || '')}</li>`).join('')}
+            ${pm.probe_detail ? `<li><strong>Probe &amp; Retain Audit:</strong> ${escapeHtml(pm.probe_detail)} (Retain F1 Δ ${Number(pm.retain_f1_delta_pct || 0).toFixed(3)}%)</li>` : ''}
           </ol>
         </div>
       `;
@@ -3517,10 +3550,6 @@ function renderBenchmarkTable(benchmarkData) {
   if (benchmarkData.recommended_algorithm) {
     const titleEl = document.getElementById('recModelTitle');
     const descEl = document.getElementById('recModelDesc');
-    const sel = document.getElementById('adminActiveStrategySelect');
-    if (sel && benchmarkData.recommended_algorithm && sel.value !== benchmarkData.recommended_algorithm) {
-      sel.value = benchmarkData.recommended_algorithm;
-    }
     if (titleEl) {
       const stratLabels = {
         'baseline_retrain': 'Baseline: Full Retraining from Scratch',
@@ -3686,12 +3715,13 @@ async function loadUnlearnedHistory() {
     if (!tbody) return;
     const history = data.history || [];
     if (history.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" class="ledger-empty-td">No unlearned articles archived yet.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="ledger-empty-td">No unlearned articles archived within the past 7 days.</td></tr>`;
       return;
     }
     tbody.innerHTML = history.slice(0, 20).map(item => {
       const nid = item.news_id || item.sample_id || '';
       const ts = (item.unlearned_at || '').slice(0, 19).replace('T', ' ');
+      const retLabel = item.retention_remaining_label || 'Within 7d';
       const isRestored = Boolean(item.restored);
       const origin = item.unlearn_origin || 'ADMIN_MANUAL_UNLEARN';
       const originBadge = origin === 'MODEL_AUTO_UNLEARN'
@@ -3705,7 +3735,7 @@ async function loadUnlearnedHistory() {
         : `<button type="button" class="btn btn-primary btn-xs" onclick="restoreUnlearnedArticle('${escapeAttr(nid)}', this)">♻️ Restore Article</button>`;
       return `
         <tr>
-          <td><code>${escapeHtml(ts || 'Recent')}</code><br>${originBadge}</td>
+          <td><code>${escapeHtml(ts || 'Recent')}</code><br>${originBadge} <span class="ttl-badge">⏱️ ${escapeHtml(retLabel)}</span></td>
           <td><strong>${escapeHtml(nid)}</strong><br><small>${escapeHtml(item.sample_id || '')}</small></td>
           <td><strong>${escapeHtml((item.title || 'Archived Article').slice(0, 56))}</strong><br><small>${escapeHtml(item.category || 'General')} • ${escapeHtml(item.source || 'Wire')}</small></td>
           <td><span class="badge-pill badge-cyan">${escapeHtml(item.unlearned_strategy || 'Hybrid')}</span></td>
@@ -4682,13 +4712,17 @@ function renderProbeResult(data) {
 
   const status = data.memorization_status || 'ZERO_RESIDUAL_MEMORIZATION';
   const isClean = status !== 'ACTIVE_IN_TRAINING_SHARD';
+  const rawInfPct = (data.residual_influence_pct !== undefined)
+    ? Number(data.residual_influence_pct)
+    : ((Number(data.residual_influence_score || 0) <= 1.0 && !isClean) ? Number(data.residual_influence_score || 0) * 100.0 : Number(data.residual_influence_score || 0));
+  const safeInfPct = isClean ? 0.0 : rawInfPct;
   if (card) card.style.display = 'flex';
   if (statusEl) {
     statusEl.innerText = status;
     statusEl.className = isClean ? 'accent-green' : 'accent-crimson';
   }
   if (infEl) {
-    infEl.innerText = `${Number(data.residual_influence_score || 0).toFixed(4)}%`;
+    infEl.innerText = `${safeInfPct.toFixed(4)}%`;
     infEl.className = isClean ? 'accent-green' : 'accent-crimson';
   }
   if (marginEl) marginEl.innerText = Number(data.svm_margin || 0).toFixed(4);
@@ -4701,12 +4735,12 @@ function renderProbeResult(data) {
     if (!isClean && Array.isArray(data.matched_records) && data.matched_records.length > 0) {
       const m = data.matched_records[0];
       if (m && m.news_id) {
-        html += ` <button type="button" class="btn btn-amber btn-xs" style="margin-left:8px;" onclick="sendToWorkbench('${escapeHtml(m.news_id)}')">⚡ Load Matching Story (${escapeHtml(m.news_id)})</button>`;
+        html += ` <button type="button" class="btn btn-amber btn-xs" style="margin-left:8px;" onclick="loadMatchingStoryIntoWorkbench('${escapeHtml(m.news_id)}', this)">⚡ Load Matching Story (${escapeHtml(m.news_id)})</button>`;
       }
     }
     detailEl.innerHTML = html;
   }
-  showToast(`Probe: ${status} (Influence ${Number(data.residual_influence_score || 0).toFixed(2)}%)`, isClean ? 'success' : 'info');
+  showToast(`Probe: ${status} (Influence ${safeInfPct.toFixed(2)}%)`, isClean ? 'success' : 'info');
 }
 
 async function probeModelMemory() {

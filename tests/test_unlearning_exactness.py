@@ -692,6 +692,123 @@ def test_provisional_24h_publishing_and_admin_sla():
                     pass
 
 
+def test_probe_truncation_leak_fix_7d_history_and_research_probe():
+    """Verify: (1) unlearning + truncated prefix probe returns 0.0000% (no duplicate leak & proper 0-100% scale),
+    (2) unlearned history entries auto-expire after 7 days based on unlearned_at timestamp,
+    (3) Research Lab clones include real per-algorithm Probe Memory & Retain delta details."""
+    import time
+    from fastapi import BackgroundTasks
+    from starlette.requests import Request
+    from app.main import (
+        NewsSubmitRequest,
+        UnlearningExecutionRequest,
+        submit_news,
+        execute_unlearning,
+        _compute_model_probe,
+        _load_unlearned_history,
+        _save_unlearned_history,
+        get_unlearned_history,
+        reject_news,
+        multi_model_suite,
+        unlearning_engine,
+        news_col,
+    )
+    from app.unlearning.algorithms import research_demo_manager
+
+    mock_req = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 12345), "method": "POST", "path": "/api/v1/news/submit"})
+    sc_title = "Supreme Court Bars Thiruparankundram Sikandar Dargah From Hoisting Flag At Disputed Tree For Urs Festival"
+    sc_text = (
+        "On December 10, 2026, the Supreme Court barred the Thiruparankundram Sikandar Badushah Dargah in Madurai "
+        "from hoisting its ceremonial flag at a disputed tree outside the dargah for the Urs and Sandanakoodu festivals, "
+        "while permitting the festivals and banning animal sacrifice or non-vegetarian food on the hill."
+    )
+    # Create two duplicate copies (simulating wire + citizen submission duplication edge case)
+    r1 = submit_news(NewsSubmitRequest(title=sc_title, text=sc_text, source="Live Wire Test", author="Reporter A", category="Legal & Judiciary", bypass_cache=True), BackgroundTasks(), mock_req)
+    r2 = submit_news(NewsSubmitRequest(title=sc_title, text=sc_text, source="Citizen Wire Test", author="Reporter B", category="Legal & Judiciary", bypass_cache=True), BackgroundTasks(), mock_req)
+    nid1, sid1 = r1["news_id"], r1["sample_id"]
+    nid2, sid2 = r2["news_id"], r2["sample_id"]
+
+    try:
+        # Before unlearning: active probe must show percentage scale > 1.0 (e.g. 65.0..100.0), NOT 1.0%
+        pre_probe = _compute_model_probe("Supreme Court Bars Thiruparankundram Sikandar Dargah Fro")
+        assert pre_probe["memorization_status"] == "ACTIVE_IN_TRAINING_SHARD"
+        assert pre_probe["residual_influence_pct"] >= 65.0, f"Expected percentage scale >= 65.0, got {pre_probe}"
+
+        # Unlearn via AUTO_BEST (Live mode optimal auto-selector) -> must purge primary AND duplicate title rows cleanly
+        res_u = execute_unlearning(
+            UnlearningExecutionRequest(
+                sample_id=sid1,
+                news_id=nid1,
+                title=sc_title,
+                text=sc_text,
+                strategy="AUTO_BEST",
+                auto_select_best=True,
+                force_override=True,
+            ),
+            BackgroundTasks(),
+        )
+        assert res_u.get("status") != "ADMIN_AUDIT_HOLD"
+        post_probe = _compute_model_probe("Supreme Court Bars Thiruparankundram Sikandar Dargah Fro")
+        assert post_probe["memorization_status"] != "ACTIVE_IN_TRAINING_SHARD", f"Probe leaked active trace: {post_probe}"
+        assert post_probe["residual_influence_pct"] == 0.0
+        assert post_probe["residual_influence_score"] == 0.0
+        assert post_probe["database_matches"] == 0
+        assert post_probe["svm_matrix_matches"] == 0
+        assert post_probe["cholesky_matches"] == 0
+        assert post_probe["dare_matches"] == 0
+        assert len(post_probe["present_in_shards"]) == 0
+
+        # 2. 7-day auto-expiry on Unlearned History vault
+        orig_hist = _load_unlearned_history()
+        old_ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 8 * 86400))
+        fresh_ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60))
+        test_hist = [
+            {"news_id": "HIST_FRESH_01", "sample_id": "SYN_H_F1", "title": "Fresh unlearned dispatch", "unlearned_at": fresh_ts, "unlearned_strategy": "algorithm_4_hybrid", "restored": False},
+            {"news_id": "HIST_EXPIRED_01", "sample_id": "SYN_H_E1", "title": "Expired >7d dispatch", "unlearned_at": old_ts, "unlearned_strategy": "algorithm_4_hybrid", "restored": False},
+        ]
+        _save_unlearned_history(test_hist)
+        try:
+            h_resp = get_unlearned_history()
+            returned_ids = {h["news_id"] for h in h_resp["history"]}
+            assert "HIST_FRESH_01" in returned_ids
+            assert "HIST_EXPIRED_01" not in returned_ids, f"Expired >7d entry was not removed: {h_resp}"
+            assert h_resp["retention_days"] == 7 and h_resp["expired_pruned_count"] >= 1
+            fresh_row = next(h for h in h_resp["history"] if h["news_id"] == "HIST_FRESH_01")
+            assert int(fresh_row.get("retention_remaining_seconds", 0)) > 5 * 86400
+            assert "left" in str(fresh_row.get("retention_remaining_label", ""))
+        finally:
+            _save_unlearned_history(orig_hist)
+
+        # 3. Research Lab per-clone Probe Memory & Retain ΔF1 check across all 6 clones
+        sb = research_demo_manager.prepare_sandbox({
+            "news_id": "LAB_PROBE_01",
+            "sample_id": "SYN_LAB_PROBE_01",
+            "title": "National Statistical Office publishes quarterly inflation update",
+            "text": "Official bulletin noted headline consumer food index stabilized across major urban centres.",
+            "category": "Banking & Economy",
+            "fake_probability": 0.11,
+        })
+        lab_res = research_demo_manager.run_selected_algorithms(
+            sb["sandbox_id"],
+            ["baseline_retrain", "algorithm_1_sisa", "algorithm_2_svm", "algorithm_3_lora", "algorithm_5_dare_forest", "algorithm_4_hybrid"],
+        )
+        runs = lab_res["runs_by_algorithm"]
+        assert len(runs) == 6
+        for aid, r in runs.items():
+            pm = r.get("probe_memory") or {}
+            assert pm.get("residual_influence_pct") == 0.0, f"{aid} probe leak: {pm}"
+            assert pm.get("memorization_status") == "ZERO_RESIDUAL_MEMORIZATION"
+            assert "retain_f1_delta_pct" in pm and bool(pm.get("probe_detail"))
+        research_demo_manager.clear_sandbox(sb["sandbox_id"])
+    finally:
+        unlearning_engine.remove_tombstones(identifiers=[nid1, sid1, nid2, sid2], titles=[sc_title])
+        for nid in (nid1, nid2):
+            try:
+                news_col.delete_many({"news_id": nid})
+            except Exception:
+                pass
+
+
 if __name__ == "__main__":
     test_unified_524d_tensor_and_indic_phonetic()
     test_single_and_batch_cholesky_woodbury_exactness()
@@ -705,4 +822,5 @@ if __name__ == "__main__":
     test_submissions_dynamic_count_edit_reverify_and_multidomain()
     test_transparency_no_duplicates_and_real_pipeline()
     test_provisional_24h_publishing_and_admin_sla()
+    test_probe_truncation_leak_fix_7d_history_and_research_probe()
     print("ALL_EXACTNESS_AND_ARCHITECTURE_TESTS_PASSED")

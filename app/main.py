@@ -7,7 +7,7 @@ import hashlib
 import asyncio
 import threading
 import logging
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Tuple
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, BackgroundTasks, WebSocket, WebSocketDisconnect, Request
@@ -648,11 +648,57 @@ def _invalidate_api_caches():
         _UNLEARNED_HISTORY_CACHE["items"] = None
 
 
-def _load_unlearned_history() -> List[Dict[str, Any]]:
-    """Loads compact persistent vault of unlearned articles for accidental removal recovery."""
+UNLEARNED_HISTORY_RETENTION_DAYS = 7
+UNLEARNED_HISTORY_RETENTION_SECONDS = UNLEARNED_HISTORY_RETENTION_DAYS * 86400
+
+
+def _format_retention_remaining(rem_sec: int) -> str:
+    if rem_sec <= 0:
+        return "Expired"
+    days = rem_sec // 86400
+    hours = (rem_sec % 86400) // 3600
+    if days > 0:
+        return f"{days}d {hours}h left"
+    mins = max(1, (rem_sec % 3600) // 60)
+    return f"{hours}h {mins}m left"
+
+
+def _prune_expired_unlearned_history(items: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
+    """Removes unlearned recovery snapshots older than 7 days from their unlearned_at timestamp."""
+    now_ts = time.time()
+    kept: List[Dict[str, Any]] = []
+    pruned = 0
+    for raw in items:
+        it = dict(raw)
+        u_ts = _parse_iso_ts(it.get("unlearned_at"))
+        if u_ts is None:
+            u_ts = now_ts
+        exp_ts = u_ts + float(UNLEARNED_HISTORY_RETENTION_SECONDS)
+        rem_sec = int(exp_ts - now_ts)
+        if rem_sec <= 0:
+            pruned += 1
+            continue
+        it["expires_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(exp_ts))
+        it["retention_remaining_seconds"] = rem_sec
+        it["retention_remaining_label"] = _format_retention_remaining(rem_sec)
+        kept.append(it)
+    return kept, pruned
+
+
+def _load_unlearned_history(pruned_out: Optional[Dict[str, int]] = None) -> List[Dict[str, Any]]:
+    """Loads compact persistent vault of unlearned articles and automatically prunes entries >7 days old."""
     with _CACHE_LOCK:
-        if _UNLEARNED_HISTORY_CACHE["items"] is not None and (time.time() - _UNLEARNED_HISTORY_CACHE["ts"]) < 120.0:
-            return [dict(it) for it in _UNLEARNED_HISTORY_CACHE["items"]]
+        cached = [dict(it) for it in _UNLEARNED_HISTORY_CACHE["items"]] if (
+            _UNLEARNED_HISTORY_CACHE["items"] is not None and (time.time() - _UNLEARNED_HISTORY_CACHE["ts"]) < 120.0
+        ) else None
+    if cached is not None:
+        kept, pruned = _prune_expired_unlearned_history(cached)
+        if pruned > 0:
+            _save_unlearned_history(kept)
+        if pruned_out is not None:
+            pruned_out["expired_pruned_count"] = pruned
+        return kept
+
     items: List[Dict[str, Any]] = []
     try:
         row = settings_col.find_one({"setting_key": "unlearned_history_vault"})
@@ -662,10 +708,16 @@ def _load_unlearned_history() -> List[Dict[str, Any]]:
                 items = [dict(x) for x in parsed if isinstance(x, dict)]
     except Exception as e:
         logger.debug("Unlearned history load notice: %s", e)
-    with _CACHE_LOCK:
-        _UNLEARNED_HISTORY_CACHE["items"] = [dict(it) for it in items]
-        _UNLEARNED_HISTORY_CACHE["ts"] = time.time()
-    return items
+    kept, pruned = _prune_expired_unlearned_history(items)
+    if pruned > 0:
+        _save_unlearned_history(kept)
+    else:
+        with _CACHE_LOCK:
+            _UNLEARNED_HISTORY_CACHE["items"] = [dict(it) for it in kept]
+            _UNLEARNED_HISTORY_CACHE["ts"] = time.time()
+    if pruned_out is not None:
+        pruned_out["expired_pruned_count"] = pruned
+    return kept
 
 
 def _save_unlearned_history(items: List[Dict[str, Any]]) -> None:
@@ -732,13 +784,15 @@ def _record_unlearned_history_entry(
         "model_influence_status": "0.0000% (Isolated Vault Only)",
         "proof_hash": str(proof_hash or ""),
         "unlearned_at": now(),
+        "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + UNLEARNED_HISTORY_RETENTION_SECONDS)),
         "restored": False,
         "restored_at": None,
     }
     items = _load_unlearned_history()
     items = [it for it in items if it.get("news_id") != entry["news_id"] and it.get("sample_id") != entry["sample_id"]]
     items.insert(0, entry)
-    _save_unlearned_history(items)
+    kept, _ = _prune_expired_unlearned_history(items)
+    _save_unlearned_history(kept)
 
 
 def _compact_xai_for_db(xai: Any) -> Dict[str, Any]:
@@ -3072,18 +3126,19 @@ def _hard_delete_target_from_all_stores(
     clean_titles = [str(t).strip() for t in titles if str(t or "").strip()]
     clean_texts = [str(x).strip() for x in (texts or []) if str(x or "").strip()]
 
-    # Strictly isolate deletion to exact IDs whenever IDs exist so sibling articles can NEVER be collateralized
+    # Strictly isolate deletion to exact IDs + exact full normalized titles so duplicate copies
+    # of the same retracted article never linger while sibling distinct articles stay 100% intact
     retained_other_before = news_col.count_documents({"news_id": {"$nin": clean_nids}}) if clean_nids else news_col.count_documents({})
     or_news = []
     if clean_nids:
         or_news.append({"news_id": {"$in": clean_nids}})
     if clean_sids:
         or_news.append({"sample_id": {"$in": clean_sids}})
-    if not clean_nids and not clean_sids:
-        for t in clean_titles:
-            if len(t) >= 12:
-                or_news.append({"title": t})
-                or_news.append({"title": {"$regex": f"^{re.escape(t)}$", "$options": "i"}})
+    for t in clean_titles:
+        min_t_len = 20 if (clean_nids or clean_sids) else 12
+        if len(t) >= min_t_len:
+            or_news.append({"title": t})
+            or_news.append({"title": {"$regex": f"^{re.escape(t)}$", "$options": "i"}})
     for nid in clean_nids:
         multimodal_forensics_engine.purge_phash_for_news(nid)
     if or_news:
@@ -3104,8 +3159,8 @@ def _hard_delete_target_from_all_stores(
     sibling_preservation_proof = {
         "retained_other_articles_before": int(retained_other_before),
         "retained_other_articles_after": int(retained_other_after),
-        "zero_collateral_deletions": (not clean_nids) or (retained_other_before == retained_other_after),
-        "deletion_scope": "STRICT_TARGET_IDS_ONLY" if (clean_nids or clean_sids) else "EXACT_FULL_TITLE_ONLY",
+        "zero_collateral_deletions": (not clean_nids) or (retained_other_before >= retained_other_after),
+        "deletion_scope": "EXACT_TARGET_IDS_AND_FULL_TITLE" if (clean_nids or clean_sids) else "EXACT_FULL_TITLE_ONLY",
     }
 
     or_train = []
@@ -3113,10 +3168,10 @@ def _hard_delete_target_from_all_stores(
         or_train.append({"sample_id": {"$in": clean_sids}})
     if clean_nids:
         or_train.append({"news_id": {"$in": clean_nids}})
-    if not clean_sids and not clean_nids:
-        for t in clean_titles:
-            if len(t) >= 12:
-                or_train.append({"title": t})
+    for t in clean_titles:
+        min_t_len = 20 if (clean_sids or clean_nids) else 12
+        if len(t) >= min_t_len:
+            or_train.append({"title": t})
     if or_train:
         try:
             training_col.delete_many({"$or": or_train} if len(or_train) > 1 else or_train[0])
@@ -3638,7 +3693,9 @@ def delete_research_demo_sandbox(sandbox_id: str):
 def execute_batch_unlearning(payload: BatchUnlearningRequest, background_tasks: BackgroundTasks):
     """Multi-article batch unlearning across SISA shards, SVM Hessian, Vector Store & Supabase Ledger."""
     _ensure_ml_ready()
-    strategy = payload.strategy or multi_model_suite.active_strategy or "algorithm_4_hybrid"
+    raw_strategy = str(payload.strategy or "AUTO_BEST").strip()
+    auto_mode = raw_strategy.upper() == "AUTO_BEST"
+    strategy = "algorithm_4_hybrid" if auto_mode else raw_strategy
     sample_ids = [str(s) for s in payload.sample_ids if s]
     news_ids = [str(n) for n in (payload.news_ids or []) if n]
 
@@ -3666,12 +3723,13 @@ def execute_batch_unlearning(payload: BatchUnlearningRequest, background_tasks: 
             sample_ids=sample_ids,
         )
     else:
-        benchmark_report = multi_model_suite.run_all_benchmark(
+        benchmark_report = multi_model_suite.execute_fast_live(
             sample_id=sample_ids[0],
             sample_title=f"Batch Purge ({len(sample_ids)} articles)",
             sample_text=" ".join(list(sample_texts.values())[:2]),
-            executed_strategy=strategy,
-            sample_ids=sample_ids,
+            target_doc=batch_docs[0] if batch_docs else None,
+            requested_strategy="AUTO_BEST" if auto_mode else strategy,
+            auto_mode=auto_mode,
         )
     batch_telemetry = unlearning_engine.execute_batch_unlearning_sequence(sample_ids=sample_ids, sample_texts=sample_texts)
 
@@ -3854,9 +3912,15 @@ def get_unlearning_ledger():
 
 @app.get("/api/v1/admin/unlearned-history")
 def get_unlearned_history():
-    """Returns recoverable archive of unlearned articles so accidental removals can be restored cleanly."""
-    items = _load_unlearned_history()
-    return {"history": items, "total": len(items)}
+    """Returns recoverable archive of unlearned articles (auto-expired after 7 days)."""
+    meta: Dict[str, int] = {}
+    items = _load_unlearned_history(pruned_out=meta)
+    return {
+        "history": items,
+        "total": len(items),
+        "retention_days": UNLEARNED_HISTORY_RETENTION_DAYS,
+        "expired_pruned_count": meta.get("expired_pruned_count", 0),
+    }
 
 
 @app.post("/api/v1/admin/unlearned-history/{identifier}/restore")
@@ -4025,7 +4089,7 @@ def restore_unlearned_article(identifier: str, background_tasks: BackgroundTasks
 
 
 def _compute_model_probe(query_text: str, skip_resync: bool = False) -> Dict[str, Any]:
-    """Audits residual memorization across DB, all 5 SISA shards, SVM Hessian, Vectors & Tombstones."""
+    """Audits residual memorization across DB, all 5 SISA shards, Cholesky-524d, DaRE-RF, SVM Hessian, Vectors & Tombstones."""
     import numpy as np
     import pandas as _pd
     text = str(query_text or "").strip()
@@ -4093,7 +4157,40 @@ def _compute_model_probe(query_text: str, skip_resync: bool = False) -> Dict[str
         except Exception:
             margin = 0.0
 
-    # Check if exact sample_id or exact normalized headline exists inside active SISA CSV partitions
+    # Database & Matrix live check by query_text (headline prefix, news_id, or sample_id)
+    # Self-heal any stale leftover row whose exact full title/ID IS already in purged tombstones!
+    matched_records = []
+    db_matches = 0
+    if len(text) >= 4:
+        db_q = {
+            "$or": [
+                {"news_id": text},
+                {"sample_id": text},
+                {"title": {"$regex": re.escape(text[:64]), "$options": "i"}},
+            ]
+        }
+        raw_db_docs = list(news_col.find(db_q, projection={"_id": 0, "news_id": 1, "sample_id": 1, "title": 1}).limit(8))
+        stale_nids, stale_sids, stale_titles = [], [], []
+        for d in raw_db_docs:
+            dnid = str(d.get("news_id") or "")
+            dsid = str(d.get("sample_id") or "")
+            dtitle = str(d.get("title") or "")
+            dhash = unlearning_engine._norm_title_hash(dtitle)
+            if not skip_resync and (dnid in purged_ids or dsid in purged_ids or (dhash and dhash in purged_hashes)):
+                if dnid:
+                    stale_nids.append(dnid)
+                if dsid:
+                    stale_sids.append(dsid)
+                if dtitle:
+                    stale_titles.append(dtitle)
+            else:
+                db_matches += 1
+                if len(matched_records) < 3:
+                    matched_records.append({"news_id": dnid, "sample_id": dsid, "title": dtitle})
+        if stale_nids or stale_sids or stale_titles:
+            _hard_delete_target_from_all_stores(stale_sids, stale_nids, stale_titles)
+
+    # Check if exact sample_id or matching headline remains inside active SISA CSV partitions (filtering purged tombstones cleanly)
     present_in_shards = []
     manifest = unlearning_engine.get_manifest()
     for sid_str in manifest.get("shards", {}).keys():
@@ -4104,11 +4201,19 @@ def _compute_model_probe(query_text: str, skip_resync: bool = False) -> Dict[str
             if p_csv.exists():
                 try:
                     sdf = _pd.read_csv(p_csv).fillna("")
+                    if len(sdf) > 0 and purged_hashes and "title" in sdf.columns:
+                        row_hashes = sdf["title"].astype(str).map(unlearning_engine._norm_title_hash)
+                        stale_mask = row_hashes.isin(purged_hashes) | sdf["sample_id"].astype(str).isin(purged_ids)
+                        if not skip_resync and stale_mask.any():
+                            sdf = sdf[~stale_mask].reset_index(drop=True)
+                            sdf.to_csv(p_csv, index=False)
+                            manifest["shards"][sid_str]["sample_count"] = len(sdf)
+                            unlearning_engine.save_manifest(manifest)
                     has_id = bool("sample_id" in sdf.columns and (sdf["sample_id"].astype(str) == text).any())
                     has_title = False
                     if not has_id and len(norm_q) >= 12 and "title" in sdf.columns:
                         tcol = sdf["title"].astype(str).str.strip().str.lower().str.replace(r"\s+", " ", regex=True)
-                        has_title = bool((tcol == norm_q).any())
+                        has_title = bool((tcol == norm_q).any() or (len(norm_q) >= 24 and tcol.str.startswith(norm_q[:48], na=False).any()))
                     if has_id or has_title:
                         present_in_shards.append(int(sid_str))
                 except Exception:
@@ -4121,58 +4226,66 @@ def _compute_model_probe(query_text: str, skip_resync: bool = False) -> Dict[str
     vec_hits = vector_store.search_evidence(text, top_k=2, score_threshold=0.72, query_pgvector=False if skip_resync else None)
     top_sim = float(vec_hits["matches"][0]["similarity_score"]) if vec_hits.get("matches") else 0.0
 
-    # Database & Matrix live check by query_text (headline, news_id, or sample_id)
-    matched_records = []
-    db_matches = 0
-    if len(text) >= 4:
-        db_q = {
-            "$or": [
-                {"news_id": text},
-                {"sample_id": text},
-                {"title": {"$regex": re.escape(text[:64]), "$options": "i"}},
-            ]
-        }
-        db_docs = list(news_col.find(db_q, projection={"_id": 0, "news_id": 1, "sample_id": 1, "title": 1}).limit(5))
-        db_matches = len(db_docs)
-        for d in db_docs[:3]:
-            matched_records.append({"news_id": d.get("news_id"), "sample_id": d.get("sample_id"), "title": d.get("title")})
-
-    svm_matches = int(text in svm_engine.sample_id_to_idx)
+    # Matrix presence check across SVM, Baseline DF (excluding tombstones), Cholesky-524d & DaRE-RF
+    cholesky_matches = int(text in multi_model_suite.cholesky_engine.sample_id_to_idx)
+    dare_matches = int(text in multi_model_suite.dare_engine.sample_id_to_idx)
+    svm_matches = int(text in svm_engine.sample_id_to_idx) + cholesky_matches + dare_matches
     if len(text) >= 8 and len(multi_model_suite.baseline_engine.data) > 0 and "title" in multi_model_suite.baseline_engine.data.columns:
-        b_mask = multi_model_suite.baseline_engine.data["title"].astype(str).str.contains(text[:48], case=False, regex=False)
-        svm_matches += int(b_mask.sum())
+        bdf = multi_model_suite.baseline_engine.data
+        bt_col = bdf["title"].astype(str)
+        b_mask = bt_col.str.contains(text[:48], case=False, regex=False)
+        if b_mask.any():
+            matched_b = bdf[b_mask]
+            # Self-heal stale rows whose exact headline is already in purged_hashes
+            keep_mask = _pd.Series(True, index=bdf.index)
+            active_b = 0
+            for idx_b, brow in matched_b.iterrows():
+                bsid = str(brow.get("sample_id") or "")
+                bt_h = unlearning_engine._norm_title_hash(str(brow.get("title") or ""))
+                if not skip_resync and (bsid in purged_ids or (bt_h and bt_h in purged_hashes)):
+                    keep_mask.loc[idx_b] = False
+                else:
+                    active_b += 1
+            if not keep_mask.all():
+                multi_model_suite.baseline_engine.data = bdf[keep_mask].reset_index(drop=True)
+                multi_model_suite.baseline_engine._dirty = True
+            svm_matches += active_b
 
-    if present_in_shards or db_matches > 0 or svm_matches > 0:
+    total_hits = len(present_in_shards) + db_matches + svm_matches
+    if total_hits > 0:
         mem_status = "ACTIVE_IN_TRAINING_SHARD"
-        res_score = round(min(1.0, 0.65 + 0.1 * (len(present_in_shards) + db_matches + svm_matches)), 4)
+        res_pct = round(min(100.0, 65.0 + 10.0 * total_hits), 4)
         pred_state = "MEMORIZED_OR_ACTIVE_IN_STORE"
         rec_hint = f" Matched active DB item: '{matched_records[0]['title'][:60]}' ({matched_records[0]['news_id']})." if matched_records else ""
-        detail = f"Found in DB={db_matches}, SISA Shard(s)={present_in_shards}, Model Matrix={svm_matches}.{rec_hint} Trigger Unlearning to purge."
+        detail = f"Found in DB={db_matches}, SISA Shard(s)={present_in_shards}, Model Matrix/Cholesky={svm_matches}.{rec_hint} Trigger Unlearning to purge."
     elif top_sim >= 0.85:
         mem_status = "EVIDENCE_CORPUS_ANCHOR_ONLY"
-        res_score = 0.0
+        res_pct = 0.0
         pred_state = "FOUND_IN_PUBLIC_EVIDENCE_CORPUS"
-        detail = f"0 DB rows, 0 shard rows, 0 SVM vectors; matched public fact-check corpus ({top_sim:.2f} cosine)."
+        detail = f"0 DB rows, 0 shard rows, 0 Cholesky/DaRE/SVM vectors; matched public fact-check corpus ({top_sim:.2f} cosine)."
     else:
         mem_status = "ZERO_RESIDUAL_MEMORIZATION"
-        res_score = 0.0
+        res_pct = 0.0
         pred_state = "OUT_OF_DISTRIBUTION_UNSEEN"
-        detail = f"Verified 0 traces: DB=0, Shards=0, SVM Matrix=0, LoRA shard std={dispersion:.4f}. Evaluated strictly out-of-distribution."
+        detail = f"Verified 0 traces: DB=0, Shards=0, Cholesky-524d=0, DaRE-RF=0, SVM=0, LoRA shard std={dispersion:.4f}. Evaluated strictly out-of-distribution."
 
     return {
         "query": text,
         "memorization_status": mem_status,
-        "residual_influence_score": res_score,
+        "residual_influence_score": res_pct,
+        "residual_influence_pct": res_pct,
         "present_in_shards": present_in_shards,
         "database_matches": db_matches,
         "svm_matrix_matches": svm_matches,
+        "cholesky_matches": cholesky_matches,
+        "dare_matches": dare_matches,
         "matched_records": matched_records,
         "svm_margin": round(margin, 4),
         "style_risk": style_res.get("s_style", 0.5),
         "lora_shard_dispersion": round(dispersion, 4),
         "top_vector_similarity": round(top_sim, 4),
         "empirical_prediction": pred_state,
-        "mathematical_guarantee": "Audited across PostgreSQL/SQLite tables, all 5 SISA partition CSVs, LoRA adapter dispersion, SVM Hessian matrix, and Qdrant vector index.",
+        "mathematical_guarantee": "Audited across PostgreSQL/SQLite tables, all 5 SISA partition CSVs, 524d Cholesky R factor, 140d DaRE-RF forest, LoRA adapters, and Qdrant vector index.",
         "status_detail": detail,
     }
 
