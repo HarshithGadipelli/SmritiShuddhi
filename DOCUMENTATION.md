@@ -215,6 +215,33 @@ Canonical IDs & names defined in `ALGORITHM_DISPLAY_NAMES` ([algorithms.py](file
 
 ---
 
+## 7. Local Deployment & Step-by-Step Implementation Runbook
+
+- **Full Runbook Reference:** See Chapter 9 of [SMRITI_SHUDDHI_TECHNICAL_ENCYCLOPEDIA.txt](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/docs/SMRITI_SHUDDHI_TECHNICAL_ENCYCLOPEDIA.txt) and [DEPLOYMENT.md](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/DEPLOYMENT.md).
+
+### Quick Local Launch (Offline SQLite + Embedded HNSW Profile — `$0` Cloud Dependencies)
+```powershell
+git clone https://github.com/HarshithGadipelli/SmritiShuddhi.git
+cd SmritiShuddhi
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item .env.example .env
+# In .env set USE_LOCAL_DB_ONLY=true (or keep DATABASE_URL blank) for instant local SQLite WAL boot
+python -c "import runpy; m = runpy.run_path('app/utils/preload_models.py'); m['ensure_models_cached'](); m['ensure_initial_sisa_shards']()"
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+*(Or simply run `.\scripts\start_project.ps1` on Windows. Open `http://127.0.0.1:8000` for the UI and `http://127.0.0.1:8000/docs` for Swagger API docs. Do **not** use a static editor Live Server extension — FastAPI Uvicorn must serve `/api/v1/*` and `/ws`.)*
+
+### Verify Locally Before Pushing
+```powershell
+python tests/test_unlearning_exactness.py
+# Expected output: ALL_EXACTNESS_AND_ARCHITECTURE_TESTS_PASSED
+```
+
+---
+
 ## 9. Official Corporate Document Forensics, Unlearned Recovery & Enterprise Low-Egress Architecture
 
 ### A. Official Corporate & Uploaded PDF Classification Accuracy

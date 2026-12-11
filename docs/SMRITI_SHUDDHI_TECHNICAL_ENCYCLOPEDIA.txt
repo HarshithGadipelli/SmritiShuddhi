@@ -28,6 +28,7 @@ TABLE OF CONTENTS
   CHAPTER 6 : FOUR-PILLAR VERIFICATION METRICS, PROOFS & MERKLE LEDGER
   CHAPTER 7 : NETWORK SECURITY, ZERO-EGRESS ENGINEERING & AUTOMATION
   CHAPTER 8 : VERIFIED RESEARCH BIBLIOGRAPHY & STANDARDS (46 REFERENCES)
+  CHAPTER 9 : LOCAL DEPLOYMENT, IMPLEMENTATION RUNBOOK & CLOUD CI/CD GUIDE
 
 ================================================================================
 EXECUTIVE OVERVIEW & SYSTEM OBJECTIVES
@@ -1586,6 +1587,211 @@ NDSS, IACR ePrint, arXiv, and statutory registries.
      C/C++ Users Journal, Vol. 18, No. 6, pp. 38-43.
      Relevance: Phonetic canonicalization lineage behind Indic Soundex &
      `IndicPhoneticCanonicalizer` (Tracks M+/S).
+
+================================================================================
+CHAPTER 9: LOCAL DEPLOYMENT, IMPLEMENTATION RUNBOOK & CLOUD CI/CD GUIDE
+================================================================================
+
+This chapter provides a verified, step-by-step local installation, model
+pre-caching, database configuration, verification, and end-to-end codebase
+implementation guide for running Smriti Shuddhi locally on Windows, Linux, or
+macOS as well as deploying to Docker, Google Cloud Run, Hugging Face Spaces,
+and Cloudflare Pages/Workers.
+
+9.1 PREREQUISITES & RUNTIME PROFILES
+--------------------------------------------------------------------------------
+  Required Core:
+    - Python 3.11+ (tested with `.venv` on Windows 11 & `python:3.11-slim` Docker)
+    - ~1.5 GB free disk space (for CPU PyTorch, local `bge-small-en-v1.5` &
+      `deberta-v3-xsmall` weights inside `models_cache/`, and `data/processed/`)
+    - 1 GiB+ RAM free (FP16 disk `emb_cache_524d_*.npz` + FP64 Cholesky `R` in RAM
+      operates comfortably under 750 MB peak footprint)
+
+  Optional Component Add-Ons:
+    - Node.js 22+        : Only if running/modifying Cloudflare Worker/Pages build
+                           inside `cloudflare/` (`npm run dev` / `build:pages`).
+    - Docker Compose     : Optional local Neo4j / Qdrant / Redis / MongoDB stack
+                           (`docker-compose.yml`). NOT required for local dev;
+                           Smriti Shuddhi natively embeds SQLite WAL (`db.py`),
+                           local Qdrant HNSW storage (`data/qdrant_storage`),
+                           NetworkX `DiGraph`, and `LocalMemoryCache` at $0 cost.
+    - Tesseract OCR      : Optional local OCR binary fallback if uploading images
+                           offline without `GEMINI_API_KEY`.
+    - Optional Trainer   : `requirements-optional-transformer.txt` (`accelerate`,
+                           `datasets`, full trainer extras) for full DeBERTa runs.
+
+9.2 STEP-BY-STEP LOCAL DEPLOYMENT (ZERO-DEPENDENCY OFFLINE OR HYBRID SUPABASE)
+--------------------------------------------------------------------------------
+  Option 1 — One-Click Windows PowerShell Boot (`scripts/start_project.ps1`):
+    git clone https://github.com/HarshithGadipelli/SmritiShuddhi.git
+    cd SmritiShuddhi
+    .\scripts\start_project.ps1
+
+    Note: `scripts/start_project.ps1` automatically creates `.venv` (Python 3.11),
+    installs `requirements.txt`, copies `.env.example -> .env`, generates demo data
+    if `data/processed/train.csv` is absent, and launches Uvicorn on port `8000`.
+
+  Option 2 — Explicit Step-by-Step Setup (Windows PowerShell / Linux / macOS):
+
+    Step 1: Create & Activate Virtual Environment
+      Windows PowerShell:
+        py -3.11 -m venv .venv
+        .\.venv\Scripts\Activate.ps1
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+      Linux / macOS:
+        python3.11 -m venv .venv
+        source .venv/bin/activate
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    Step 2: Configure Environment Variables (`.env`)
+      Copy `.env.example` to `.env`:
+        Copy-Item .env.example .env      # PowerShell
+        cp .env.example .env             # bash/zsh
+
+      A) Pure Local Offline / Zero-Egress Profile (Instant Boot, $0 External):
+         USE_LOCAL_DB_ONLY=true
+         DATABASE_URL=
+         ENABLE_BACKGROUND_SYNC=false
+         USE_PGVECTOR_REMOTE_QUERY=false
+         HOST=0.0.0.0
+         PORT=8000
+
+      B) Local Backend + Remote Supabase PostgreSQL Profile:
+         - Run `supabase_schema.sql` once inside your Supabase SQL Editor to
+           create all tables (`news`, `official_truth_vectors`, `unlearning_ledger`,
+           `removal_requests`, `training_samples`, `users`, `audit_logs`, etc.)
+           and the pgvector HNSW index.
+         - Set `DATABASE_URL` to your Supabase Session Pooler URI (port 5432).
+         - Keep Free-Tier Egress Shields active in `.env`:
+             USE_LOCAL_DB_ONLY=false
+             SKIP_SCHEMA_INIT_ON_BOOT=true
+             SYNC_PGVECTOR_ON_BOOT=false
+             SYNC_TRAINING_SAMPLES_ON_BOOT=false
+             USE_PGVECTOR_REMOTE_QUERY=false
+             ENABLE_BACKGROUND_SYNC=false
+             MAX_SYNCED_WIRE_ARTICLES=100
+
+      C) Optional Real-Time Verification & LLM Keys (leave blank for free RSS/
+         Open-Meteo/Wikidata fallback):
+         GEMINI_API_KEY=...              (Powers Track U & smritishuddhiAI NLP)
+         GOOGLE_FACTCHECK_API_KEY=...    (Powers Track P IFCN API claims search)
+         GUARDIAN_API_KEY=...            (Powers Track Q Guardian corroboration)
+         GNEWS_API_KEY=... / THE_NEWS_API_TOKEN=... / NEWS_API_KEY=...
+
+    Step 3: Pre-Cache Local Foundation Models & FP16 524d Matrices (Recommended)
+      Run once with internet access to populate `models_cache/` and prebuild
+      `emb_cache_524d_train.npz` / `emb_cache_524d_test.npz` so subsequent starts
+      boot in seconds offline:
+        python -c "import runpy; m = runpy.run_path('app/utils/preload_models.py'); m['ensure_models_cached'](); m['ensure_initial_sisa_shards']()"
+
+      If building fresh synthetic demo data or retraining custom datasets:
+        python scripts/generate_demo_dataset.py --rows 1200
+        python training/train_sisa.py --data data/processed/train.csv
+
+    Step 4: Launch the FastAPI + WebSocket Live Server
+      python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+      (Or `--port 8080` to match `Procfile` and `Dockerfile` container defaults.)
+
+    Step 5: Access UI, Swagger API Docs & Default Role Accounts
+      - Broadsheet UI & Admin Workbench : http://127.0.0.1:8000/
+      - Interactive OpenAPI / Swagger UI: http://127.0.0.1:8000/docs
+      - Health & Active DB Router Probe : http://127.0.0.1:8000/api/v1/health
+      - Seeded Local Role Credentials (`db.py` -> `seed_demo_users`):
+          * Admin (Krishna)          : admin@veritas.org / admin123
+          * Journalist (Sanjay)      : reporter@times.com / user123
+          * Citizen (Priya Sharma)   : citizen@wire.in / user123
+
+9.3 OPTIONAL DOCKER & CLOUDFLARE LOCAL PROXY RUNBOOK
+--------------------------------------------------------------------------------
+  Optional Multi-Container Data Services (`docker-compose.yml`):
+    docker compose up -d
+    Starts local MongoDB (:27017), Redis (:6379), Qdrant (:6333/:6334), and
+    Neo4j (:7474/:7687) if explicitly configuring external service URIs.
+
+  Full Production Container Build & Run (`Dockerfile`):
+    docker build -t smriti-shuddhi:local .
+    docker run -p 8080:8080 --env-file .env smriti-shuddhi:local
+    Note: `Dockerfile` pre-caches `bge-small-en-v1.5` & `deberta-v3-xsmall`,
+    pre-materializes FP16 `524d` NPZ caches, sets `HF_HUB_OFFLINE=1` &
+    `TRANSFORMERS_OFFLINE=1`, and runs non-root UID 1000 on port 8080.
+
+  Local Cloudflare Edge Worker & Pages Emulation (`cloudflare/`):
+    cd cloudflare
+    npm install
+    npm run sync         # Copies static/* & stamps content hashes into index.html
+    npm run typecheck    # Runs tsc --noEmit on cloudflare/src/index.ts
+    npm run build:pages  # Builds dist-pages/ static bundle
+    npm run dev          # Starts local wrangler dev proxy (update BACKEND_URL
+                         # or pass --var BACKEND_URL:http://127.0.0.1:8000)
+
+9.4 LOCAL VERIFICATION, TEST SUITE & TROUBLESHOOTING
+--------------------------------------------------------------------------------
+  Core Exactness, Privacy & Routing Test Suite (13 automated tests):
+    python tests/test_unlearning_exactness.py
+    Expected Tail Output: `ALL_EXACTNESS_AND_ARCHITECTURE_TESTS_PASSED` (exit 0)
+
+  Additional Environment & E2E Audit Scripts (`scripts/`):
+    python scripts/check_environment.py
+    python scripts/test_5pillar.py
+    python scripts/verify_full_system.py
+    python scripts/verify_live_e2e.py
+    python scripts/system_audit.py
+
+  Common Local Setup Troubleshooting:
+    1. Supabase Timeout on Offline Machine (~4.5s startup pause before fallback):
+       -> Set `USE_LOCAL_DB_ONLY=true` inside `.env` so `db.py` switches to
+          `data/smritishuddhi.db` (SQLite WAL) in < 1 ms without network probes.
+    2. First Run Calibration Lag (20-35s generating `524d` embeddings):
+       -> Normal on a clean clone before `emb_cache_524d_train.npz` exists; once
+          written in `sisa_adapters/partitions/`, subsequent startups load FP16
+          caches in under a second.
+    3. Offline Image/PDF Text Extraction Without Gemini API Key:
+       -> Text PDFs/DOCX/CSV/JSON/HTML parse locally via `pypdf` and Python stdlib;
+          for raster image OCR offline, install OS Tesseract (`tesseract-ocr`)
+          or configure `GEMINI_API_KEY`.
+    4. VS Code "Live Server" Cannot Start Backend:
+       -> Static HTML Live Server extensions only serve raw static files and fail
+          on `/api/v1/*` and `/ws`. Always launch `uvicorn app.main:app --port 8000`
+          (or `.\scripts\start_project.ps1`) and open `http://127.0.0.1:8000`.
+
+9.5 END-TO-END IMPLEMENTATION MAP (REPOSITORY MODULE DIRECTORY)
+--------------------------------------------------------------------------------
+  Core Boot & Configuration:
+    config.py                          Global constants, thresholds (0.30/0.70), paths
+    db.py                              `ResilientDBRouter` + SQLite WAL failover + demo users
+    app/db/supabase_adapter.py         Zero-egress SQL pushdown + pgvector adapter
+    app/db/sqlite_adapter.py           Persistent local SQLite WAL Mongo-compatible layer
+    supabase_schema.sql                PostgreSQL DDL + vector(384) HNSW index definition
+
+  Part 1 — Feature Geometry & 21-Track Inference (`execute_hybrid_inference`):
+    app/utils/document_parser.py       Images (ELA, dHash, EXIF, OCR), Audio/Video, PDF/Docs
+    app/retrieval/encoder.py           `IndicPhoneticCanonicalizer`, `SCRIPT_ZSCORE_STATS`, 524d
+    app/models/lora_sisa.py            `FrozenDebertaBackbone`, S3T K=5xS=10 LoRA, SIFT-Mask
+    app/retrieval/vector_store.py      `QdrantVectorStore` + `ERASEQuantizedBucketIndex`
+    app/retrieval/graph_store.py       `TemporalGraphEngine` + Canonical Event Hash
+    app/retrieval/knowledge_base.py    Tracks D, E, F, G, H, I (CSCI/Jaccard), J, K, L, T
+    app/retrieval/external_verifiers.py Tracks M+, N (Wikidata), O (Open-Meteo), P, Q, R, U
+    app/models/fusion.py               5-Pillar Log-Odds Bayesian MoE + Vetoes + Counterfactual
+
+  Part 2 — Exact Machine Unlearning & Verification Audit:
+    app/unlearning/algorithms.py       Gold Baseline, S3T SISA, Cholesky-524d/Woodbury,
+                                       SIFT-LoRA, DaRE-RF 140d, Unified Master Hybrid, &
+                                       6-Clone `ResearchDemoSandboxManager`
+    app/unlearning/engine.py           Gate 0 Byzantine Guard + 6-Step Shard Sequence + Purges
+    app/unlearning/merkle_audit.py     `SparseMerkleAuditLedger` SHA-256 exclusion receipts
+    app/cache/redis_controller.py      Redis / `LocalMemoryCache` SHA-256 verdict caching
+
+  API Server, Frontend Broadsheet & Automated CI/CD:
+    app/main.py                        All FastAPI REST + `/ws` WebSocket endpoints
+    templates/enterprise_dashboard.html Continuous broadsheet UI + Admin Research Lab HTML
+    static/dashboard.css, dashboard.js Themes (paper/light/dark), print columns, charts, XAI
+    cloudflare/src/index.ts, wrangler.jsonc Edge cache/proxy + Pages asset hashing
+    cloudbuild.yaml, Dockerfile        Google Cloud Run build & asia-south1 container rollout
+    .github/workflows/deploy.yml       Path-filtered Python/CF verify + auto-deploy pipeline
+    .github/workflows/supabase-keepalive.yml  3-day keepalive + retroactive audit cron
+    tests/test_unlearning_exactness.py Automated 13-test exactness, privacy & SLA verifier
 
 ================================================================================
 END OF TECHNICAL ENCYCLOPEDIA — SMRITI SHUDDHI
