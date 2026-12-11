@@ -3137,9 +3137,9 @@ function renderResearchDemoCharts(runs) {
   }).join('');
 
   const costRows = runs.map(r => {
-    const costPct = Number(r.compute_cost_ratio_pct ?? (r.algorithm_id === 'baseline_retrain' ? 100 : 20)).toFixed(1);
-    const stateKb = Number(r.model_state_modified_kb ?? 10).toFixed(2);
-    const eff = Number(r.hybrid_efficiency_score ?? 85).toFixed(1);
+    const costPct = r.compute_cost_ratio_pct !== undefined && r.compute_cost_ratio_pct !== null ? Number(r.compute_cost_ratio_pct).toFixed(1) : '0.0';
+    const stateKb = r.model_state_modified_kb !== undefined && r.model_state_modified_kb !== null ? Number(r.model_state_modified_kb).toFixed(2) : '0.00';
+    const eff = r.hybrid_efficiency_score !== undefined && r.hybrid_efficiency_score !== null ? Number(r.hybrid_efficiency_score).toFixed(1) : '--';
     const col = r.algorithm_id === 'baseline_retrain' ? 'var(--accent-crimson)' : (r.algorithm_id === 'algorithm_4_hybrid' ? 'var(--accent-green)' : 'var(--accent-amber)');
     return `
       <div class="chart-bar-row">
@@ -3196,7 +3196,7 @@ function renderResearchDemoSandbox(sb) {
       ['Baseline System Acc', `${(Number(sysB.hybrid_accuracy || 0) * 100).toFixed(2)}%`, 'green'],
       ['Baseline Precision', `${(Number(sysB.hybrid_precision || 0) * 100).toFixed(2)}%`, 'cyan'],
       ['Baseline F1 Score', `${(Number(sysB.hybrid_f1 || 0) * 100).toFixed(2)}%`, 'purple'],
-      ['Source Risk / Clones', `${Math.round(Number(src.fake_probability || 0) * 100)}% Risk / ${Object.keys(sb.clones || {}).length || 7} Clones`, 'amber'],
+      ['Source Risk / Clones', `${Math.round(Number(src.fake_probability || 0) * 100)}% Risk / ${Object.keys(sb.clones || {}).length || 6} Clones`, 'amber'],
     ].map(([l, v, c]) => `
       <div style="padding:8px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle);">
         <div style="font-size:0.7rem; color:var(--text-dim); text-transform:uppercase;">${l}</div>
@@ -3210,16 +3210,21 @@ function renderResearchDemoSandbox(sb) {
     resultsBox.style.display = 'block';
     renderResearchDemoCharts(runs);
     tbody.innerHTML = runs.map(r => {
-      const accB = `${(Number(r.retain_accuracy_before || 0) * 100).toFixed(2)}%`;
-      const accA = `${(Number(r.retain_accuracy_after || 0) * 100).toFixed(2)}%`;
-      const deltaPct = `${(Number(r.retain_utility_delta || 0) * 100).toFixed(2)}%`;
-      const f1B = `${(Number(r.f1_before || 0) * 100).toFixed(2)}%`;
-      const f1A = `${(Number(r.f1_after || 0) * 100).toFixed(2)}%`;
-      const costPct = `${Number(r.compute_cost_ratio_pct ?? (r.algorithm_id === 'baseline_retrain' ? 100 : 20)).toFixed(1)}% cost`;
-      const spTxt = `${Number(r.numeric_speedup ?? 1).toFixed(1)}x`;
-      const sizeMod = `${Number(r.model_state_modified_kb ?? 0).toFixed(2)} KB`;
-      const sizeFreed = `${Number(r.storage_reclaimed_kb ?? 0).toFixed(2)} KB`;
-      const effIdx = `${Number(r.hybrid_efficiency_score ?? 90).toFixed(1)}/100`;
+      const accB = `${(Number(r.retain_accuracy_before ?? 0) * 100).toFixed(2)}%`;
+      const accA = `${(Number(r.retain_accuracy_after ?? 0) * 100).toFixed(2)}%`;
+      const deltaPct = `${(Number(r.retain_utility_delta ?? 0) * 100).toFixed(2)}%`;
+      const f1B = `${(Number(r.f1_before ?? 0) * 100).toFixed(2)}%`;
+      const f1A = `${(Number(r.f1_after ?? 0) * 100).toFixed(2)}%`;
+      const costPct = r.compute_cost_ratio_pct !== undefined ? `${Number(r.compute_cost_ratio_pct).toFixed(1)}% cost` : '--';
+      const spTxt = r.speedup_vs_retrain || (r.numeric_speedup !== undefined ? `${Number(r.numeric_speedup).toFixed(1)}x` : '--');
+      const sizeMod = r.model_state_modified_kb !== undefined ? `${Number(r.model_state_modified_kb).toFixed(2)} KB (${Number(r.parameters_modified_pct ?? 0).toFixed(2)}%)` : '--';
+      const sizeFreed = r.storage_reclaimed_kb !== undefined ? `${Number(r.storage_reclaimed_kb).toFixed(2)} KB` : '--';
+      const effIdx = r.hybrid_efficiency_score !== undefined ? `${Number(r.hybrid_efficiency_score).toFixed(1)}/100` : '--';
+      const lossLine = (r.target_loss_before !== undefined && r.target_loss_after !== undefined)
+        ? `<div style="font-size:0.68rem; color:var(--text-dim);">Loss: ${Number(r.target_loss_before).toFixed(4)} → ${Number(r.target_loss_after).toFixed(4)}</div>` : '';
+      const cosLine = r.cosine_weight_similarity !== undefined ? ` | Cos=${Number(r.cosine_weight_similarity).toFixed(6)}` : '';
+      const klLine = r.output_kl_divergence !== undefined ? `<div style="font-size:0.68rem; color:var(--text-dim);">KL=${Number(r.output_kl_divergence).toExponential(1)}${cosLine}</div>` : '';
+      const eceLine = r.delta_ece !== undefined ? `<div style="font-size:0.68rem; color:var(--text-dim);">ΔECE=${Number(r.delta_ece).toFixed(5)}</div>` : '';
       const gp = r.prediction_parity_vs_gold !== undefined ? ` / Gold Δ=${Number(r.prediction_parity_vs_gold).toExponential(1)}` : '';
       return `
         <tr>
@@ -3227,13 +3232,13 @@ function renderResearchDemoSandbox(sb) {
             <strong>${escapeHtml(r.algorithm_name)}</strong>
             <div style="font-size:0.7rem; color:var(--text-dim); font-family:var(--font-mono);">${escapeHtml(r.clone_id || '')}</div>
           </td>
-          <td><strong class="accent-cyan">${r.execution_time_ms} ms</strong><div style="font-size:0.68rem; color:var(--text-dim);">${costPct} (${spTxt})</div></td>
+          <td><strong class="accent-cyan">${r.execution_time_ms} ms</strong><div style="font-size:0.68rem; color:var(--text-dim);">${costPct} (${escapeHtml(spTxt)})</div></td>
           <td><code>${sizeMod}</code><div style="font-size:0.68rem; color:var(--accent-green);">${sizeFreed} freed</div></td>
-          <td>${accB} → <strong class="accent-green">${accA}</strong> <span style="font-size:0.7rem; color:var(--text-dim);">(${deltaPct})</span></td>
+          <td>${accB} → <strong class="accent-green">${accA}</strong> <span style="font-size:0.7rem; color:var(--text-dim);">(${deltaPct})</span>${eceLine}</td>
           <td>${f1B} → <strong>${f1A}</strong></td>
-          <td>${Number(r.forget_prob_before || 0).toFixed(3)} → <strong>${Number(r.forget_prob_after || 0).toFixed(3)}</strong></td>
-          <td><code>L2=${Number(r.weight_l2_parity || 0).toExponential(1)}${gp}</code></td>
-          <td><code>${Number(r.mia_auc || 0.5).toFixed(3)}</code></td>
+          <td>${Number(r.forget_prob_before ?? 0).toFixed(4)} → <strong>${Number(r.forget_prob_after ?? 0).toFixed(4)}</strong>${lossLine}</td>
+          <td><code>L2=${Number(r.weight_l2_parity ?? 0).toExponential(1)}${gp}</code>${klLine}</td>
+          <td><code>${Number(r.mia_auc ?? 0.5).toFixed(4)}</code></td>
           <td style="font-size:0.72rem;">
             <span class="badge-pill badge-green">Eff: ${effIdx} • ${escapeHtml(r.system_equivalence_verdict || 'EQUIVALENT')}</span>
             <div style="margin-top:3px; color:var(--text-main);">${escapeHtml(r.observation || '')}</div>
@@ -4333,7 +4338,9 @@ function escapeAttr(str) {
 
 async function initBenchmarkTable() {
   try {
-    const res = await fetch('/api/v1/unlearning/benchmark/all');
+    const tgt = state.selectedTarget;
+    const qs = (tgt && tgt.newsId) ? `?news_id=${encodeURIComponent(tgt.newsId)}` : '';
+    const res = await fetch(`/api/v1/unlearning/benchmark/all${qs}`);
     if (res.ok) {
       const data = await res.json();
       renderBenchmarkTable(data);

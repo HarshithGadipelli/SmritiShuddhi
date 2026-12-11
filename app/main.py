@@ -3650,30 +3650,69 @@ def execute_batch_unlearning(payload: BatchUnlearningRequest, background_tasks: 
 
 
 @app.get("/api/v1/unlearning/benchmark/all")
-def get_all_unlearning_benchmark(forget_count: int = 1):
-    """Runs live comparative evaluation across all 5 unlearning models on 1 or multiple real samples."""
+def get_all_unlearning_benchmark(forget_count: int = 1, news_id: Optional[str] = None, sample_id: Optional[str] = None):
+    """Runs non-destructive genuine empirical comparison across all 6 distinct unlearning models for a specific or representative real article."""
     _ensure_ml_ready()
-    if forget_count == 1:
+    target_requested = bool((news_id and news_id.strip()) or (sample_id and sample_id.strip()))
+    if forget_count == 1 and not target_requested:
         with _CACHE_LOCK:
             if _BENCHMARK_CACHE["payload"] is not None and (time.time() - _BENCHMARK_CACHE["ts"]) < 300.0:
                 return _BENCHMARK_CACHE["payload"]
-    train_path = config.PROCESSED_DIR / "train.csv"
-    sample_ids = ["SYN_BENCH_CALIB"]
-    sample_title = "Smriti Shuddhi Multi-Model Unlearning Calibration"
-    sample_text = "Evaluation across 5 exact unlearning strategies."
-    if train_path.exists() and not multi_model_suite.svm_engine.sample_ids:
-        multi_model_suite._lazy_init()
-    if multi_model_suite.svm_engine.sample_ids:
-        n = max(1, min(int(forget_count), 10, len(multi_model_suite.svm_engine.sample_ids)))
-        sample_ids = list(multi_model_suite.svm_engine.sample_ids[:n])
+
+    sample_ids = []
+    sample_title = ""
+    sample_text = ""
+    article_label = 0
+    article_category = "General"
+
+    doc = None
+    if target_requested:
+        conds = []
+        if news_id and news_id.strip():
+            conds.append({"news_id": news_id.strip()})
+        if sample_id and sample_id.strip():
+            conds.append({"sample_id": sample_id.strip()})
+        if conds:
+            doc = news_col.find_one({"$or": conds} if len(conds) > 1 else conds[0])
+
+    if doc:
+        sid_base = str(doc.get("sample_id") or doc.get("news_id") or "TARGET")
+        bench_sid = f"BENCH_{sid_base}"[:56]
+        sample_ids = [bench_sid]
+        sample_title = str(doc.get("title") or sid_base)
+        sample_text = str(doc.get("text") or doc.get("text_preview") or sample_title)
+        article_label = 1 if float(doc.get("fake_probability") or 0.1) >= 0.50 else 0
+        article_category = str(doc.get("category") or "General")
+    else:
+        if len(multi_model_suite.baseline_engine.data) > 0:
+            row0 = multi_model_suite.baseline_engine.data.iloc[0]
+            sid_base = str(row0.get("sample_id") or "CORPUS_0")
+            sample_title = str(row0.get("title") or sid_base)
+            sample_text = str(row0.get("text") or sample_title)
+            article_label = int(row0.get("label") or 0)
+            if int(forget_count) > 1 and multi_model_suite.cholesky_engine.sample_ids:
+                n = max(2, min(int(forget_count), 10, len(multi_model_suite.cholesky_engine.sample_ids)))
+                sample_ids = list(multi_model_suite.cholesky_engine.sample_ids[:n])
+            else:
+                sample_ids = [f"BENCH_{sid_base}"[:56]]
+        else:
+            sample_ids = ["BENCH_CALIB_0"]
+            sample_title = "Reserve Bank monetary policy committee holds benchmark repo rate"
+            sample_text = "Official central bank review maintained policy stance cleanly."
+
     res = multi_model_suite.run_all_benchmark(
         sample_id=sample_ids[0],
         sample_title=sample_title,
         sample_text=sample_text,
         executed_strategy=multi_model_suite.active_strategy,
         sample_ids=sample_ids,
+        auto_enroll_if_missing=(len(sample_ids) == 1),
+        article_label=article_label,
+        article_category=article_category,
     )
-    if forget_count == 1:
+    if len(sample_ids) == 1 and str(sample_ids[0]).startswith("BENCH_"):
+        multi_model_suite.purge_residual_target_traces(sample_ids, title=sample_title)
+    if forget_count == 1 and not target_requested:
         with _CACHE_LOCK:
             _BENCHMARK_CACHE["payload"] = res
             _BENCHMARK_CACHE["ts"] = time.time()

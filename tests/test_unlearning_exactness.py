@@ -513,20 +513,49 @@ def test_transparency_no_duplicates_and_real_pipeline():
     assert preflight["candidates"][0]["predicted_l2_parity"] is None
     assert preflight["candidates"][0]["predicted_mia_auc"] is None
 
-    # 4. Research Demo clone runs algorithm_2_svm & algorithm_4_hybrid cleanly without mutating live weights
-    sb = research_demo_manager.prepare_sandbox({
+    # 4. Research Demo clones measure REAL article-specific dynamics (loss, KL, delta_ece, storage, params_pct) without mutating live weights
+    sb_a = research_demo_manager.prepare_sandbox({
         "news_id": "DEMO_HONEST_01",
         "sample_id": "SYN_DEMO_HONEST_01",
         "title": "ISRO completes cryogenic upper stage hot test at Mahendragiri",
-        "text": "Engineers validated nominal chamber pressure over 650 seconds of firing.",
+        "text": "Engineers validated nominal chamber pressure over 650 seconds of firing for the upcoming mission milestone.",
         "category": "Tech & Science",
         "fake_probability": 0.12,
     })
-    assert len(sb["clones"]) == 6
-    sb_after = research_demo_manager.run_selected_algorithms(sb["sandbox_id"], ["algorithm_2_svm", "algorithm_4_hybrid"])
-    assert len(sb_after["runs_by_algorithm"]) == 2
-    assert set(sb_after["runs_by_algorithm"].keys()) == {"algorithm_2_svm", "algorithm_4_hybrid"}
-    research_demo_manager.clear_sandbox(sb["sandbox_id"])
+    sb_b = research_demo_manager.prepare_sandbox({
+        "news_id": "DEMO_HONEST_02",
+        "sample_id": "SYN_DEMO_HONEST_02",
+        "title": "URGENT FORWARD SECRET BANK FREEZE ATMS CLOSING NATIONWIDE TONIGHT!",
+        "text": " ".join(["Forward immediately before deleted secret banking shutdown across all branches tonight."] * 6),
+        "category": "Banking & Economy",
+        "fake_probability": 0.94,
+    })
+    assert len(sb_a["clones"]) == 6 and len(sb_b["clones"]) == 6
+    sb_a_res = research_demo_manager.run_selected_algorithms(
+        sb_a["sandbox_id"],
+        ["baseline_retrain", "algorithm_2_svm", "algorithm_5_dare_forest", "algorithm_4_hybrid"],
+    )
+    sb_b_res = research_demo_manager.run_selected_algorithms(
+        sb_b["sandbox_id"],
+        ["baseline_retrain", "algorithm_5_dare_forest", "algorithm_4_hybrid"],
+    )
+    ra_runs = sb_a_res["runs_by_algorithm"]
+    rb_runs = sb_b_res["runs_by_algorithm"]
+    assert len(ra_runs) == 4 and "output_kl_divergence" in ra_runs["algorithm_4_hybrid"]
+    assert "delta_ece" in ra_runs["algorithm_4_hybrid"] and "target_loss_before" in ra_runs["algorithm_4_hybrid"]
+    assert ra_runs["algorithm_2_svm"]["parameters_modified_pct"] != 0.5
+    assert ra_runs["algorithm_5_dare_forest"]["parameters_modified_pct"] != 1.2
+    assert ra_runs["algorithm_4_hybrid"]["storage_reclaimed_kb"] != rb_runs["algorithm_4_hybrid"]["storage_reclaimed_kb"]
+    assert ra_runs["algorithm_4_hybrid"]["forget_prob_before"] != rb_runs["algorithm_4_hybrid"]["forget_prob_before"]
+    assert ra_runs["algorithm_4_hybrid"]["speedup_vs_retrain"] != "--"
+    research_demo_manager.clear_sandbox(sb_a["sandbox_id"])
+    research_demo_manager.clear_sandbox(sb_b["sandbox_id"])
+
+    # Also verify GET /api/v1/unlearning/benchmark/all uses actual corpus article & leaves no BENCH_ trace
+    from app.main import get_all_unlearning_benchmark
+    bench_all = get_all_unlearning_benchmark(forget_count=1)
+    assert len(bench_all["results"]) == 6
+    assert "BENCH_" not in str(multi_model_suite.cholesky_engine.sample_ids)
 
     # 5. Empirical Rank-MIA AUC sanity
     mia_sep = _compute_empirical_mia_score([0.99, 0.98], np.array([0.10, 0.12, 0.15, 0.20]))
