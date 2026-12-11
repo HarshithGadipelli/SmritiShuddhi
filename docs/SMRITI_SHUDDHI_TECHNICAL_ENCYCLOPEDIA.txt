@@ -1,0 +1,1592 @@
+================================================================================
+SMRITI SHUDDHI (स्मृति शुद्धि — "PURIFICATION OF MEMORY")
+COMPLETE TECHNICAL ENCYCLOPEDIA, MATHEMATICAL SPECIFICATION,
+WORKFLOW ARCHITECTURE, VERIFICATION PROOFS & RESEARCH BIBLIOGRAPHY
+================================================================================
+
+Document Path       : docs/SMRITI_SHUDDHI_TECHNICAL_ENCYCLOPEDIA.txt
+Platform Version    : Smriti Shuddhi Proposed Exact Unlearning & 21-Track Pipeline
+Deployment Targets  : Cloudflare Pages (smritishuddhi.pages.dev) + Worker Proxy
+                      Google Cloud Run (asia-south1) + Supabase PostgreSQL /
+                      Local Persistent SQLite WAL Failover
+Languages Covered   : English, Hindi (Devanagari), Telugu, Tamil, & Romanized
+                      Code-Switched Indic Dialects (Hinglish, Tenglish, Tanglish)
+Modalities Covered  : Plain Text, Web URLs, Images (PNG/JPG/WEBP/GIF/BMP/TIFF),
+                      Audio & Video (MP3/WAV/OGG/M4A/AAC/FLAC/MP4/WEBM/MOV/AVI),
+                      Documents & Structured Feeds (PDF/DOCX/CSV/TSV/XLSX/JSON/
+                      HTML/XML/RSS/EML/TXT/MD)
+
+--------------------------------------------------------------------------------
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+  EXECUTIVE OVERVIEW & SYSTEM OBJECTIVES
+  CHAPTER 1 : END-TO-END PLATFORM WORKFLOW, OUTCOMES & ROLE-BASED FUNCTIONS
+  CHAPTER 2 : MULTIMODAL EXTRACTION & THE UNIFIED 524-DIMENSIONAL GEOMETRY
+  CHAPTER 3 : COMPLETE 21-TRACK FAKE NEWS DETECTION PIPELINE (TRACKS A - U)
+  CHAPTER 4 : 5-PILLAR LOG-ODDS BAYESIAN MoE FUSION, CALIBRATION & XAI
+  CHAPTER 5 : EXACT MACHINE UNLEARNING SUITE, MODELS MUTATED & PROVENANCE
+  CHAPTER 6 : FOUR-PILLAR VERIFICATION METRICS, PROOFS & MERKLE LEDGER
+  CHAPTER 7 : NETWORK SECURITY, ZERO-EGRESS ENGINEERING & AUTOMATION
+  CHAPTER 8 : VERIFIED RESEARCH BIBLIOGRAPHY & STANDARDS (46 REFERENCES)
+
+================================================================================
+EXECUTIVE OVERVIEW & SYSTEM OBJECTIVES
+================================================================================
+
+Smriti Shuddhi ("Purification of Memory") solves two structural failures of
+conventional AI moderation and automated fact-checking platforms:
+
+  1. Single-Model Hallucination vs. Multi-Track Grounded Verification:
+     Isolated text classifiers fail across emerging zero-day breaking dispatches,
+     half-truths (authentic premises paired with fabricated alarmist clauses),
+     recycled historical clips re-dated as breaking news, domain-impossible
+     macroeconomic/weather/sports claims, and Indian code-switched phonetic
+     evasions. Smriti Shuddhi evaluates every news submission concurrently across
+     21 distinct forensic tracks (Tracks A through U), projecting all learned
+     representations onto an immutable unified 524-dimensional feature geometry
+     (384d per-script Z-normalized semantic + 128d forensic style + 12d
+     epistemic scalars) and pooling evidence via a calibrated 5-Pillar Log-Odds
+     Bayesian Mixture-of-Experts (MoE) with deterministic hard physical vetoes.
+
+  2. Database Deletion vs. True Mathematical Machine Unlearning:
+     Deleting a retracted, stale, poisoned, or fabricated news article solely
+     from PostgreSQL/SQLite leaves residual mathematical influence embedded
+     inside trained classifier weights, tree splits, HNSW vector indices,
+     knowledge graph triples, response caches, perceptual image hashes, and
+     diffusion logs. Conversely, naive retraining from scratch after every
+     takedown is computationally prohibitive for live newsrooms. Smriti Shuddhi
+     provides both:
+       (a) Live Production Exact Unlearning (`execute_fast_live` + `engine.py`):
+           Automatically routes single or batch takedowns through the Unified
+           Master Hybrid Protocol (`algorithm_4_hybrid` under `AUTO_BEST`),
+           executing an atomic cascade across non-parametric retrieval stores,
+           closed-form 524d Cholesky / Block-Woodbury weights, 140d DaRE-RF
+           subtrees, K=5 x S=10 S3T Rank-8 LoRA micro-slices with SIFT-Mask
+           consensus merging, propagation logs, and SHA-256 Sparse Merkle
+           exclusion proofs — strictly scoped by sample_id / news_id with
+           provable zero collateral deletion of sibling articles.
+       (b) 6-Clone Research Comparative Lab (`ResearchDemoSandboxManager`):
+           Clones live state via isolated `copy.deepcopy()` sandboxes to execute
+           and compare Baseline Retrain plus 5 distinct unlearning algorithms
+           side-by-side on any chosen article without touching live database
+           rows or production model weights.
+
+================================================================================
+CHAPTER 1: END-TO-END PLATFORM WORKFLOW, OUTCOMES & ROLE-BASED FUNCTIONS
+================================================================================
+
+1.1 ROLE-BASED INTERFACE BOUNDARIES
+--------------------------------------------------------------------------------
+Implemented in `templates/enterprise_dashboard.html`, `static/dashboard.js`,
+and `db.py` (`seed_demo_users`):
+
+  Role Account / Type            UI Access & Functional Boundaries
+  -----------------------------  -----------------------------------------------
+  CITIZEN / REPORTER             - Views the continuous 3-column print broadsheet
+  (Priya Sharma / Sanjay)          `#reporterFrontPageCard` ("Reporter Front Page
+                                   Edition Desk").
+                                 - Reads full articles & on-demand XAI evidence
+                                   drawer inside `#articleModal` (opaque solid
+                                   newspaper cards, paper/light/dark themes).
+                                 - Listens to AI Anchor text-to-speech playback
+                                   at the start of articles.
+                                 - Submits text, web URLs, or multimodal files
+                                   via blank placeholder-guided "Submit News &
+                                   Scan" (optional click-to-fill Quick Scenarios).
+                                 - Edits and re-verifies own submitted articles
+                                   (`PUT /api/v1/news/{news_id}`).
+                                 - Submits Right-to-be-Forgotten removal
+                                   requests (`POST /api/v1/news/{news_id}/request-removal`)
+                                   WITHOUT direct unlearn mutation power.
+                                 - Tracks submission statuses dynamically in
+                                   "My Submissions" (`GET /api/v1/user/submissions`).
+                                 - Restricted from `.admin-only-ui` and
+                                   `.admin-only-tab` surfaces.
+
+  ADMIN (Chief Fact-Checking     - Unlocks Knowledge Graph Explorer modal, Sync
+  Editor: Krishna)                 Live Wire controls, Runtime API Key Config,
+                                   and Admin Live Wire Stream tab.
+                                 - Operates "Admin Research Lab & Unlearning
+                                   Workbench":
+                                     * Single & Bulk Multi-Select Unlearning
+                                     * 24h Auto-Unlearn TTL countdown & "Hold 24h"
+                                     * Proactive Retroactive Audit ("Re-Audit
+                                       Published") & "Prune Stale Wire"
+                                     * Automatic Best Live Mode execution trace
+                                       (`#liveChosenProcessCard`)
+                                     * Unified 6-Clone Research Demo Lab
+                                       (`#researchDemoProcessGrid` + Advanced
+                                       Manual Clone Runner)
+                                     * Interactive Residual Memory Probe
+                                     * Four-Pillar Empirical Verification Panel
+                                     * Sparse Merkle Cryptographic Audit Ledger
+                                     * Unlearned History Vault (7-day retention
+                                       + 1-click article restoration)
+                                     * `smritishuddhiAI` Operations Copilot.
+
+1.2 SUBMISSION, VERIFICATION & PROVISIONAL SLA LIFECYCLE
+--------------------------------------------------------------------------------
+Step 1 [Input Collection & Security Gate] (`POST /api/v1/news/submit`,
+  `/api/v1/news/extract-document`, `/api/v1/news/extract-url`):
+  - Enforces 120 req/min/IP sliding-window rate limits (`main.py`) and HTTP
+    security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+    `Strict-Transport-Security`, `Permissions-Policy`, `Referrer-Policy`).
+  - Web URLs pass SSRF DNS validation (`_assert_safe_public_url` in
+    `app/retrieval/news_feed.py`) blocking loopback, RFC1918 private subnets,
+    link-local ranges, and cloud metadata IPs (`169.254.169.254`).
+  - Uploaded files pass `app/utils/document_parser.py` for text extraction plus
+    visual/media forensics (`dHash`, `ela_score`, EXIF software tamper check).
+
+Step 2 [21-Track Concurrent Inference] (`execute_hybrid_inference` in
+  `app/main.py`):
+  - Runs Redis / `LocalMemoryCache` SHA-256 signature lookup (`24h` TTL).
+  - Evaluates Tracks A through U (fast_mode skips external HTTP calls where
+    requested; full mode runs live Wikidata, Open-Meteo, Google Fact Check,
+    RSS/Market corroboration, Website Diffusion, and Gemini Flash synthesis).
+  - Computes 5-Pillar calibrated risk probability `fake_probability` in
+    `[0.01, 0.99]`, `risk_band`, `prediction`, `ece`, `brier_score`,
+    `counterfactual_explainer`, and honest `evaluation_tracks_detail`.
+
+Step 3 [3-Tier Editorial & 24-Hour Provisional Publish Routing] (`app/main.py`):
+  Outcome routing balances misinformation containment against false censorship
+  and breaking-news latency:
+
+  Route 1 — Verified Real News (`LOW_RISK_FACTUAL`, `P_fake <= 0.30`):
+    - Status: `PUBLISHED` | Action: `ALLOW_AUTOMATIC_BROADCAST`.
+    - Appears immediately on Reporter Front Page Edition Desk.
+    - Enrolled online (`online_learn_article`, `label = 0`) into `Cholesky-524d`,
+      `DaRE-RF 140d`, `S3T` tail micro-slice `S=9` (0-indexed tail slice 9 of
+      S=10), `Decremental SVM`, `Modular LoRA`, Qdrant HNSW + `ERASE` buckets,
+      NetworkX `DiGraph`, and Sparse Merkle Ledger.
+
+  Route 2 — Provisional 24h Breaking / Half-Truth / Uncertainty Routing:
+    - Applies to `DEVELOPING_STORY`, `HALF_TRUTH` (`PARTIALLY_TRUE_MISLEADING`),
+      `FUTURE_FORECAST_WATCH`, and `MODERATE_RISK` dispatches (`0.30 < P_fake < 0.70`)
+      unless overridden to quarantine.
+    - Breaking/Half-Truth/Developing items may be published provisionally with:
+        status             = "PUBLISHED"
+        action_recommended = "PROVISIONAL_ADMIN_REVIEW_24H"
+        skip_ml_enrollment = True  (enrolled_in_ml_weights = False)
+    - WHY: Prevents false silencing of emerging real-world events while giving
+      the Admin 24 hours to corroborate, approve (`label=0` enrollment), or
+      unlearn/remove BEFORE provisional claims contaminate parametric ML weights.
+
+  Route 3 — Future Price / Contingent Economic Predictions (`FUTURE_WATCH`):
+    - Triggered by Track D `FUTURE_COMMODITY_PROJECTION` and Track K
+      `STAGE_FUTURE_FORECAST_WATCH` (e.g., "Gold price will reach 1.6 lakh per
+      10 gram") when free of coercive hoax hooks.
+    - Staged cleanly in `PENDING_ADMIN_REVIEW` with `skip_ml_enrollment=True` so
+      current market baselines do not permanently mislabel contingent predictions
+      as hard hoaxes.
+
+  Route 4 — High-Risk Fake (`HIGH_RISK_FAKE`, `P_fake >= 0.70` or hard veto):
+    - Status: `BLOCKED_HIGH_RISK_FAKE`.
+    - Removed from broadsheet reader view; enters Admin Quarantine Queue with a
+      24-hour Auto-Unlearn TTL countdown (`auto_unlearn_due_at`).
+    - If `p_fake >= 0.78`, confidence-gated safety enrollment (`label = 1`)
+      teaches exact boundary discrimination (completely reversible via exact
+      unlearning); visual `pHash` is registered in `flagged_phash_registry`.
+
+Step 4 [Published Article Edit & Mandatory Re-Verification]
+  (`PUT /api/v1/news/{news_id}` / `POST /api/v1/admin/news/{news_id}/edit`):
+  - If any article is modified post-publication, Smriti Shuddhi re-runs full
+    21-track inference on the updated content.
+  - If tampered toward misinformation, the article is downgraded/quarantined
+    immediately and prior learned state undergoes exact Cholesky `cholupdate('-')`
+    + re-enrollment or full purge so edited fake text cannot inherit trusted
+    credentials.
+
+Step 5 [Autonomous Self-Healing & Retroactive Integrity Auditing]:
+  - Proactive Re-Audit (`POST /api/v1/admin/audit-existing-news`): Scans
+    already-`PUBLISHED` articles against updated 21-track rules, quantitative
+    baselines, and `>180 day` temporal staleness on time-sensitive economic/
+    price claims (`today|currently|price|rate|forecast|lakh|crore|cpi|inflation|rbi|repo`),
+    escalating compromised items into Admin review/unlearning queues and emitting
+    `ALERT_PENDING_REVIEW` WebSocket alerts.
+  - Automated Cron Loop (`.github/workflows/supabase-keepalive.yml`): Executes
+    every 3 days at 06:00 UTC to keep free-tier cloud services active and invoke
+    `/api/v1/admin/audit-existing-news?limit=8`.
+  - 24h Auto-Unlearn TTL Sweep (`POST /api/v1/admin/auto-unlearn-expired`):
+    Automatically triggers exact unlearning on unheld `BLOCKED_HIGH_RISK_FAKE`
+    items past 24 hours unless protected by Admin `Hold 24h` override
+    (`action_recommended = "ADMIN_HELD_MANUAL_REVIEW"`).
+  - 7-Day Unlearned History & 1-Click Recovery (`UNLEARNED_HISTORY_RETENTION_DAYS = 7`):
+    Before destructive erasure, a `zlib`-compressed JSON snapshot (`payload_z`)
+    is archived inside `unlearned_history_vault` (capped at 50 entries, auto-pruned
+    strictly after 7 days / 168 hours). During erasure, active ML weights, caches,
+    graphs, and vector stores hold zero influence (`residual_influence_pct = 0.0`).
+    If wrongly unlearned within 7 days, Admin can invoke
+    `POST /api/v1/admin/unlearned-history/{id}/restore` to clear tombstones,
+    re-evaluate 21 tracks, and restore safely.
+
+1.3 COMPLETE FASTAPI ENDPOINT INVENTORY (`app/main.py`)
+--------------------------------------------------------------------------------
+  GET  /                                      Broadsheet HTML dashboard UI
+  GET  /api/v1/health                         Service readiness & DB failover status
+  GET  /api/v1/news                           Published wire feed (`LEFT(text, 280)`)
+  GET  /api/v1/news/status                    Live counts & sync status
+  GET  /api/v1/news/search-topic              Live Google News topic search
+  GET  /api/v1/news/{news_id}                 Full article + 21-track XAI (404 if purged)
+  GET  /api/v1/news/{news_id}/claim-review    W3C Schema.org ClaimReview JSON-LD
+  POST /api/v1/news/submit                    Submit text/URL/file -> 21-track verdict
+  POST /api/v1/news/extract-document          Multimodal extraction + ELA/pHash/EXIF/OCR
+  POST /api/v1/news/extract-url               SSRF-guarded web scraper
+  POST /api/v1/news/{news_id}/engage          View/Share/Bookmark/Flag + UA device tracking
+  POST /api/v1/news/sync-live                 Manual RSS/API feed sync
+  POST /api/v1/news/configure-api             Runtime external API key setup
+  POST /api/v1/news/{news_id}/request-removal Citizen Right-to-be-Forgotten request
+  PUT  /api/v1/news/{news_id}                 Edit published dispatch & re-verify 21 tracks
+  GET  /api/v1/user/submissions               Dynamic user submission history
+  GET  /api/v1/weather/live                   Live Open-Meteo weather telemetry
+  GET  /api/v1/evidence/search                Qdrant HNSW cosine similarity query
+  GET  /api/v1/graph/data                     Admin chronological KG nodes & edges
+  POST /api/v1/auth/login, /register          Authentication & role token issue
+  GET  /api/v1/auth/me                        Active session profile
+  GET  /api/v1/admin/articles                 Unified REALTIME/USER/CORPUS catalog
+  GET  /api/v1/admin/queue                    Triage & quarantine queues
+  POST /api/v1/admin/cleanup-stale-queue      Prune stale automated RSS queue clutter
+  POST /api/v1/admin/audit-existing-news      Retroactive published integrity + >180d audit
+  POST /api/v1/admin/auto-unlearn-expired     Execute 24h TTL auto-unlearn sweep
+  POST /api/v1/admin/news/{news_id}/hold-ttl  Toggle Admin 24h TTL protection hold
+  POST /api/v1/admin/approve/{news_id}        Promote to PUBLISHED + exact label flip/enroll
+  POST /api/v1/admin/reject/{news_id}         Quarantine dispatch
+  DEL  /api/v1/news/{news_id}                 Admin hard removal route
+  GET/POST /api/v1/admin/removal-requests/*   Approve (triggers unlearn) / reject citizen requests
+  GET/POST /api/v1/admin/news/{news_id}/edit  Admin edit + 21-track re-audit
+  GET/POST /api/v1/admin/article-analysis/*   Non-mutating pre-flight suitability & XAI
+  GET/POST /api/v1/admin/unlearning-strategy  Read/set active strategy alias
+  POST /api/v1/admin/unlearn                  Execute Live Exact Unlearn + 8-Store Audit
+  POST /api/v1/admin/unlearn-batch            Multi-select batch unlearn (Block-Woodbury)
+  POST /api/v1/admin/label-flip               Exact O(d^2) Cholesky label flip
+  GET  /api/v1/admin/evaluation-suite         4-Pillar Empirical Verification Scorecard
+  POST /api/v1/admin/research-demo/prepare    Spawn 6 isolated copy.deepcopy() clones
+  POST /api/v1/admin/research-demo/run        Execute all 6 / subset / single clone comparison
+  GET/DEL /api/v1/admin/research-demo/{id}    Inspect or release Research Demo sandbox
+  GET  /api/v1/unlearning/benchmark/all       Full 6-algorithm comparative benchmark
+  GET  /api/v1/admin/unlearning-ledger        Immutable privacy-masked unlearning ledger
+  GET  /api/v1/admin/unlearned-history        7-day auto-expiring recovery archive
+  POST /api/v1/admin/unlearned-history/{id}/restore  Clear tombstones & restore article
+  POST /api/v1/admin/model-probe              Residual memorization & probe evaluator
+  POST /api/v1/admin/copilot                  smritishuddhiAI Chief Editorial Assistant
+  GET  /api/v1/admin/db-explorer, /stats      Storage & telemetry diagnostics
+  WS   /ws                                    Real-time broadcast channel
+
+================================================================================
+CHAPTER 2: MULTIMODAL EXTRACTION & THE UNIFIED 524-DIMENSIONAL GEOMETRY
+================================================================================
+
+2.1 MULTIMODAL & UNSTRUCTURED DATA COLLECTOR (`app/utils/document_parser.py`)
+--------------------------------------------------------------------------------
+Every uploaded artifact is parsed into normalized headline, body text, and
+structural forensics metadata before inference:
+
+  1. Raster & Animated Images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`,
+     `.bmp`, `.tiff`):
+     - 64-bit Perceptual Difference Hash (`dHash`): Converts image to 9x8
+       grayscale (`px`), compares adjacent horizontal pixel intensities
+       (`px[row*9 + col] > px[row*9 + col + 1]`), and packs the 64 comparison
+       bits into a 16-hex-character signature (`phash`). Matched against
+       `flagged_phash_registry` to detect recycled viral images across memes.
+     - JPEG Error Level Analysis (`ela_score`): Re-compresses RGB pixels at
+       JPEG quality Q=90 via Pillow `ImageChops.difference`, computes RGB channel
+       means and max extrema residuals:
+         ela_raw = min(1.0, (mean_diff / 18.0) * 0.55 + (max_diff / 255.0) * 0.45)
+       Spliced/photoshopped text overlays yield heterogeneous Q=90 compression
+       residuals (`ela_score >= 0.48` triggers Track L forensic penalty).
+     - EXIF Provenance Inspection: Inspects EXIF tag 305 (`Software`) and camera
+       tags 271/272 (`Make`/`Model`), flagging editing suites (`photoshop`,
+       `gimp`, `canva`, `picsart`, `midjourney`, `dall-e`, `stable diffusion`,
+       `lightroom`, `snapseed`) via `editor_tamper_flag = True`.
+     - OCR & Visual Claim Extraction: Gemini Multimodal Vision primary with
+       offline Tesseract OCR fallback.
+
+  2. Audio & Video Clips (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`,
+     `.mp4`, `.webm`, `.mov`, `.avi`):
+     - Transcribes spoken claims, chyron banners, and scene splicing anomalies
+       via `_extract_audio_or_video` / Gemini Multimodal Vision with graceful
+       metadata fallback offline.
+
+  3. Unstructured & Semi-Structured Documents:
+     - `.pdf`: Extracted via `pypdf` with embedded image forensics + zlib stream
+       fallback.
+     - `.docx`: Structured paragraph & table text extraction.
+     - `.csv`, `.tsv`, `.xlsx`, `.xlsm`: Tabular row/column flattening.
+     - `.json`, `.html`, `.htm`, `.xml`, `.rss`, `.eml`, `.txt`, `.md`, `.log`,
+       `.rtf`: HTML tag stripping + recursive JSON flattening (`_flatten_json`).
+
+2.2 FROZEN FOUNDATION BACKBONES & STATIC TF-IDF INVARIANCE
+--------------------------------------------------------------------------------
+A central invariant of Smriti Shuddhi is separating frozen pre-trained language
+representations from mutable downstream decision parameters:
+
+  - Frozen DeBERTa Trunk (`FrozenDebertaBackbone` in `app/models/lora_sisa.py`):
+    Loads local `microsoft/deberta-v3-small` / `deberta-v3-xsmall` (with
+    fallback to local `BAAI/bge-small-en-v1.5` or `intfloat/e5-small-v2` and
+    ONNX Runtime INT8 acceleration fallback). All backbone parameters have
+    `requires_grad = False`. Citizen news articles NEVER modify base Transformer
+    weights. Feature dimension: `512d` (`384d` semantic core projected/padded +
+    `128d` stylistic block; `LoRA` input dimension = `512`).
+  - Frozen Multilingual Semantic Encoder (`MultilingualRegionalEncoder` in
+    `app/retrieval/encoder.py`): Encodes text to `384d` unit-norm vectors via
+    `BAAI/bge-m3` / `BAAI/bge-small-en-v1.5` when loaded, or deterministic
+    feature hashing (unigram weight `1.0`, word bigram weight `0.55`, character
+    trigram subword weight `0.35` modulo `384` dims) with guaranteed bounded
+    CPU latency.
+  - Static Frozen TF-IDF (`_tfidf_frozen = True` in `BaselineFullRetrainEngine`,
+    `app/unlearning/algorithms.py`): Earlier naive implementations refitted
+    `TfidfVectorizer.fit_transform()` inside `unlearn_batch()`, silently altering
+    `idf_` weights and drifting feature geometry across every remaining sample!
+    Smriti Shuddhi fits `idf_` ONCE on the initial corpus (`self._tfidf_frozen
+    = True`) and calls `.transform()` thereafter so baseline retraining remains
+    a mathematically faithful $L_2 = 0.0$ reference.
+
+2.3 UNIFIED 524-DIMENSIONAL FEATURE TENSOR (`encode_unified_524d`)
+--------------------------------------------------------------------------------
+All parametric learners (`CholeskyExactStreamEngine`, `DaRERandomForestEngine`,
+Gold Baseline comparisons) share a single deterministic `524d` vector space
+constructed by `MultilingualRegionalEncoder.encode_unified_524d()` in
+`app/retrieval/encoder.py`:
+
+  x_524 = [ z_norm(384d) || forensic(128d) || epistemic(12d) ]  in  R^524
+
+  Segment 1 — Dimensions [0 : 384]: Per-Script Z-Normalized Semantic Vector
+    - Computes raw `384d` unit vector `e` (`||e||_2 = 1.0`).
+    - Detects script via Unicode block regexes:
+        * Devanagari `[\u0900-\u097F]` -> `Hindi (Devanagari)`
+        * Telugu     `[\u0C00-\u0C7F]` -> `Telugu`
+        * Tamil      `[\u0B80-\u0BFF]` -> `Tamil`
+        * Romanized Indic tokens (`sarkar|yojana|aadhar|paisa|khabar|rupees|lakh|crore|bandh|chakka`) -> `Hinglish`
+        * Default -> `English`
+    - Applies per-script Z-score quantile alignment (`SCRIPT_ZSCORE_STATS`) to
+      remove cross-script cosine anisotropy before final unit-norm L2 projection:
+        e_z = (e - mu_script) / sigma_script
+        e_out = e_z / max(||e_z||_2, 1e-9)
+      Verified script scale factors (`mu, sigma`):
+        English: (0.0012, 0.0510), Hindi: (0.0018, 0.0528),
+        Telugu:  (0.0021, 0.0534), Tamil: (0.0019, 0.0530),
+        Hinglish:(0.0015, 0.0518).
+
+  Segment 2 — Dimensions [384 : 512]: Signed 128d Forensic & Phonetic Register
+    - Constructed via `compute_forensic_128d(title, text)`:
+      1. Strips HTML tags and normalizes whitespace.
+      2. For long unstructured documents (SEC/SEBI filings, leaked PDFs,
+         full court orders), takes head + tail window: `tokens[:200] +
+         tokens[-120:]` (up to `320` tokens) so lead headlines AND closing
+         regulatory disclaimers/signatures are both preserved.
+      3. Runs `IndicPhoneticCanonicalizer.canonicalize()` (Track M+/S).
+      4. Projects canonical tokens via signed `blake2b(digest_size=8)` bit-sign
+         accumulation into dimensions `[0 : 112]`.
+      5. Hashes Indic Soundex phonetic consonant-skeleton stems into dimensions
+         `[112 : 128]`.
+      6. Normalizes by `sqrt(||v||_2^2 + 1e-8)`.
+
+  Segment 3 — Dimensions [512 : 524]: Bounded 12d Epistemic & Lexical Vector
+    - Constructed via `compute_epistemic_12d(title, text)` (each scalar mapped
+      cleanly into `[0, 1]`):
+        dim[0]  : entropy / 8.0      (normalized Shannon character entropy H(X))
+        dim[1]  : TTR                (Type-Token Ratio)
+        dim[2]  : HSDI               (Headline-Body Stance Discrepancy Index)
+        dim[3]  : EPPI               (Emotional & Panic Pressure Index)
+        dim[4]  : CCI                (Claim Criticality Index)
+        dim[5]  : entity_depth       (Entity Attribution Depth EAD)
+        dim[6]  : min(1.0, avg_word_len / 12.0)
+        dim[7]  : digit_ratio        (numerical density)
+        dim[8]  : upper_ratio        (uppercase shouting density)
+        dim[9]  : excl_density       (exclamation saturation)
+        dim[10] : hedge_ratio        (hedging lexicon ratio)
+        dim[11] : quote_ratio        (quotation attribution density)
+
+  Subspace Projection [384 : 524] (140d):
+    - Powers `DaRERandomForestEngine` (`128d` forensic style + `12d` epistemic)
+      so tree splits capture non-linear sensationalism, caps, hedge, and
+      Indic phonetic patterns impossible to represent purely linearly.
+
+2.4 FREE-TIER STORAGE & NUMERIC PRECISION OPTIMIZATION
+--------------------------------------------------------------------------------
+Implemented in `app/unlearning/algorithms.py` (`_build_524d_matrix`,
+`_maybe_flush_state_bundle`):
+  - Disk Storage (`FP16`): `emb_cache_524d_N.npz` persists the `N x 524` tensor
+    matrix in `np.float16` (`~8.2 MB` on disk for 7,876 rows — 50% footprint
+    reduction fitting Supabase Storage & Cloud Run free tiers).
+  - Exact Algebra RAM (`FP64`): Casts chunks to `np.float64` inside RAM for the
+    `524 x 524` upper-triangular Cholesky matrix `R` (`~2.1 MB` in `FP64`) so
+    cumulative rank-1 updates maintain `< 10^-14` machine-precision L2 parity.
+  - Debounced Persistence: Live enrollments accumulate in RAM and flush
+    `state_bundle.npz` every `25` enrollments OR every `300` seconds, while
+    unlearning forces immediate atomic bundle persistence (`force=True`).
+
+================================================================================
+CHAPTER 3: COMPLETE 21-TRACK FAKE NEWS DETECTION PIPELINE (TRACKS A - U)
+================================================================================
+
+Executed by `execute_hybrid_inference()` in `app/main.py` across 21 named
+tracks tracked honestly in `evaluation_tracks_detail` (`EXECUTED_*` vs
+`SKIPPED_FAST_MODE` / `SKIPPED_NO_API_KEY` / `NOT_TRIGGERED_FOR_DOMAIN`).
+
+--------------------------------------------------------------------------------
+TRACK A — MULTI-MODEL STYLISTIC & REPRESENTATION ENSEMBLE
+  Registry Key : Track_A_Stylistic_Parsing
+  Modules      : `app/models/lora_sisa.py`, `app/unlearning/algorithms.py`
+--------------------------------------------------------------------------------
+Evaluates stylistic manipulation, sensationalism, corporate formality, and
+learned corpus patterns via a 3-head exact-unlearning-ready ensemble:
+
+  (A1) Frozen DeBERTa + K=5 x S=10 S3T Rank-8 LoRA + SIFT-Mask Consensus:
+       - Class: `LoRADrivenSemanticSISAEngine` (`PyTorchLoRAModule`)
+       - Forward pass on input `x` in `R^512` (`[0.85 * emb_384, 0.55 * lex_128]`):
+           y = x W_0^T + (alpha / r) * B(A x) + b
+         where `W_0` is strictly frozen (`requires_grad=False`), rank `r = 8`,
+         scaling `alpha = 16` (`alpha / r = 2.0`), `A in R^(8 x 512)`,
+         `B in R^(1 x 8)`.
+       - S3T Micro-Slicing (`K = 5` shards x `S = 10` chronological micro-slices):
+         Live articles (`SYN_LIVE_*`, `SYN_U_*`, `CLONE_*`, `LIVE_*`) route into
+         tail micro-slice `S = 9` (`2%` tail partition).
+       - SIFT-Mask Sign-Fixed Consensus Merge (`rebuild_sift_merged_adapter`):
+         Instead of executing `5x` forward passes across independent shards,
+         active shard deltas are combined via sign-consensus binary masking
+         (`M_sign`), producing a single `1x` inference merged adapter (`sift_prob`).
+       - Shard aggregation & calibration blend:
+           raw_s_style = 0.60 * mean(active_shard_probs) + 0.40 * sift_prob
+       - Out-of-Distribution Calm-Prose & Regulatory Shrinkage:
+         Counts verified corporate/institutional markers (`sebi`, `lodr`,
+         `bse`, `nse`, `ebitda`, `chartered accountants`, `board of directors`,
+         `press release`, `ministry`, etc.). When `sensational_cue_count == 0`
+         and `exclamation_density == 0`:
+           * Formal regulatory filings (`formal_register_hits >= 2` and low
+             hedging `< 0.04`): capped at `0.28` before `base_clean - 0.08`.
+           * High cross-shard dispersion (`active_shard_std >= 0.28` and
+             `min_s_style < 0.15`): uses consensus shrinkage `<= 0.34`.
+         High sensational cues add `min(sensational_cue_count * 0.14 +
+         exclamation_density * 1.1, 0.35)` up to `0.96`.
+
+  (A2) Exact 524d Cholesky / Block-Woodbury Ridge Classifier:
+       - Class: `CholeskyExactStreamEngine` (`dim = 524`, `l2_reg = 1.0`)
+       - Ridge objective:
+           w* = argmin_w ||X w - y||_2^2 + lambda ||w||_2^2
+         where `H = X^T X + lambda I = R^T R` (`R` upper-triangular `FP64`),
+         `C = X^T y`, and `y in {-1, +1}`.
+       - Probability via Platt Logistic Scaling refitted on `D \ D_f`:
+           P_chol(y=1 | x_524) = sigmoid(clip(platt_a * (x_524^T w) + platt_b, -12, 12))
+
+  (A3) Exact Non-Linear Forensic Tree Ensemble (`DaRE-RF 140d`):
+       - Class: `DaRERandomForestEngine` (`n_trees = 10`, `max_depth = 4`)
+       - Operates on subspace `x_140 = x_524[384:524]` (`128d` forensic +
+         `12d` epistemic). Splits minimize weighted Gini impurity:
+           G(p) = 2 p (1 - p)
+         over random candidate thresholds; leaves output Laplace-smoothed prob:
+           P_leaf = (n_pos + 1) / (n_samples + 2)
+
+--------------------------------------------------------------------------------
+TRACK B — VECTOR EVIDENCE & ERASE QUANTIZED HNSW RETRIEVAL
+  Registry Key : Track_B_Vector_Evidence
+  Module       : `app/retrieval/vector_store.py` (`QdrantVectorStore`,
+                 `ERASEQuantizedBucketIndex`)
+--------------------------------------------------------------------------------
+  - Stores `384d` semantic vectors in Qdrant HNSW (`COSINE` metric) alongside
+    `INITIAL_OFFICIAL_CORPUS`, extended archive records, and live dispatches
+    tagged with `sample_id` / `news_id`.
+  - Maintains `ERASEQuantizedBucketIndex` (`n_buckets = 16`, quantized 4-bit
+    LSH projection over top-4 dims) tracking per-bucket vector sums and counts
+    for exact `O(1)` centroid invariance upon removal.
+  - Prevents shallow debunk collisions: generic corporate vocabulary (`limited`,
+    `financial`, `rupees`, `quarter`, `crore`, `report`, `indian`, `bank`,
+    `market`) is excluded when verifying overlap against `OFFICIAL_DEBUNK` entries.
+
+--------------------------------------------------------------------------------
+TRACK C — TEMPORAL KNOWLEDGE GRAPH & CANONICAL RECYCLED-NEWS DETECTOR
+  Registry Key : Track_C_Temporal_Graph
+  Module       : `app/retrieval/graph_store.py` (`TemporalGraphEngine`,
+                 `compute_canonical_event_hash`)
+--------------------------------------------------------------------------------
+  - Maintains directed temporal SPO graph in NetworkX `DiGraph` (plus optional
+    Neo4j mirror) where every inserted edge is tagged with `sample_id`.
+  - Temporal Contradiction & Allen Interval-Algebra Reasoning: checks claims
+    against `HISTORICAL_ANCHORS` using strict `\b` word-boundary regexes (e.g.,
+    protecting phrases like "Reserve Bank" from substring collisions with "ban").
+  - Canonical Event Signature (`compute_canonical_event_hash`): Strips temporal
+    markers (`2010–2039` years, month names, day numbers, `"today"`,
+    `"breaking"`, `"just in"`, `"viral"`, `"alert"`), builds sorted canonical
+    subject/entity/action tokens, and hashes via SHA-256 (`16-hex` key).
+    Flags historical `2022–2025` archives re-dated as `2026` breaking dispatches
+    as `RECYCLED_ARCHIVE_HIJACK`.
+  - Continuous Enrollment: Verified `PUBLISHED` dispatches register SPO edges
+    tagged with `sample_id` via `add_article_event_edges()`.
+
+--------------------------------------------------------------------------------
+TRACK D — QUANTITATIVE BASELINE & PHYSICAL BOUNDS ENGINE
+  Registry Key : Track_D_Quantitative_Baseline
+  Module       : `app/retrieval/knowledge_base.py` (`QuantitativeAnomalyEngine`)
+--------------------------------------------------------------------------------
+Evaluates numerical claims across 11 deterministic Indian & global physical/
+economic rule modules (`QUANTITATIVE_BASELINES`):
+  1. Indian Currency Legality: ₹500 notes (including star-series) remain legal
+     tender; detects fabricated demonetization / midnight ban claims (`s=0.95`);
+     notes ₹2,000 was officially withdrawn in May 2023.
+  2. Equities (`BSE Sensex ~81,500`, `NSE Nifty ~24,800`): flags `>= 7,000` pt
+     Sensex collapse or `>= 50%` overnight wipeout claims (`s >= 0.88`).
+  3. MCX 24K Gold (`₹68,000 - ₹92,000 / 10g`, baseline `₹78,500`): normalizes
+     `lakh` (`* 1e5`), `crore` (`* 1e7`), and `k` (`* 1e3`) multipliers plus
+     `/10g` vs `/1g` (`7,500 - 8,500`). CRITICAL: Future-tense predictions
+     (`will|likely to|projected|expected|by 2027|tomorrow|next year`) without
+     coercive panic cues trigger `FUTURE_COMMODITY_PROJECTION` and defer cleanly
+     to `FUTURE_FORECAST_WATCH` instead of mislabeling as a permanent fake.
+  4. Brent Crude Oil: baseline `$74.50/bbl` (bounds `$55 - $115`).
+  5. Ambient Surface Weather: `54°C <= T <= 120°C` or `T <= -90°C`, and
+     impossible snowfall/blizzard in tropical Indian metros (`Mumbai`,
+     `Chennai`, `Hyderabad`, `Kolkata`, `Bengaluru`).
+  6. USD/INR Forex: baseline `₹84.20` (bounds `[₹45, ₹140]` extreme trigger).
+  7. Thermodynamics / Pseudoscience: perpetual-motion / water-fueled vehicles.
+  8. Pharmacology / Medical Miracles: unverified 24h cancer / overnight cures.
+  9. Cinema / Box Office & Celebrity Hoaxes: `>= 1,500 Cr / $1.5B` single-day
+     or `>= 15,000 Cr / $5.0B` theatrical lifetime caps; viral shutdown hoaxes.
+ 10. Geopolitical Shock Hoaxes: uncorroborated nuclear/border lockdown chains.
+ 11. Sports Scoring Physics: cricket `runs > balls * 6 + 30` or limited-overs
+     total `>= 800`.
+
+--------------------------------------------------------------------------------
+TRACK E — CONTEXT ATTRIBUTION & VIRAL COERCION ANALYZER
+  Registry Key : Track_E_Propagation_Dynamics
+  Module       : `app/retrieval/knowledge_base.py` (`ContextPropagationAnalyzer`)
+--------------------------------------------------------------------------------
+  - Source Credibility Pillar (`s_source`):
+      * Accredited institutional wire (`TRUSTED_SOURCES`: Reuters, AP, AFP,
+        PTI, ANI, PIB, ISRO, RBI, IMD, SEBI, NSE, BSE, Hindu, Express,
+        BBC, etc.) -> `s_source = 0.05` (`VERIFIED_INSTITUTIONAL_WIRE`).
+      * Corporate SEBI LODR / statutory audit cue hits >= 2 -> `s_source = 0.12`.
+      * Independent Citizen Submission -> `s_source = 0.24`.
+      * Unverified forward/channel (`whatsapp`, `telegram`, `forward`,
+        `anonymous`, etc.) -> `s_source = 0.85`.
+  - Coercive Viral Forwarding Score (`s_propagation`):
+      Scans `VIRAL_PROPAGATION_PATTERNS` (`forward to all`, `share before
+      deleted`, `midnight banking freeze`, etc.):
+        cue_count >= 2 -> min(0.95, 0.60 + 0.15 * cue_count)
+        cue_count == 1 -> 0.65
+        cue_count == 0 -> 0.10
+  - Composite summary: `0.40 * s_source + 0.60 * virality_pressure_score`.
+
+--------------------------------------------------------------------------------
+TRACK F — INTERNAL VERIFIED ARCHIVE MATCHER
+  Registry Key : Track_F_Internal_Evidence_Archive
+  Module       : `app/retrieval/knowledge_base.py` (`InternalEvidenceEngine`)
+--------------------------------------------------------------------------------
+Matches against `INTERNAL_FACT_EVIDENCE_ARCHIVE` using strict word-boundary
+regexes (`\bkeyword\b`), requiring `keyword_hits >= 2` to return verified
+official confirmation or debunk scores (`fact_score` in `[0.05, 0.98]`).
+
+--------------------------------------------------------------------------------
+TRACK G — ENTITY SPECIFICITY ANALYZER
+  Registry Key : Track_G_Entity_Specificity
+  Module       : `app/retrieval/knowledge_base.py` (`EntitySpecificityAnalyzer`)
+--------------------------------------------------------------------------------
+Separates concrete institutional reports (`HIGH_SPECIFICITY_VERIFIABLE` — named
+Indian labs, ministries, cities, companies, Indic script proper nouns) from
+vague unattributed claims (`ABSTRACT_GENERIC_ASSERTION` -> `vagueness_penalty
+= 0.10`, e.g., `"an inventor invented an invention"`).
+
+--------------------------------------------------------------------------------
+TRACK H — EVIDENTIARY JUSTIFICATION & HEADLINE STANCE CONSISTENCY
+  Registry Key : Track_H_Evidentiary_Justification
+  Modules      : `app/retrieval/knowledge_base.py`
+                 (`AdvancedJustificationMetricsEngine`),
+                 `app/retrieval/external_verifiers.py` (`HeadlineStanceAnalyzer`)
+--------------------------------------------------------------------------------
+  - Shannon Character Entropy H(X) : `-sum(p_i * log2(p_i))`
+  - Type-Token Ratio (TTR)         : `|unique_tokens| / |tokens|`
+  - Emotional & Panic Index (EPPI) : Normalized alarmist panic vocabulary density
+  - Claim Criticality Index (CCI)  : Systemic financial/national safety gravity
+  - Entity Attribution Depth (EAD) : `min(1.0, |filtered_ne| / max(tokens//25, 2))`
+  - Headline-Body Stance Discrepancy (HSDI):
+      * Exaggerated clickbait headline + hedged body -> `0.85`
+      * Headline-body lexical overlap `< 0.25` -> `0.70`
+      * Overlap `< 0.45` -> `0.40`
+      * Else `max(0.05, 1 - overlap)`
+  - Paragraph Cosine Alignment (`HeadlineStanceAnalyzer`): Encodes headline vs.
+    first 5 body paragraphs (`regional_encoder.encode`); mean cosine `< 0.28`
+    flags `HEADLINE_BODY_DIVERGENCE_CLICKBAIT`.
+
+--------------------------------------------------------------------------------
+TRACK I — ZERO-DAY BREAKING NEWS & SYNDICATION DE-DUPLICATION
+  Registry Key : Track_I_Zero_Day_Breaking_Protocol
+  Module       : `app/retrieval/knowledge_base.py`
+                 (`BreakingNewsCorroborationEngine`)
+--------------------------------------------------------------------------------
+  - Detects breaking markers (`breaking news`, `just in`, `developing story`).
+  - Queries up to 80 `PUBLISHED` wire items using salient keywords (`>= 2` hits).
+  - Syndication De-Duplication (`Effective_Sources` Clustering): Preserves
+    each distinct Tier-1 wire (`PTI`, `ANI`, `Reuters`, `AP`, `AFP`, `PIB`,
+    `Hindu`, `ISRO`, `RBI`, `IMD`), while collapsing near-identical non-Tier-1
+    copy-paste bot articles whose token Jaccard similarity:
+      J(A, B) = |A intersection B| / |A union B| > 0.82
+    so coordinated copy-paste clusters count as `1.0` effective source instead
+    of artificially inflating corroboration.
+  - Cross-Source Corroboration Index (`CSCI`):
+      CSCI = min(1.0, round(distinct_count / 3.0, 3))
+      criticality_gap = max(0.0, CCI - CSCI)
+
+--------------------------------------------------------------------------------
+TRACK J — ATOMIC SUB-CLAIM DECOMPOSITION (HALF-TRUTH ISOLATOR)
+  Registry Key : Track_J_Atomic_Subclaim_Decomposition
+  Module       : `app/retrieval/knowledge_base.py`
+                 (`SubClaimDecompositionEngine`)
+--------------------------------------------------------------------------------
+  - Protects date punctuation (e.g., `"December 10, 2026"`), then segments
+    compound claims across `;`, `.`, newline, and contrastive conjunctions
+    (`but`, `however`, `although`, `meanwhile`, `whereas`, `despite`, `while`)
+    into up to 8 atomic clauses (`>= 4` words).
+  - Evaluates each clause independently against Track D anomalies and Track F
+    archive evidence:
+      is_half_truth = (verified_count >= 1) AND (contradicted_count >= 1 OR
+                                                 sensational_count >= 1)
+  - When `is_half_truth = True`, routes verdict to `PARTIALLY_TRUE_MISLEADING`
+    / `MODERATE_RISK_HALF_TRUTH` and exposes verified vs. contested clauses in
+    both XAI certificates and Counterfactual Minimal-Edit explainability.
+
+--------------------------------------------------------------------------------
+TRACK K — ZERO-KNOWLEDGE EPISTEMIC TRIAD DISAMBIGUATOR
+  Registry Key : Track_K_Zero_Knowledge_Disambiguation
+  Module       : `app/retrieval/knowledge_base.py` (`ZeroKnowledgeDisambiguator`)
+--------------------------------------------------------------------------------
+Resolves zero-day claims absent from all external APIs or prior archives across
+3 axes (Physical Possibility, Criticality vs. Evidence Burden, Coercive
+Propagation Intent) into 6 explicit dispositions:
+  - `REJECT_PHYSICAL_IMPOSSIBILITY`      -> `FAKE`
+  - `QUARANTINE_ABSTRACT_CRITICAL_CLAIM` -> `UNCERTAIN_HIGH_RISK`
+  - `ALLOW_BENIGN_ABSTRACT_STATEMENT`    -> `UNCERTAIN_BENIGN`
+  - `STAGE_FUTURE_FORECAST_WATCH`        -> `TIME_CONTINGENT_FORECAST` (no ML fit)
+  - `BLOCK_ZERO_DAY_PANIC_HOAX`          -> `FAKE`
+  - `ALLOW_DEVELOPING_CITIZEN_REPORT`    -> `DEVELOPING_PLAUSIBLE`
+
+--------------------------------------------------------------------------------
+TRACK L — MULTIMODAL MEDIA FORENSICS & W3C CLAIMREVIEW
+  Registry Key : Track_L_Multimodal_Provenance
+  Modules      : `app/retrieval/knowledge_base.py` (`MultimodalForensicsEngine`),
+                 `app/utils/document_parser.py`
+--------------------------------------------------------------------------------
+Computes Image-Headline Congruence (`IHTC`), Metadata Integrity (`MIV`),
+checks `ela_score >= 0.48`, flags `editor_tamper_flag`, checks `64-bit dHash`
+against `flagged_phash_registry` for recycled hoax imagery, and emits W3C
+`Schema.org ClaimReview` JSON-LD (`/api/v1/news/{news_id}/claim-review`).
+
+--------------------------------------------------------------------------------
+TRACK M — ADVERSARIAL SANITIZER & INDIC PHONETIC CANONICALIZER
+  Registry Key : Track_M_Adversarial_Sanitization
+  Modules      : `app/retrieval/external_verifiers.py`
+                 (`AdversarialDefenseAnalyzer`),
+                 `app/retrieval/encoder.py` (`IndicPhoneticCanonicalizer`)
+--------------------------------------------------------------------------------
+Strips zero-width & BiDi stealth characters, maps Cyrillic/Greek homoglyphs to
+Latin equivalents, decodes leetspeak (`5 -> s`, `0 -> o`, etc.), neutralizes
+prompt-injection delimiters, and runs `IndicPhoneticCanonicalizer.canonicalize()`
+(normalizing Indian phonetic spelling evasions like `sarkaar -> sarkar`,
+`yojna -> yojana`, `aadhar -> aadhaar`, `khabr -> khabar`) + Soundex consonant
+skeleton hashing.
+
+--------------------------------------------------------------------------------
+TRACK N — STRUCTURED NER, SPO LINEAGE & WIKIDATA VERIFICATION
+  Registry Key : Track_N_NER_SPO_Lineage_Wikidata
+  Module       : `app/retrieval/external_verifiers.py`
+                 (`StructuredNERAndSPOEngine`)
+--------------------------------------------------------------------------------
+Extracts `ORG` (including Indian corporate suffixes: `Dairy`, `Foods`, `Bank`,
+`Industries`, `Motors`, `Pharma`, `Limited`, `Ltd`), `GPE` (Indian towns &
+regions), `PERSON`, `DATE_TIME`, and `QUANTITY`; derives Subject-Predicate-
+Object claim triples; flags unattributed quotes (`UNVERIFIED_OR_PHANTOM_QUOTE`);
+and optionally queries live Wikidata (`wbsearchentities`, 1h cache).
+
+--------------------------------------------------------------------------------
+TRACK O — LIVE METEOROLOGICAL TELEMETRY (OPEN-METEO & NOMINATIM)
+  Registry Key : Track_O_Meteorological_Telemetry
+  Module       : `app/retrieval/external_verifiers.py` (`LiveOpenMeteoVerifier`)
+--------------------------------------------------------------------------------
+When claims mention weather/rainfall/heatwave/temperature: geocodes Indian towns
+(`INDIA_CITY_COORDS` + Open-Meteo/Nominatim APIs), queries zero-key Open-Meteo
+live forecast & 24h precipitation (`weather_code >= 51`, `daily_precip_sum_mm`,
+`temperature_c`), corroborates matching local rain/temps (`risk = 0.14–0.30`),
+and flags `>= 18.0°C` deviations (`risk = 0.80`) or impossible decrees
+(`"government bans rainfall"` -> `risk = 0.96`).
+
+--------------------------------------------------------------------------------
+TRACK P — LIVE FACT-CHECK API & IFCN RSS REGISTRY
+  Registry Key : Track_P_FactCheck_API_Registry
+  Module       : `app/retrieval/external_verifiers.py` (`LiveFactCheckClient`)
+--------------------------------------------------------------------------------
+Layer A queries Google Fact Check Tools API (`factchecktools.googleapis.com/
+v1alpha1/claims:search`, `10 min` cache) when `GOOGLE_FACTCHECK_API_KEY` is set;
+Layer B runs $0 Google News RSS fact-check / PIB Fact Check / Alt News search,
+returning `factcheck_risk = 0.88` on debunk matches or `0.12` on verified checks.
+
+--------------------------------------------------------------------------------
+TRACK Q — LIVE NEWS WIRE, MARKET TELEMETRY & 3-SHINGLE SYNDICATION DEDUP
+  Registry Key : Track_Q_Wire_Market_Corroboration
+  Module       : `app/retrieval/external_verifiers.py`
+                 (`LiveNewsAndMarketCorroborationClient`)
+--------------------------------------------------------------------------------
+Queries live Google News India RSS feeds (`hl=en-IN&gl=IN`) and Yahoo Finance
+NSE (`.NS`) / BSE (`.BO`) quote & 5d chart endpoints, detects market percentage
+absurdities (`claimed >= 60%` vs `< 15%` actual move -> `risk = 0.82`), and
+runs `deduplicate_syndicated_sources` (`3-shingle` Jaccard `> 0.82` collapse
+excluding Tier-1 independent wires).
+
+--------------------------------------------------------------------------------
+TRACK R — WEBSITE DIFFUSION VELOCITY & DEVICE FINGERPRINT TRACKER
+  Registry Key : Track_R_Website_Diffusion_Velocity
+  Module       : `app/retrieval/external_verifiers.py` (`WebsitePropagationTracker`)
+--------------------------------------------------------------------------------
+Computes organic in-memory platform diffusion metrics across views, duplicates,
+shares, and user flags without per-inference SQL scans:
+  interaction_mass M = duplicate_count + 1.5 * share_count + 2.0 * flag_count + 0.05 * view_count
+  velocity dM/dt     = M / max(elapsed_minutes, 1.0)
+  risk_boost         <= 0.35
+Classifies anonymized UA device categories (`Desktop`, `Mobile`, `API Client`).
+Every tracked trace is stored indexed by `news_id`/`sample_id` and wiped cleanly
+during exact unlearning (`propagation_and_platform_traces` verification).
+
+--------------------------------------------------------------------------------
+TRACK S — MULTILINGUAL & CODE-SWITCHED REGIONAL SCRIPT GROUNDING
+  Registry Key : Track_S_Multilingual_Regional_Grounding
+  Module       : `app/retrieval/encoder.py` (`MultilingualRegionalEncoder`)
+--------------------------------------------------------------------------------
+Performs Unicode script detection (`English`, `Hindi (Devanagari)`, `Telugu`,
+`Tamil`, `Hinglish`), Indic phonetic canonicalization, script Z-score quantile
+alignment, and `524d` feature tensor assembly (detailed in Chapter 2).
+
+--------------------------------------------------------------------------------
+TRACK T — EPISTEMIC DISPERSION, CALIBRATION (ECE) & COUNTERFACTUAL EXPLAINER
+  Registry Key : Track_T_Epistemic_Calibration_ECE
+  Modules      : `app/retrieval/knowledge_base.py` (`EpistemicCalibrationEngine`),
+                 `app/models/fusion.py` (`EnsembleFusionLayer`)
+--------------------------------------------------------------------------------
+Measures epistemic dispersion across active LoRA shards (`active_shard_std`),
+computes calibrated uncertainty intervals, `ECE`, `Brier Score`, and generates
+minimal-edit counterfactual explanations (detailed in Chapter 4).
+
+--------------------------------------------------------------------------------
+TRACK U — GEMINI ANALYST FORENSIC SYNTHESIS
+  Registry Key : Track_U_Gemini_Analyst_Synthesis
+  Module       : `app/retrieval/external_verifiers.py` (`GeminiFactSynthesisClient`)
+--------------------------------------------------------------------------------
+Generates a concise 2-sentence grounded verification summary via Google Gemini
+(`gemini-3-flash-preview` / `gemini-flash-latest` fallback cascade) explicitly
+anchored to the verified current IST clock (`Asia/Kolkata`) and telemetry
+evidence snippets, preventing false "future date" LLM hallucinations on 2026
+breaking stories. Falls back cleanly offline to structured deterministic XAI.
+
+================================================================================
+CHAPTER 4: 5-PILLAR LOG-ODDS BAYESIAN MoE FUSION, CALIBRATION & XAI
+================================================================================
+
+Implemented in `EnsembleFusionLayer.fuse()` (`app/models/fusion.py`).
+
+4.1 CONTEXT-GATED PILLAR WEIGHTS & CONTENT MoE
+--------------------------------------------------------------------------------
+The 21 tracks feed five normalized risk pillars in `(0.0, 1.0)`:
+  P1 `s_content`     (Stylometric + Cholesky + DaRE-RF + SIFT-LoRA)
+  P2 `s_context`     (Historical Graph + Entity Specificity + Quote/NER Lineage)
+  P3 `s_knowledge`   (Vector Evidence + Internal Archive + Live FactCheck/Wire)
+  P4 `s_propagation` (Coercive Virality + Website Diffusion dM/dt)
+  P5 `s_source`      (Source Accreditation + Regulatory Register)
+
+Dynamic Regime Gate (`evidence_anchored` when Track F, Track P, Track O,
+Track Q, or vector debunk matches trigger; else `zero_shot_context`):
+  - Evidence-Anchored Weights : w = [0.35, 0.20, 0.20, 0.15, 0.10]
+  - Zero-Shot Context Weights : w = [0.30, 0.25, 0.20, 0.15, 0.10]
+
+Within `P1 Content`, Context-Gated MoE mixes Track A1 (LoRA), A2 (Cholesky-524d),
+and A3 (DaRE-RF 140d):
+  - Calm Non-Sensational Regime (`sensational_cues == 0` & low arousal):
+      s_content_moe = 0.22 * s_style + 0.33 * dare_prob + 0.45 * chol_prob
+  - Manipulative / Hoax-Cue Regime:
+      s_content_moe = 0.45 * s_style + 0.30 * dare_prob + 0.25 * chol_prob
+
+4.2 LOG-ODDS BAYESIAN POOLING EQUATION
+--------------------------------------------------------------------------------
+Each pillar score `p_i` is clipped to `[0.015, 0.985]` and converted to logit:
+  logit(p_i) = ln( p_i / (1 - p_i) )
+  L_pool     = sum_{i=1..5} w_i * logit(p_i)
+  P_pool     = 1 / (1 + exp(-clip(L_pool, -10, 10)))
+
+Additive Forensic Scalar Adjustments (`adj_delta`) capture orthogonal signals:
+  + 0.14  if Adversarial obfuscation detected (Track M)
+  + 0.09  if Unverified phantom quote detected (Track N)
+  + 0.10  if Headline-Body Stance clickbait divergence (`stance_risk >= 0.72`)
+  + 0.08  if `HSDI >= 0.70`
+  + 0.05  if Multimodal incongruence (`IHTC <= 0.65`)
+  + propagation_boost + vagueness_penalty
+  P_bayes = P_pool + adj_delta
+
+4.3 DETERMINISTIC HARD VETO & CORROBORATION OVERRIDES
+--------------------------------------------------------------------------------
+Probability pooling NEVER dilutes verified physical impossibilities or
+authoritative real-time corroboration:
+  - Hard Impossibility Vetoes:
+      * Track D quantitative anomaly       -> floor `>= max(0.88, s_quant)`
+      * Track K `REJECT_PHYSICAL_IMPOSSIBILITY` -> floor `>= 0.90`
+      * Track K `BLOCK_ZERO_DAY_PANIC_HOAX`     -> floor `>= 0.88`
+      * Track L image tamper (`ELA >= 0.48` or `editor_tamper_flag`) -> `+boost`
+      * Track O weather impossibility           -> floor `>= 0.88`
+      * Track P IFCN debunk (`>= 0.75`)         -> floor `>= 0.88`
+  - Protective Real-World Grounding Caps:
+      * Benign abstract statement (`ALLOW_BENIGN_ABSTRACT_STATEMENT`) -> cap `<= 0.42`
+      * Calm unemotional local citizen/entity report with zero coercions ->
+        bounded `<= 0.24` (preventing regional towns like Nadergul or corporate
+        filings like Dodla Dairy from false high-fake classification)
+      * Multi-source Wire/Open-Meteo/Yahoo Market/CSCI corroboration ->
+        capped cleanly at `<= 0.10–0.16`
+      * Verified Partial/Half-Truth (`is_half_truth = True`) -> floor `>= 0.44`
+  - Final Bounded Risk Probability: `fake_probability = clip(P, 0.01, 0.99)`.
+
+4.4 RISK BANDS & CALIBRATION METRICS (TRACK T)
+--------------------------------------------------------------------------------
+  Risk Band                 Trigger Condition              Verdict Label
+  ------------------------  -----------------------------  ---------------------------
+  FUTURE_FORECAST_WATCH     Track D/K future projection    TIME_CONTINGENT_FORECAST
+                            (no coercive hoax)
+  MODERATE_RISK_HALF_TRUTH  Track J `is_half_truth=True`   PARTIALLY_TRUE_MISLEADING
+                            (and `P_fake < 0.70`)
+  HIGH_RISK_FAKE            `P_fake >= 0.70` (`config`)    FAKE
+  LOW_RISK_FACTUAL          `P_fake <= 0.30` (`config`)    REAL
+  MODERATE_RISK             `0.30 < P_fake < 0.70`         LIKELY_FAKE (`>=0.52`) /
+                                                           DEVELOPING_STORY (`<0.52`)
+
+  Calibration Equations (`fusion.py`):
+    ECE_article   = round(min(0.25, 0.04 + 0.20 * active_shard_std), 4)
+    Brier_article = round((fake_probability - round(fake_probability)) ** 2, 4)
+  Computing `active_shard_std` across active SIFT-merged slices ensures exact
+  unlearning never artificially spikes uncertainty dispersion (`sigma_shards`)
+  into false `PENDING_ADMIN_REVIEW` routing.
+
+4.5 COUNTERFACTUAL MINIMAL-EDIT EXPLAINER
+--------------------------------------------------------------------------------
+Grounded in Wachter et al. (2018), `EnsembleFusionLayer` inspects Track J
+contradicted clauses, Track D quantitative anomalies, Track E coercive forwarding
+triggers, Track M adversarial obfuscations, and Track H headline discrepancies to
+synthesize actionable `counterfactual_explainer` hints — identifying the exact
+minimal claim/phrase removal or attribution fix needed to shift `P_fake < 0.30`.
+
+================================================================================
+CHAPTER 5: EXACT MACHINE UNLEARNING SUITE, MODELS MUTATED & PROVENANCE
+================================================================================
+
+5.1 MODEL MUTABILITY & PROVING ZERO INFLUENCE REMAINS
+--------------------------------------------------------------------------------
+To prove mathematically and empirically that an unlearned news article leaves
+ZERO influence in the platform while sibling articles remain completely
+undisturbed, Smriti Shuddhi partitions its AI stack cleanly:
+
+  (A) IMMUTABLE FOUNDATION TRUNKS (Zero Article Memorization Ever):
+      - `FrozenDebertaBackbone` (`microsoft/deberta-v3-xsmall`, `requires_grad=False`)
+      - `MultilingualRegionalEncoder` (`BAAI/bge` / deterministic hash projection)
+      - Frozen TF-IDF Vocabulary & `idf_` vector (`_tfidf_frozen = True`)
+      Citizen news submissions NEVER trigger gradient updates into these
+      shared language encoders.
+
+  (B) MUTABLE DOWNSTREAM MODELS & STORES (Mutated Only on Verified/Confidence-Gated
+      Enrollment — Completely Purged on Exact Unlearning):
+      When an article is enrolled via `online_learn_article()` (`PUBLISHED`
+      `label=0` or high-confidence fake `p_fake >= 0.78` `label=1`; NEVER
+      `FUTURE_WATCH` or provisional `HALF_TRUTH`), its state enters 6 ML engines
+      and 4 non-parametric persistence stores, forming the **8 Verification Stores**:
+        1. `database_news_table`           : PostgreSQL / SQLite `news` rows
+        2. `database_training_samples`     : `training_samples` partition index
+        3. `sisa_disk_shards_csv`          : `shard_X.csv`, `shard_models`,
+                                             `purged_ids.json`, `purged_title_hashes.json`
+        4. `svm_hessian_matrix`            : Legacy `DecrementalClosedFormSVMEngine`
+                                             `H^-1`, `weights`, `X_matrix` & `Baseline`
+        5. `vector_store_qdrant_pgvector`  : Qdrant HNSW points + `ERASE` quantized buckets
+        6. `cache_and_knowledge_graph`     : Redis/`LocalMemoryCache` SHA-256 keys +
+                                             NetworkX `DiGraph` SPO edges (`sample_id`)
+        7. `feature_level_524d_140d_and_media` : `CholeskyExactStreamEngine` (`R`, `C`, `w`,
+                                             `X_matrix`, Platt), `DaRERandomForestEngine`
+                                             (`X_140`, leaf histograms), `S3T` tail
+                                             micro-slice heads, `ModularLoRA` delta `B`,
+                                             & visual `flagged_phash_registry`
+        8. `propagation_and_platform_traces`: `WebsitePropagationTracker` share, flag,
+                                             view & UA device-class histories.
+
+  (C) ZERO COLLATERAL DELETION PROOF (`sibling_preservation_proof`):
+      All deletions (`_hard_delete_target_from_all_stores`,
+      `QdrantVectorStore.remove_evidence_by_identifier`, `TemporalGraphEngine.
+      purge_article`, and exact ML matrix/slice filters) match strictly by exact
+      `news_id`, `sample_id`, or normalized SHA-256 title hash when IDs are
+      known, proving `retained_other_articles_before == retained_other_articles_after`
+      and `zero_collateral_deletions = True`.
+
+5.2 GATE 0: BYZANTINE UNLEARNING POISONING GUARD (`app/unlearning/engine.py`)
+--------------------------------------------------------------------------------
+Before any live unlearning transaction commits:
+  1. Tier-1 Official Anchor Lock: Checks whether the article source belongs to
+     `TIER1_ANCHOR_SOURCES` (`pib`, `press information bureau`, `rbi`, `reserve
+     bank`, `isro`, `eci`, `election commission`, `reuters`, `associated press`,
+     `ap news`, `afp`, `imd`). Blocks unauthorized erasure unless `force_override=True`.
+  2. `< 0.5 ms` Cholesky Boundary Shift Preview (`preview_unlearn_shift`):
+     Computes exact closed-form single-item delta `||w_u - w||_2` non-destructively
+     via forward/backward solves on cached `R` BEFORE mutating state.
+     Anomalous shifts exceeding boundary threshold (`||w_u - w||_2 > 0.85`)
+     flag `BLOCKED_ADMIN_AUDIT_HOLD` unless explicitly overridden by Admin.
+
+5.3 THE 6 NON-DUPLICATE EXACT UNLEARNING ALGORITHMS (`algorithms.py`)
+--------------------------------------------------------------------------------
+All 6 strategies share identical pre-unlearn corpus baselines (`7,876` train /
+`400` test rows in default benchmark) with zero duplicated algorithms
+(`algorithm_6_proposed_hybrid` resolves to `algorithm_4_hybrid` via `STRATEGY_ALIASES`).
+
+  ------------------------------------------------------------------------------
+  1. `baseline_retrain` — Baseline: Full Retraining from Scratch
+     Structural Family : Gold Standard Naive Reference
+     Time Complexity   : O(N * epochs)
+  ------------------------------------------------------------------------------
+  Drops target row(s) `D_f` from the frozen corpus dataframe, preserves frozen
+  static TF-IDF `idf_` (`_tfidf_frozen = True`), and refits LogisticRegression
+  weights across `D \ D_f` from scratch. Serves as the ground-truth `L2 = 0.0`
+  and `KL = 0.0` calibration reference.
+
+  ------------------------------------------------------------------------------
+  2. `algorithm_1_sisa` — Algorithm 1: S3T Micro-Slice SISA (K=5 x S=10)
+     Structural Family : Data-Partitioning Family (`SISADataPartitioningEngine`)
+     Time Complexity   : O((N / (K * S)) * epochs) ~ O(0.02 * N) tail-slice cost
+  ------------------------------------------------------------------------------
+  - Deterministic Partition Routing (`_route_shard_slice`):
+      h = SHA-256(sample_id)
+      shard k = int(h[0:8], 16) mod 5        (K = 5 independent shards)
+      slice s = 9                            if sample_id starts with SYN_LIVE_/
+                                             SYN_U_/CLONE_/LIVE_ (tail 2% slice)
+              = int(h[8:16], 16) mod 9       for historical training items
+  - Ensembles active slice logistic heads weighted by slice sample count
+    inside each shard and averaged equally across the 5 shards.
+  - Unlearning: Deletes `D_f` strictly from impacted `(k, s)` micro-slice(s)
+    and retrains ONLY those touched micro-slice heads. Sibling shards and all
+    untouched slices retain 0.00% parameter drift.
+
+  ------------------------------------------------------------------------------
+  3. `algorithm_2_svm` — Algorithm 2: Exact Cholesky-524d / Block-Woodbury
+     Structural Family : Exact Closed-Form Algebraic (`CholeskyExactStreamEngine`)
+     Time Complexity   : O(d^2) for m = 1  |  O(m * d^2) for m > 1  (d = 524)
+  ------------------------------------------------------------------------------
+  Operates in IEEE FP64 RAM over the unified `524d` feature tensor (stored on
+  disk in FP16 `emb_cache_524d_*.npz`):
+  - Objective (L2-Regularized Least-Squares / Ridge):
+      w* = argmin_w ||X w - y||_2^2 + lambda ||w||_2^2   (lambda = 1.0, y in {-1,+1})
+      Normal equations: H w = C,  where H = X^T X + lambda I_524,  C = X^T y.
+      Cholesky Factorization: H = R^T R (upper-triangular R in R^(524x524)).
+  - Case A — Single-Article Streaming (`m = 1`): Exact Rank-1 `cholupdate`:
+      * Online Addition (`cholupdate_plus`): Updates R' such that
+        (R')^T R' = R^T R + x x^T via 524 orthogonal Givens rotations `c, s`,
+        with C <- C + x y.
+      * Exact Removal (`cholupdate_minus`): Hyperbolic Givens downdate `R'`
+        such that (R')^T R' = R^T R - x x^T (`p = sqrt(x_k^2 - ...)` under
+        SPD positivity check `r_kk > |x_k|`), with fallback exact rebuild if
+        ill-conditioned, plus C <- C - x y.
+      * Weight Recovery via Two Triangular Solves (`scipy.linalg.solve_triangular`):
+          Solve R^T z = C  (forward substitution, `trans='T'`)
+          Solve R w   = z  (backward substitution, `trans='N'`)
+  - Case B — Batch Campaign Purge (`m > 1`): Single-Step Block-Woodbury (`BLOCK_WOODBURY`):
+      Let `P = H^-1 = R^-1 (R^T)^-1`, forget batch `X_f in R^(m x 524)`,
+      labels `Y_f in R^m`:
+        A   = X_f P                                   (m x 524)
+        M   = I_m - A X_f^T                           (m x m)
+        P_u = P + A^T inv(M) A                        (524 x 524 exact downdated inverse)
+        C_u = C - X_f^T Y_f
+        w_u = P_u C_u
+      Refresh upper-triangular Cholesky `R_u` from `X_keep^T X_keep + lambda I`.
+  - Exact Posterior Calibration Reset:
+      Refits Platt logistic parameters `(platt_a, platt_b)` strictly on
+      retained matrix `X_keep @ w_u` (`D \ D_f`) so not even scalar
+      temperature calibration remembers `D_f`.
+  - Guaranteed Exactness: `||w_u - w_gold_retrain||_2 < 10^-14`, Cosine weight
+    similarity = `1.0000000000`.
+  - Exact Atomic Label Flip (`label_flip_exact`):
+      When a `DEVELOPING_STORY` resolves (`y_old -> y_new`), flips weight sign
+      atomically in `O(d^2)` (< 4 ms) without re-inverting the Hessian:
+        C <- C + (y_new - y_old) * x_i ; solve R^T R w = C.
+
+  ------------------------------------------------------------------------------
+  4. `algorithm_3_lora` — Algorithm 3: SIFT-Mask Modular LoRA (r=8)
+     Structural Family : Parameter-Efficient Sub-Slice Masking (Base W_0 Frozen)
+     Time Complexity   : O(1) delta zero + SIFT-Mask sign-consensus merge
+  ------------------------------------------------------------------------------
+  - Maintains `W_0` strictly frozen plus domain-hash isolated Rank-8 adapters
+    `Delta_W = (alpha / r) * (B @ A)` (`r=8, alpha=16`).
+  - Resolves target `(domain, sample_id % n_slices)` key across 32 domain-slice
+    modules (`finance`, `tech`, `health`, `sports`, `entertainment`, `world`,
+    `politics`, `general` x 4 slices), zeros targeted `B` and `bias` without
+    touching frozen `W_0`, saves disabled mask state, and invokes
+    `lora_sisa_engine.rebuild_sift_merged_adapter()` so Track A retains a
+    single merged `1x` inference pass without sibling dispersion distortion.
+
+  ------------------------------------------------------------------------------
+  5. `algorithm_5_dare_forest` — Algorithm 5: DaRE-RF Exact Forensic Forest (140d)
+     Structural Family : Data Removal-Enabled Tree Pruning (`DaRERandomForestEngine`)
+     Time Complexity   : O(log N) crossed subtree rebuild
+  ------------------------------------------------------------------------------
+  - Operates on the non-linear `140d` forensic+epistemic subspace (`X_524[:, 384:]`).
+  - Each decision tree (`n_trees=10`, `max_depth=4`) caches the exact training
+    sample index set `node["indices"]` at every internal node and leaf.
+  - On unlearning index set `D_f`, traverses only nodes containing indices in
+    `D_f` (`crossed`):
+      * Uncrossed nodes & subtrees: skipped identically (`0.0` drift).
+      * Crossed leaf: drops deleted indices and recomputes exact Laplace
+        probability `(n_pos + 1) / (n + 2)`.
+      * Crossed internal node: drops deleted indices; rebuilds child subtree
+        via exact Gini median split ONLY if child empties or `removed_frac >= 0.05`.
+
+  ------------------------------------------------------------------------------
+  6. `algorithm_4_hybrid` — Algorithm 4: Unified Master Hybrid Protocol
+     (Default Live AUTO_BEST Engine — Backward-Compatible Alias: `algorithm_6_proposed_hybrid`)
+     Structural Family : Multi-Store Atomic Cascade + Exact Ensemble + Merkle Audit
+     Time Complexity   : O(0.02*N + d^2 + log N) + ERASE O(1)
+  ------------------------------------------------------------------------------
+  Executes complete full-stack erasure across all platform representations:
+    Phase 1 (Non-Parametric Purge): Evicts SHA-256 Redis/`LocalMemoryCache`
+      keys, removes points from Qdrant HNSW + updates `ERASE` cluster buckets in
+      `O(1)`, prunes `sample_id` edges from NetworkX `DiGraph`, removes rows from
+      SQLite/Supabase & shard CSVs, records tombstones (`purged_sample_ids`,
+      `purged_title_hashes`), clears `flagged_phash_registry` & propagation logs.
+    Phase 2 (Exact Parametric Unlearning): Executes `algorithm_1_sisa` (`S3T` tail
+      slice) + `algorithm_2_svm` (`Cholesky-524d` Rank-1 / `Block-Woodbury`) +
+      Legacy SVM check + `algorithm_5_dare_forest` (`140d` subtree prune) +
+      `algorithm_3_lora` (`SIFT-Mask` merge) + `UnlearningEngine` PyTorch LoRA
+      shard retrain (`engine.py` 6-step sequence) + `force=True` FP16/FP64
+      state bundle flush.
+    Phase 3 (Exactness & Merkle Gate): Verifies `||w_u - w_gold||_2 < 10^-14`,
+      Rank-MIA AUC ~ 0.50, `8-Store Zero-Trace`, `Sibling Preservation Proof`,
+      and issues SHA-256 Sparse Merkle Exclusion Proof (`merkle_audit.py`).
+
+5.4 LIVE MODE vs. 6-CLONE RESEARCH COMPARATIVE LAB
+--------------------------------------------------------------------------------
+  Mode                       Behavior & Scientific Purpose
+  -------------------------  ---------------------------------------------------
+  Live Mode (`AUTO_BEST`)    Pre-flight selector `analyze_article_unlearning_suitability`
+  `execute_fast_live()`      computes non-mutating Cholesky leverage, parameter
+                             shift preview `||w_u - w||_2`, S3T target slice size,
+                             and routes to the live strategy (`algorithm_4_hybrid`
+                             for complete multi-store erasure). Executes ONCE on
+                             live weights, updates all 8 stores cleanly, NEVER
+                             fakes unexecuted comparison rows, and renders each
+                             phase inside `#liveChosenProcessCard`.
+
+  Research Demo Mode         Creates 6 isolated `copy.deepcopy()` model sandboxes
+  `ResearchDemoSandboxManager` (`prepare_sandbox`) pre-enrolled with identical
+                             clones of the chosen target article. Runs all 6
+                             distinct algorithms (`run_all_separately` or custom
+                             manual subset `run_selected_algorithms`) from the
+                             exact same initial weight geometry so researchers
+                             can compare genuine runtime, `L2` drift, `D_KL`,
+                             Rank-MIA, Retain F1 delta, and per-clone
+                             `probe_memory` (`0.0000%` residual) with ZERO
+                             mutation to live production news or live AI weights.
+
+================================================================================
+CHAPTER 6: FOUR-PILLAR VERIFICATION METRICS, PROOFS & MERKLE LEDGER
+================================================================================
+
+Implemented across `compute_pillar1_evaluation_suite()`, `_compute_cls_metrics()`,
+`_compute_calibration_metrics()`, `_compute_kl_and_tvd()`, `_compute_empirical_mia_score()`,
+and `_compute_cost_size_profile()` in `app/unlearning/algorithms.py`, plus
+`_run_zero_trace_verification()` and `_compute_model_probe()` in `app/main.py`,
+and `SparseMerkleAuditLedger` in `app/unlearning/merkle_audit.py`.
+
+6.1 PILLAR 1: FAKE NEWS DETECTION & CALIBRATION EVIDENCE
+--------------------------------------------------------------------------------
+Evaluated on held-out corpus (`test_df`, default `N = 400`) & live 21-track logs:
+  - Accuracy               = (TP + TN) / (TP + TN + FP + FN)
+  - Precision / Recall     = TP / (TP + FP),   TP / (TP + FN)
+  - Macro-F1 / Weighted-F1 = class-balanced harmonic mean of Precision & Recall
+  - ROC-AUC / PR-AUC       = `roc_auc_score` & `average_precision_score`
+  - Matthews Correlation   = `matthews_corrcoef` in [-1, +1]
+  - Cohen's Kappa (kappa)  = `cohen_kappa_score` (agreement beyond chance)
+  - 10-Bin ECE             = sum_{m=1..10} (|B_m|/N) * |acc(B_m) - conf(B_m)|
+  - Maximum Cal. Error MCE = max_m |acc(B_m) - conf(B_m)|
+  - Brier Score (BS)       = (1/N) sum_{i=1..N} (P_i - y_i)^2
+  - Log-Loss (BCE)         = -(1/N) sum [y_i log(P_i) + (1 - y_i) log(1 - P_i)]
+  - Counterfactual Minimum Edit & 5-Pillar Attribution logged per article.
+
+6.2 PILLAR 2: EXACT UNLEARNING COMPLETENESS PROOFS
+--------------------------------------------------------------------------------
+Proves removed dataset `D_f` is mathematically indistinguishable from unseen data:
+
+  Metric                     Formula / Engine Measurement           Target Proof
+  -------------------------  -------------------------------------  --------------
+  L2 Weight Distance         ||w_unlearned - w_gold_retrain||_2     < 10^-14 (Cholesky/Woodbury)
+  Cosine Weight Similarity   (w_u . w_gold) / (||w_u|| ||w_gold||)  1.0000000000
+  Output KL Divergence       D_KL(P_u(y|x_f) || P_gold(y|x_f))      < 10^-12
+  Total Variation Dist. TVD  |P_u(y=1|x_f) - P_gold(y=1|x_f)|       < 10^-12
+  Prediction Parity          |P_u(x_f) - P_gold(x_f)|               ~ 0.000000
+  Empirical Rank-MIA AUC     Wilcoxon-Mann-Whitney rank AUC         0.50 +/- 0.02
+                             comparing max(P, 1-P) on D_f vs
+                             unseen test_probs[:300] (m >= 5 ROC,
+                             m < 5 exact pairwise U-statistic;
+                             advantage = 2 * |AUC - 0.50|)
+  Canary Binary Log-Loss     -(y log P + (1-y) log(1-P)) on D_f     Matches unseen baseline
+  Zero Cross-Track Ghost     8-Store audit (`database_news_table`,  0 hits across
+  Recall                     `training_samples`, `sisa_disk`,       all 8 stores
+                             `svm_hessian`, `qdrant_pgvector`,
+                             `cache_kg`, `524d_140d_media`,
+                             `propagation_traces`)
+
+  EXACT PROBE TRUNCATION FIX & PERCENTAGE SCALING (`app/main.py`):
+  When probing residual memory via `POST /api/v1/admin/model-probe` (even on
+  long or slightly shortened headline inputs), vector-store / baseline / SISA /
+  SVM / Cholesky / DaRE purge matching checks normalized full-title hashes AND
+  self-heals stale SVM/Baseline indices if any unlearned row remains, guaranteeing
+  unlearned headlines return `0.0000%` residual influence (`ZERO_RESIDUAL_MEMORIZATION`)
+  rather than partial substring leakage (such as spurious `1.0000%` artifacts).
+
+6.3 PILLAR 3: RETAINED UTILITY PARITY & COMPUTATIONAL EFFICIENCY
+--------------------------------------------------------------------------------
+  - Retain Utility Delta  : Acc_after(D_test) - Acc_before(D_test) ~ 0.0000
+  - Retain F1 Delta (%)   : `round((f1_after - f1_before) * 100.0, 4)`
+  - Calibration Stability : `delta_ece = |ECE_after - ECE_before|` < 0.005
+  - Speedup Ratio         : `T_baseline / max(T_algo, 0.01)`
+  - Compute Cost Ratio %  : `0.70 * (T_algo/T_base)*100 + 0.30 * params_modified_pct`
+  - Hybrid Efficiency     : Weighted synthesis over Utility Parity (0.34),
+                            Privacy `1 - 2|MIA - 0.5|` (0.24), Cost Saving
+                            (0.18), State Compactness (0.14), and Store Coverage
+                            (0.10, `cov=1.00` for `algorithm_4_hybrid`), capped
+                            at `99.5`.
+
+6.4 PILLAR 4: CRYPTOGRAPHIC SPARSE MERKLE EXCLUSION LEDGER (`merkle_audit.py`)
+--------------------------------------------------------------------------------
+`SparseMerkleAuditLedger` maintains deterministic SHA-256 leaf digests over active
+enrolled `sample_id -> leaf_sha256(524d_tensor || label)`:
+  - Builds sorted binary Merkle tree (`hashlib.sha256(left || right)`) before
+    and after deletion, handling odd node counts via sibling duplication.
+  - Emits JSON exclusion receipt on every purge:
+      * `compliance_standard`        : `DPDP_ACT_2023_GDPR_ART17`
+      * `pre_unlearn_merkle_root`    : Root hash prior to removal
+      * `post_unlearn_merkle_root`   : Root hash after removal (`pre != post`)
+      * `model_state_sha256`         : Digest of post-purge `R` weights, SIFT
+                                       mask, and DaRE leaf histograms
+      * `active_leaf_count_before/after` : Decremented strictly by `len(deleted)`
+      * `exclusion_verified`         : `SparseMerkleAuditLedger.verify_exclusion()`
+                                       confirming target key absent in post-root.
+
+================================================================================
+CHAPTER 7: NETWORK SECURITY, ZERO-EGRESS ENGINEERING & AUTOMATION
+================================================================================
+
+7.1 PLATFORM & CYBERSECURITY HARDENING (`app/main.py`, `news_feed.py`, `engine.py`)
+--------------------------------------------------------------------------------
+  - SSRF Defense (`_assert_safe_public_url`): Resolves DNS A/AAAA records prior
+    to outbound fetches inside `/api/v1/news/extract-url`, blocking loopback,
+    RFC1918 private networks, link-local ranges, multicast addresses, and cloud
+    metadata endpoints (`169.254.169.254`, `metadata.google.internal`).
+  - HTTP Security Headers Middleware: Enforces `X-Frame-Options: DENY`,
+    `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`,
+    `Permissions-Policy`, and `Referrer-Policy` across FastAPI & Cloudflare Edge.
+  - Sliding-Window Rate Limiter: Caps heavy POST inference/unlearning routes
+    at `120 req/min/IP` (`HTTP 429 Too Many Requests`).
+  - Prompt-Injection & Homoglyph Quarantine: Track M neutralizes hidden
+    BiDi/zero-width exploits, Cyrillic/Greek spoofing, and LLM jailbreak markers
+    before downstream synthesis.
+  - Byzantine Anchor Lock & Tombstone Firewall: Tier-1 official anchors (`PIB`,
+    `RBI`, `ISRO`, `ECI`, `Reuters`, `AP`, `AFP`, `IMD`) cannot be poisoned into
+    erasure (`force_override=False` blocked; boundary shift `> 0.85` routed to
+    `ADMIN_AUDIT_HOLD`). Once purged, SHA-256 title hashes (`purged_title_hashes`)
+    and `purged_sample_ids` prevent RSS sync loops from re-ingesting retracted fake
+    campaigns unless explicitly cleared by `restore_unlearned_article()`.
+
+7.2 SUPABASE FREE-TIER ZERO-EGRESS SHIELD & FAILOVER (`supabase_adapter.py`, `db.py`)
+--------------------------------------------------------------------------------
+Engineered to remain well below Supabase's 5 GB monthly egress quota and Google
+Cloud Run 1 GiB/2 GiB free limits:
+  1. SQL Column Projection Pushdown (`FEED_PROJECTION`): Feed & submission
+     queries select `LEFT(text, 280) AS text` inside PostgreSQL rather than
+     streaming multi-kilobyte document bodies or XAI blobs on feed loads.
+  2. Write-Invalidated In-Memory Caches: `_QUEUE_CACHE` (120s), `_WIRE_CACHE`
+     (300s), `_EXPLORER_CACHE` (120s), `_LEDGER_CACHE` (180s), and
+     `_BENCHMARK_CACHE` (300s) serve dashboard polling from RAM and reset
+     immediately via `_invalidate_api_caches()` on any write.
+  3. Aggregated Single-Roundtrip Telemetry (`get_telemetry_counts()`): Replaces
+     11 separate `COUNT(*)` roundtrips with two compact filtered SQL queries.
+  4. Passive View Suppression & Slim Ledger Rows: Passive modal views update
+     memory telemetry without triggering SQL `UPDATE news` writes when using
+     Supabase; `unlearning_ledger` rows store `results: []` in SQL (~95% row
+     size reduction).
+  5. Remote Vector & Boot Optimization: `SKIP_SCHEMA_INIT_ON_BOOT=true`,
+     `ENABLE_BACKGROUND_SYNC=false`, `SYNC_PGVECTOR_ON_BOOT=false`,
+     `USE_PGVECTOR_REMOTE_QUERY=false`. All HNSW cosine search runs in-process
+     at zero network egress.
+  6. Cloudflare Edge Cache & Proxy (`cloudflare/src/index.ts`): Static assets
+     cached with `max-age=3600`; public `/api/v1/news` and `/api/v1/health`
+     edge-cached with `s-maxage=45, stale-while-revalidate=120`.
+  7. Instant Failover Circuit Breaker (`ResilientDBRouter` in `db.py`): Any
+     Supabase pause, quota limit, billing error, or socket timeout triggers
+     automatic zero-downtime routing to local persistent SQLite WAL
+     (`data/smritishuddhi.db`), toggleable directly via `USE_LOCAL_DB_ONLY=true`.
+  8. 3-Day GitHub Actions Keepalive & Audit Cron
+     (`.github/workflows/supabase-keepalive.yml`): Pings Cloud Run & Cloudflare
+     `/api/v1/health` and invokes `/api/v1/admin/audit-existing-news?limit=8`
+     every 3 days at 06:00 UTC.
+
+7.3 VERIFIED AUTOMATED EXACTNESS & ARCHITECTURE TEST SUITE
+--------------------------------------------------------------------------------
+Verified via `python tests/test_unlearning_exactness.py` (13 test functions,
+exit code 0, `ALL_EXACTNESS_AND_ARCHITECTURE_TESTS_PASSED`):
+  - `test_unified_524d_tensor_and_indic_phonetic`
+  - `test_single_and_batch_cholesky_woodbury_exactness` (`m=1` Cholesky &
+    `m=50` Block-Woodbury both verified at `l2_drift < 1e-13` + <25ms flip)
+  - `test_dare_forest_and_merkle_exclusion`
+  - `test_zero_ghost_recall_qdrant_erase_and_networkx_graph`
+  - `test_byzantine_guard_and_inference_routing`
+  - `test_fp16_cache_proposed_hybrid_and_ram`
+  - `test_official_corporate_document_accuracy`
+  - `test_zero_egress_propagation_and_document_title`
+  - `test_unlearned_history_archive_and_restore`
+  - `test_submissions_dynamic_count_edit_reverify_and_multidomain`
+  - `test_transparency_no_duplicates_and_real_pipeline`
+  - `test_provisional_24h_publishing_and_admin_sla`
+  - `test_probe_truncation_leak_fix_7d_history_and_research_probe` (verified
+    0.0% residual probe across all 6 clones & 7-day history expiry)
+
+================================================================================
+CHAPTER 8: VERIFIED RESEARCH BIBLIOGRAPHY & STANDARDS (46 REFERENCES)
+================================================================================
+Every citation below was independently verified during documentation assembly
+against IEEE Xplore, ACM Digital Library, PMLR, OpenReview, NeurIPS, Science,
+NDSS, IACR ePrint, arXiv, and statutory registries.
+
+--- GROUP A: FOUNDATIONAL & EXACT MACHINE UNLEARNING ---------------------------
+
+[1] Cao, Y., & Yang, J. (2015).
+    "Towards Making Systems Forget with Machine Unlearning."
+    Proceedings of the 2015 IEEE Symposium on Security and Privacy (SP), pp. 463-480.
+    DOI: https://doi.org/10.1109/SP.2015.35
+    IEEE Xplore: https://ieeexplore.ieee.org/document/7163077
+    Relevance: Seminal formalization of machine unlearning via data lineage and
+    summation-form reformulation, motivating Smriti Shuddhi's Cross-Store Purge
+    and additive Normal Equation / Cholesky sufficient statistics (C = X^T y).
+
+[2] Bourtoule, L., Chandrasekaran, V., Choquette-Choo, C. A., Jia, H.,
+    Travers, A., Zhang, B., Lie, D., & Papernot, N. (2021).
+    "Machine Unlearning."
+    Proceedings of the 42nd IEEE Symposium on Security and Privacy (SP), pp. 141-159.
+    DOI: https://doi.org/10.1109/SP40001.2021.00019
+    Relevance: Direct architectural blueprint for Smriti Shuddhi's K=5 shard
+    partitioning, strict sample_id routing, and zero sibling contamination.
+
+[3] Ginart, A., Guan, M. Y., Valiant, G., & Zou, J. (2019).
+    "Making AI Forget You: Data Deletion in Machine Learning."
+    Advances in Neural Information Processing Systems (NeurIPS 2019).
+    arXiv: https://arxiv.org/abs/1907.05012
+    Relevance: Basis for `ERASEQuantizedBucketIndex` (Track B Qdrant bucket
+    centroid invariance via O(1) quantized LSH removal).
+
+[4] Brophy, J., & Lowd, D. (2021).
+    "Machine Unlearning for Random Forests."
+    Proceedings of the 38th International Conference on Machine Learning (ICML 2021).
+    arXiv: https://arxiv.org/abs/2009.05567
+    Relevance: Exact foundation for `DaRERandomForestEngine` (`algorithm_5_dare_forest`),
+    caching node index histograms on the 140d subspace and rebuilding strictly
+    crossed subtrees in O(log N).
+
+[5] Guo, C., Goldstein, T., Hannun, A., & van der Maaten, L. (2020).
+    "Certified Data Removal from Machine Learning Models."
+    Proceedings of the 37th International Conference on Machine Learning (ICML 2020).
+    arXiv: https://arxiv.org/abs/1911.03030
+    Relevance: Theoretical foundation for convex L2-regularized Newton/Ridge
+    unlearning bounds and Track A2 `CholeskyExactStreamEngine`.
+
+[6] Sekhari, A., Acharya, J., Kamath, G., & Suresh, A. T. (2021).
+    "Remember What You Want to Forget: Algorithms for Machine Unlearning."
+    Advances in Neural Information Processing Systems (NeurIPS 2021).
+    arXiv: https://arxiv.org/abs/2103.03279
+    Relevance: Proves generalization bounds under population distribution and
+    deletion capacity separation for `O(n / d^(1/4))` unlearned batches.
+
+[7] Golatkar, A., Achille, A., & Soatto, S. (2020).
+    "Eternal Sunshine of the Spotless Net: Selective Forgetting in Deep Networks."
+    IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR 2020).
+    DOI: https://doi.org/10.1109/CVPR42600.2020.00932
+    arXiv: https://arxiv.org/abs/1911.04933
+    Relevance: Informs deep parameter scrubbing and residual weight probing
+    guarantees beyond output masking (`probe_model_memory`).
+
+[8] Shaik, T., Tao, X., Xie, H., Li, L., Zhu, X., & Li, Q. (2025).
+    "Exploring the Landscape of Machine Unlearning: A Comprehensive Survey and Taxonomy."
+    IEEE Transactions on Neural Networks and Learning Systems (TNNLS), Vol. 36,
+    Issue 7, pp. 11676-11696.
+    DOI: https://doi.org/10.1109/TNNLS.2024.3486109
+    Relevance: Establishes the IEEE verification taxonomy adopted across
+    Smriti Shuddhi's completeness, utility parity, and efficiency metrics.
+
+[9] Xu, H., Zhu, T., Zhang, L., Zhou, W., & Yu, P. S. (2024).
+    "Machine Unlearning: A Survey."
+    ACM Computing Surveys.
+    DOI: https://doi.org/10.1145/3603620
+    Relevance: Guides item, feature, and multi-store unlearning evaluation design.
+
+[10] Nguyen, T. T., Huynh, T. T., Ren, Z., Nguyen, P. L., Liew, A. W.-C.,
+     Yin, H., & Nguyen, Q. V. H. (2022).
+     "A Survey of Machine Unlearning."
+     arXiv / ACM TIST.
+     arXiv: https://arxiv.org/abs/2209.02299
+     Relevance: Verification benchmarks & catastrophic forgetting prevention.
+
+[11] Chen, M., Zhang, Z., Wang, T., Backes, M., Humbert, M., & Zhang, Y. (2022).
+     "Graph Unlearning."
+     ACM SIGSAC Conference on Computer and Communications Security (CCS '22).
+     DOI: https://doi.org/10.1145/3548606.3559352
+     arXiv: https://arxiv.org/abs/2103.14991
+     Relevance: Informs Track C `TemporalGraphEngine` structural edge/node
+     pruning without corrupting neighboring entity subgraphs.
+
+[12] Chowdhury, S. B. R., Choromanski, K., Sehanobish, A., Dubey, A., &
+     Chaturvedi, S. (2024).
+     "Towards Scalable Exact Machine Unlearning Using Parameter-Efficient Fine-Tuning."
+     arXiv / ICLR (S3T — Sequence-aware Sharded Sliced Training).
+     arXiv: https://arxiv.org/abs/2406.16257
+     Relevance: Direct basis for `S3T` chronological micro-slicing (`K=5 x S=10`)
+     combined with frozen backbone + modular Rank-8 LoRA unlearning.
+
+--- GROUP B: ALGEBRAIC OPTIMIZATION, CHOLESKY, INFLUENCE & PEFT MERGING --------
+
+[13] Cauwenberghs, G., & Poggio, T. (2000).
+     "Incremental and Decremental Support Vector Machine Learning."
+     Advances in Neural Information Processing Systems (NeurIPS 2000).
+     URL: https://papers.nips.cc/paper_files/paper/2000/hash/155fa09596c7e18e50b58eb7e0c6ccb4-Abstract.html
+     Relevance: Basis for `DecrementalClosedFormSVMEngine` and exact online
+     learning + decremental unlearning symmetry.
+
+[14] Koh, P. W., & Liang, P. (2017).
+     "Understanding Black-box Predictions via Influence Functions."
+     Proceedings of the 34th International Conference on Machine Learning (ICML 2017).
+     arXiv: https://arxiv.org/abs/1703.04730
+     Relevance: Inverse-Hessian sample sensitivity `H^-1 g_i` underpinning
+     leverage diagnostics & Byzantine parameter-shift previewing (`||w_u - w||_2`).
+
+[15] Seeger, M. (2004).
+     "Low Rank Updates for the Cholesky Decomposition."
+     EPFL Technical Report.
+     URL: https://infoscience.epfl.ch/handle/20.500.14299/61903
+     Relevance: Mathematical specification of rank-1 Givens updates/downdates
+     `cholupdate(R, x, '+/-')` preserving positive-definiteness in `O(d^2)`.
+
+[16] Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S.,
+     Wang, L., & Chen, W. (2022).
+     "LoRA: Low-Rank Adaptation of Large Language Models."
+     International Conference on Learning Representations (ICLR 2022).
+     arXiv: https://arxiv.org/abs/2106.09685
+     Relevance: Direct design of `PyTorchLoRAModule` (`W_0` frozen, rank r=8,
+     scaling `alpha/r`).
+
+[17] Yadav, P., Tam, D., Choshen, L., Raffel, C., & Bansal, M. (2023).
+     "TIES-Merging: Resolving Interference When Merging Models."
+     Advances in Neural Information Processing Systems (NeurIPS 2023).
+     arXiv: https://arxiv.org/abs/2306.01708
+     Relevance: Motivates sign-fixed consensus masking (`SIFT-Mask`) in
+     `LoRADrivenSemanticSISAEngine` to merge shard LoRAs cleanly into a single
+     `1x` inference pass without sign interference.
+
+--- GROUP C: PRIVACY AUDITING, CRYPTOGRAPHIC LEDGERS & LEGISLATION -------------
+
+[18] Shokri, R., Stronati, M., Song, C., & Shmatikov, V. (2017).
+     "Membership Inference Attacks Against Machine Learning Models."
+     2017 IEEE Symposium on Security and Privacy (SP), pp. 3-18.
+     DOI: https://doi.org/10.1109/SP.2017.41
+     Relevance: Foundational adversarial benchmark inspiring Smriti Shuddhi's
+     Rank-Based Empirical MIA AUC verification (`target ~ 0.50`).
+
+[19] Dahlberg, R., Pulls, T., & Peeters, R. (2016).
+     "Efficient Sparse Merkle Trees: Caching Strategies and Secure
+     (Non-)Membership Proofs."
+     NordSec 2016 / IACR Cryptology ePrint Archive 2016/683.
+     URL: https://eprint.iacr.org/2016/683
+     Relevance: Architecture for `SparseMerkleAuditLedger` emitting verifiable
+     pre/post Merkle root exclusion proofs (`verify_exclusion`).
+
+[20] Ministry of Electronics and Information Technology (MeitY), Government of India (2023).
+     "The Digital Personal Data Protection Act, 2023 (DPDP Act 2023)."
+     URL: https://www.meity.gov.in/content/digital-personal-data-protection-act-2023
+     Relevance: Indian statutory Right to Erasure mandate enforced via
+     8-store verification & Merkle ledger receipts (`DPDP_ACT_2023_GDPR_ART17`).
+
+[21] European Parliament & Council (2016).
+     "Regulation (EU) 2016/679 (General Data Protection Regulation) — Article 17:
+     Right to Erasure ('Right to be Forgotten')."
+     EUR-Lex: https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32016R0679
+     Relevance: Global regulatory standard for citizen removal requests & proofs.
+
+--- GROUP D: FAKE NEWS DETECTION, MULTILINGUAL MIXED-SCRIPT & DIFFUSION --------
+
+[22] Zhou, X., & Zafarani, R. (2020).
+     "A Survey of Fake News: Fundamental Theories, Detection Methods, and Opportunities."
+     ACM Computing Surveys (CSUR), Vol. 53, Issue 5, Article 109.
+     DOI: https://doi.org/10.1145/3395046  |  arXiv: https://arxiv.org/abs/1812.00315
+     Relevance: Multi-perspective Knowledge/Style/Propagation/Source taxonomy
+     mirroring Smriti Shuddhi's 5-Pillar fusion architecture.
+
+[23] Shu, K., Sliva, A., Wang, S., Tang, J., & Liu, H. (2017).
+     "Fake News Detection on Social Media: A Data Mining Perspective."
+     ACM SIGKDD Explorations Newsletter, Vol. 19, Issue 2, pp. 22-36.
+     DOI: https://doi.org/10.1145/3137597.3137600  |  arXiv: https://arxiv.org/abs/1708.01967
+     Relevance: Motivates social propagation, source credibility & headline-body cues.
+
+[24] Vosoughi, S., Roy, D., & Aral, S. (2018).
+     "The spread of true and false news online."
+     Science, Vol. 359, Issue 6380.
+     DOI / URL: https://www.science.org/doi/10.1126/science.aap9559
+     Relevance: Empirical proof that false news diffuses faster via novelty/panic,
+     motivating Track H (`EPPI`), Track E coercive markers, & Track R (`dM/dt`).
+
+[25] Ruchansky, N., Seo, S., & Liu, Y. (2017).
+     "CSI: A Hybrid Deep Model for Fake News Detection."
+     ACM CIKM '17.
+     DOI: https://doi.org/10.1145/3132847.3132877  |  arXiv: https://arxiv.org/abs/1703.06959
+     Relevance: Jointly models article text, user engagement responses, and source
+     characteristics — mirrored in Pillars 1, 4 & 5.
+
+[26] Wang, Y., Ma, F., Jin, Z., Yuan, Y., Xun, G., Jha, K., Su, L., & Gao, J. (2018).
+     "EANN: Event Adversarial Neural Networks for Multi-Modal Fake News Detection."
+     ACM KDD 2018.
+     DOI: https://doi.org/10.1145/3219819.3219903
+     Relevance: Multimodal text-image fusion motivating Track L `IHTC` & cross-modal
+     consistency evaluation.
+
+[27] Guo, Z., Zhang, Q., Ding, F., Zhu, X., & Yu, K. (2024).
+     "A Novel Fake News Detection Model for Context of Mixed Languages Through
+     Multiscale Transformer."
+     IEEE Transactions on Computational Social Systems, Vol. 11, Issue 4 (early 2023).
+     DOI: https://doi.org/10.1109/TCSS.2023.3298480
+     Relevance: Motivates code-mixed regional representation (`IndicPhoneticCanonicalizer`,
+     Hinglish/Tenglish/Tanglish normalization, & per-script Z-score stats).
+
+[28] Che, H., Pan, B., Leung, M.-F., Cao, Y., & Yan, Z. (2023).
+     "Tensor Factorization With Sparse and Graph Regularization for Fake News
+     Detection on Social Networks."
+     IEEE Transactions on Computational Social Systems.
+     DOI: https://doi.org/10.1109/TCSS.2023.3296479
+     Relevance: Supports combining graph structure (`Track C`) with tensorized
+     linguistic feature geometry.
+
+[29] Truica, C.-O., Apostol, E.-S., Nicolescu, R.-C., & Karras, P. (2023).
+     "MCWDST: A Minimum-Cost Weighted Directed Spanning Tree Algorithm for
+     Real-Time Fake News Mitigation in Social Media."
+     IEEE Access, Vol. 11, pp. 125861-125873.
+     DOI: https://doi.org/10.1109/ACCESS.2023.3338871
+     Relevance: Supports Track R graph-diffusion mitigation & syndication cascade
+     containment (`Track I/Q`).
+
+[30] Park, M., & Chai, S. (2023).
+     "Constructing a User-Centered Fake News Detection Model by Using
+     Classification Algorithms in Machine Learning Techniques."
+     IEEE Access, 2023.
+     DOI: https://doi.org/10.1109/ACCESS.2023.3294613
+     Relevance: Motivates transparent, interpretable user-facing verification cues
+     over opaque black-box scoring.
+
+[31] Altheneyan, A., & Alhadlaq, A. (2023).
+     "Big Data ML-Based Fake News Detection Using Distributed Learning."
+     IEEE Access, 2023.
+     DOI: https://doi.org/10.1109/ACCESS.2023.3260763
+     Relevance: Supports sharded/distributed linear & neural ensemble scaling.
+
+--- GROUP E: TRANSFORMERS, HNSW, MEDIA FORENSICS, CALIBRATION & XAI -------------
+
+[32] He, P., Gao, J., & Chen, W. (2023).
+     "DeBERTaV3: Improving DeBERTa using ELECTRA-Style Pre-Training with
+     Gradient-Disentangled Embedding Sharing."
+     International Conference on Learning Representations (ICLR 2023).
+     arXiv: https://arxiv.org/abs/2111.09543
+     Relevance: Frozen DeBERTa-v3 transformer trunk powering Track A1.
+
+[33] Chen, J., Xiao, S., Zhang, P., Luo, K., Lian, D., & Liu, Z. (2024).
+     "M3-Embedding: Multi-Linguality, Multi-Functionality, Multi-Granularity
+     Text Embeddings Through Self-Knowledge Distillation."
+     Findings of ACL 2024 (BGE-M3).
+     arXiv: https://arxiv.org/abs/2402.03216
+     Relevance: Multilingual dense embedding backbone across EN/HI/TE/TA &
+     regional scripts (`MultilingualRegionalEncoder`).
+
+[34] Malkov, Y. A., & Yashunin, D. A. (2020).
+     "Efficient and Robust Approximate Nearest Neighbor Search Using
+     Hierarchical Navigable Small World Graphs."
+     IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI),
+     Vol. 42, No. 4, pp. 824-836.
+     DOI: https://doi.org/10.1109/TPAMI.2018.2889473  |  arXiv: https://arxiv.org/abs/1603.09320
+     Relevance: Underlying vector index geometry of Track B Qdrant HNSW.
+
+[35] Armas Vega, E. A., Fernandez, E. G., Sandoval Orozco, A. L., &
+     Garcia Villalba, L. J. (2020).
+     "Passive Image Forgery Detection Based on the Demosaicing Algorithm and
+     JPEG Compression."
+     IEEE Access, Vol. 8, pp. 11815-11823.
+     DOI: https://doi.org/10.1109/ACCESS.2020.2964516
+     Relevance: Compression & Q=90 Error Level Analysis theoretical anchor for
+     Track L `_analyze_image_forensics()` (`ela_score` + EXIF splice checks).
+
+[36] Guo, C., Pleiss, G., Sun, Y., & Weinberger, K. Q. (2017).
+     "On Calibration of Modern Neural Networks."
+     Proceedings of the 34th International Conference on Machine Learning (ICML 2017).
+     arXiv: https://arxiv.org/abs/1706.04599
+     Relevance: Defines Expected Calibration Error (ECE) & MCE metrics tracked
+     across Track T and Pillar 1 evaluation.
+
+[37] Platt, J. C. (1999).
+     "Probabilistic Outputs for Support Vector Machines and Comparisons to
+     Regularized Likelihood Methods."
+     Advances in Large Margin Classifiers, MIT Press, pp. 61-74.
+     Semantic Scholar: https://api.semanticscholar.org/CorpusID:56563878
+     Relevance: Logistic posterior calibration `(platt_a, platt_b)` refitted on
+     `D \ D_f` inside `CholeskyExactStreamEngine` & `DecrementalClosedFormSVMEngine`.
+
+[38] Brier, G. W. (1950).
+     "Verification of Forecasts Expressed in Terms of Probability."
+     Monthly Weather Review, Vol. 78, No. 1, pp. 1-3.
+     DOI: https://doi.org/10.1175/1520-0493(1950)078<0001:VOFEIT>2.0.CO;2
+     Relevance: Proper scoring rule `Brier Score` tracked in Fusion & Pillar 1.
+
+[39] Jacobs, R. A., Jordan, M. I., Nowlan, S. J., & Hinton, G. E. (1991).
+     "Adaptive Mixtures of Local Experts."
+     Neural Computation, Vol. 3, No. 1, pp. 79-87.
+     DOI: https://doi.org/10.1162/neco.1991.3.1.79
+     Relevance: Context-gated Mixture-of-Experts weighting inside Pillar 1 &
+     5-Pillar Bayesian fusion (`EnsembleFusionLayer`).
+
+[40] Broder, A. Z. (1997).
+     "On the resemblance and containment of documents."
+     Proceedings of IEEE Compression and Complexity of SEQUENCES 1997, pp. 21-29.
+     DOI: https://doi.org/10.1109/SEQUEN.1997.666900
+     Relevance: Theoretical basis of 3-shingle Jaccard (`> 0.82`) copy-paste
+     syndication cluster collapse in Track I & Track Q (`deduplicate_syndicated_sources`).
+
+[41] Allen, J. F. (1983).
+     "Maintaining knowledge about temporal intervals."
+     Communications of the ACM, Vol. 26, Issue 11, pp. 832-843.
+     DOI: https://doi.org/10.1145/182.358434
+     Relevance: Interval-algebra chronological reasoning in Track C `TemporalGraphEngine`.
+
+[42] Li, J., Ji, S., Du, T., Li, B., & Wang, T. (2019).
+     "TextBugger: Generating Adversarial Text Against Real-world Applications."
+     Network and Distributed System Security Symposium (NDSS 2019).
+     DOI: https://dx.doi.org/10.14722/ndss.2019.23138  |  arXiv: https://arxiv.org/abs/1812.05271
+     Relevance: Homoglyph, whitespace, & character substitution threat model
+     countered by Track M `AdversarialDefenseAnalyzer`.
+
+[43] Thorne, J., Vlachos, A., Christodoulopoulos, C., & Mittal, A. (2018).
+     "FEVER: a large-scale dataset for Fact Extraction and VERification."
+     NAACL 2018.  |  arXiv: https://arxiv.org/abs/1803.05355
+     Relevance: Motivation for Track J atomic sub-claim decomposition and
+     Supported/Refuted/NotEnoughInfo separation in Track K.
+
+[44] Hassan, N., Arslan, F., Li, C., & Tremayne, M. (2017).
+     "Toward Automated Fact-Checking: Detecting Check-worthy Factual Claims by ClaimBuster."
+     ACM KDD 2017.  |  DOI: https://doi.org/10.1145/3097983.3098131
+     Relevance: Automated claim check-worthiness scoring & factual decomposition
+     informing Tracks G, H, & J.
+
+[45] Wachter, S., Mittelstadt, B., & Russell, C. (2018).
+     "Counterfactual Explanations without Opening the Black Box: Automated
+     Decisions and the GDPR."
+     Harvard Journal of Law & Technology, Vol. 31, No. 2  |  arXiv: https://arxiv.org/abs/1711.00399
+     Relevance: Basis for minimal-edit counterfactual explanations flipping
+     `P_fake >= 0.70` down below `< 0.30` in `fusion.py`.
+
+[46] Philips, L. (2000).
+     "The Double Metaphone Search Algorithm."
+     C/C++ Users Journal, Vol. 18, No. 6, pp. 38-43.
+     Relevance: Phonetic canonicalization lineage behind Indic Soundex &
+     `IndicPhoneticCanonicalizer` (Tracks M+/S).
+
+================================================================================
+END OF TECHNICAL ENCYCLOPEDIA — SMRITI SHUDDHI
+================================================================================

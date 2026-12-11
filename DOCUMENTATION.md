@@ -8,6 +8,7 @@
 - **Backend API (Google Cloud Run `asia-south1`):** `https://smritishuddhi-889339834867.asia-south1.run.app`
 - **Repository:** `https://github.com/HarshithGadipelli/SmritiShuddhi.git`
 - **Complement Guide:** See also [SMRITI_SHUDDHI_COMPLETE_GUIDE.md](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/docs/SMRITI_SHUDDHI_COMPLETE_GUIDE.md) for a plain-English + operational handbook.
+- **Exhaustive Technical Encyclopedia (TXT):** See [SMRITI_SHUDDHI_TECHNICAL_ENCYCLOPEDIA.txt](file:///c:/Users/Harshith%20Gadipelli/Documents/Projectlu/SmritiShuddhi/docs/SMRITI_SHUDDHI_TECHNICAL_ENCYCLOPEDIA.txt) for complete mathematical specifications of all 21 tracks, all 6 unlearning algorithms, 4-pillar empirical proofs, and 45 verified IEEE/ACM/ML research citations.
 - **Role Accounts:**
   - **Admin (Chief Fact-Checking Editor):** `Krishna` (`admin@veritas.org` / `admin123`)
   - **Journalist / Reporter:** `Sanjay` (`reporter@times.com` / `user123`)
