@@ -343,6 +343,9 @@ class SQLiteDB:
             rows = self._conn.execute(
                 "SELECT col_name, status, COUNT(*) FROM kv_collections GROUP BY col_name, status"
             ).fetchall()
+            prov_row = self._conn.execute(
+                "SELECT COUNT(*) FROM kv_collections WHERE col_name = 'news' AND status = 'PUBLISHED' AND doc_json LIKE '%PROVISIONAL_ADMIN_REVIEW_24H%'"
+            ).fetchone()
         counts: Dict[str, int] = {}
         news_status: Dict[str, int] = {}
         for col_name, status, cnt in rows:
@@ -350,13 +353,16 @@ class SQLiteDB:
             if col_name == "news":
                 news_status[status] = int(cnt)
         blocked_n = news_status.get("BLOCKED_HIGH_RISK_FAKE", 0)
+        provisional_n = int(prov_row[0] or 0) if prov_row else 0
+        pending_n = news_status.get("PENDING_ADMIN_REVIEW", 0) + provisional_n
         ledger_n = counts.get("unlearning_ledger", 0)
         return {
             "news": counts.get("news", 0),
             "published_news": news_status.get("PUBLISHED", 0),
+            "provisional_review_news": provisional_n,
             "blocked_fake_news": blocked_n,
             "quarantined_fake_news": blocked_n,
-            "pending_review": news_status.get("PENDING_ADMIN_REVIEW", 0),
+            "pending_review": pending_n,
             "unlearned_revoked": news_status.get("REVOKED_AND_UNLEARNED", 0),
             "training_samples": counts.get("training_samples", 0),
             "removal_requests": counts.get("removal_requests", 0),

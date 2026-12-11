@@ -432,46 +432,66 @@
       </div>
 
       <!-- NEWSPAPER WIRE HERO GRID -->
-      <div class="newspaper-grid-layout">
+      <div class="newspaper-grid-layout broadsheet-edition-sheet">
         <!-- LEFT: FEATURED LEAD STORY -->
         <article class="featured-hero-article hero-interactive" id="featuredHeroCard">
-          <div class="hero-image-wrapper">
-            <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&amp;fit=crop&amp;w=1200&amp;q=80"
-              alt="Space Mission" id="heroImage" class="hero-image">
-            <span class="verification-badge badge-verified" id="heroVerifiedBadge">
-              <span class="badge-icon">✓</span> SMRITI SHUDDHI VERIFIED • 92% AUTHENTIC
-            </span>
-            <span class="hero-category-tag" id="heroCategory">Science &amp; Space</span>
+          <div class="dispatch-header-line hero-top-mastbar">
+            <div class="dispatch-kicker-group">
+              <span class="hero-category-tag dispatch-kicker" id="heroCategory">Science &amp; Space</span>
+              <span class="dispatch-edition-tag hero-status-pill" id="heroVerifiedBadge">✓ Verified</span>
+            </div>
+            <button class="dispatch-audio-listen-btn" type="button"
+              onclick="playHeroLeadAnchor(event)"
+              title="Listen to Lead Story read by AI News Anchor">
+              <span>🎧</span> Listen
+            </button>
           </div>
           <div class="hero-content">
-            <div class="hero-byline">
-              <span class="byline-source" id="heroSource">ISRO Press Office</span> •
-              <span class="byline-author" id="heroAuthor">By Dr. S. Nair</span> •
-              <span class="byline-time" id="heroReadingTime">3 min read</span>
-            </div>
             <h2 class="hero-headline" id="heroTitle">
               ISRO Releases Scientific Data Archive from Chandrayaan Mission on ISSDC
             </h2>
-            <p class="hero-excerpt" id="heroExcerpt">
-              Indian Space Research Organisation (ISRO) has officially opened the scientific payload repository on the
-              Indian Space Science Data Centre for researchers globally. Datasets include elemental compositions and
-              thermal readings.
-            </p>
-            <div class="hero-footer">
+            <div class="hero-byline newspaper-dateline-row">
+              <span class="byline-source newspaper-location" id="heroSource">ISRO Press Office</span> —
+              <span class="publish-time-stamp" id="heroTime">Today • 14:10 IST</span> •
+              <span class="byline-author" id="heroAuthor">By Dr. S. Nair</span> •
+              <span class="byline-time" id="heroReadingTime">3 min read</span>
+            </div>
+            <div class="hero-lead-media-body">
+              <div class="hero-image-wrapper">
+                <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&amp;fit=crop&amp;w=1200&amp;q=80"
+                  alt="Space Mission" id="heroImage" class="hero-image">
+              </div>
+              <p class="hero-excerpt" id="heroExcerpt">
+                Indian Space Research Organisation (ISRO) has officially opened the scientific payload repository on the
+                Indian Space Science Data Centre for researchers globally. Datasets include elemental compositions and
+                thermal readings.
+              </p>
+            </div>
+            <div class="dispatch-verify-drawer ui-hidden" id="heroVerifyDrawer"></div>
+            <div class="hero-footer dispatch-action-strip">
               <div class="flex-align-gap-10-wrap">
-                <span class="read-more-link">Read Full Report with Dual-Track Fact Certificate →</span>
-                <button class="btn btn-secondary btn-xs btn-listen-anchor" type="button"
-                  onclick="playHeroLeadAnchor(event)"
-                  title="Listen to Lead Story read by AI News Anchor">
-                  🎙️ Listen
+                <span class="dispatch-link-btn read-more-link">Read Full Dispatch →</span>
+                <button type="button" class="dispatch-link-btn dispatch-verify-btn" id="btnVerifyHeroStory"
+                  onclick="toggleHeroVerifyDrawer(event)"
+                  title="Inspect 21-track fact verification &amp; XAI proof for this story">
+                  🔍 Verify News
                 </button>
-                <button type="button" class="admin-only-ui btn btn-secondary btn-xs ui-hidden" id="btnEditHeroStory"
+                <button type="button" class="dispatch-link-btn dispatch-unlearn-btn user-only-ui" id="btnRequestUnlearnHero"
+                  onclick="requestHeroLeadUnlearn(event)"
+                  title="Submit Right-to-be-Forgotten / Outdated News Unlearn Request to Admin">
+                  🚩 Request to Unlearn
+                </button>
+                <button type="button" class="dispatch-link-btn admin-only-ui" id="btnEditHeroStory"
                   onclick="editHeroLeadStory(event)"
                   title="Edit front-page lead story">
-                  ✏️ Edit Lead Story
+                  ✏️ Edit Lead
+                </button>
+                <button type="button" class="dispatch-link-btn dispatch-unlearn-btn admin-only-ui" id="btnWorkbenchHeroStory"
+                  onclick="workbenchHeroLeadStory(event)"
+                  title="Send lead story to Machine Unlearning Workbench">
+                  ⚡ Unlearn
                 </button>
               </div>
-              <span class="publish-time-stamp" id="heroTime">Today • 14:10 IST</span>
             </div>
           </div>
         </article>
@@ -479,8 +499,8 @@
         <!-- RIGHT: TOP STORIES & TRENDING WIRE -->
         <aside class="trending-wire-sidebar">
           <div class="sidebar-header">
-            <h3>Trending Fact-Checked Wire</h3>
-            <span class="sidebar-tag">Live Feed</span>
+            <h3>Edition Briefs • Wire</h3>
+            <span class="sidebar-tag">Live Desk</span>
           </div>
           <div class="trending-list" id="trendingList">
             <!-- Rendered Dynamically -->
@@ -488,13 +508,13 @@
         </aside>
       </div>
 
-      <!-- MAIN STORIES 3-COLUMN GRID -->
-      <div class="section-divider">
-        <h3 class="section-divider-title">Dispatches &amp; Verified Investigations</h3>
+      <!-- MAIN STORIES 3-COLUMN BROADSHEET SHEET -->
+      <div class="section-divider broadsheet-section-rule">
+        <h3 class="section-divider-title">National &amp; Regional Dispatches</h3>
         <span class="section-divider-line"></span>
       </div>
 
-      <div class="news-cards-grid" id="newsFeedGrid">
+      <div class="news-cards-grid broadsheet-columns-grid" id="newsFeedGrid">
         <!-- Rendered Dynamically -->
       </div>
     </section>

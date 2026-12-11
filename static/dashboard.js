@@ -987,10 +987,198 @@ function renderNewsWire() {
     }
   }
 
+function getArticleEditionStatusHtml(item) {
+  const actRec = String(item.action_recommended || '');
+  const isProv = (item.status === 'PUBLISHED' && actRec === 'PROVISIONAL_ADMIN_REVIEW_24H') || Boolean(item.provisional_review);
+  const realPct = Math.round((item.real_probability !== undefined ? Number(item.real_probability) : (1 - Number(item.fake_probability || 0.05))) * 100);
+  if (item.tag === 'FAKE' || item.status === 'BLOCKED_HIGH_RISK_FAKE') {
+    return `<span class="dispatch-edition-tag tag-fake">✕ Quarantined</span>`;
+  }
+  if (item.tag === 'HALF_TRUTH') {
+    return isProv
+      ? `<span class="dispatch-edition-tag tag-provisional">⚠️ Half-Truth • 24h Review</span>`
+      : `<span class="dispatch-edition-tag tag-provisional">⚠️ Half-Truth</span>`;
+  }
+  if (item.tag === 'FUTURE_WATCH') {
+    return `<span class="dispatch-edition-tag tag-provisional">⏳ Forecast Watch • 24h Review</span>`;
+  }
+  if (item.tag === 'DEVELOPING_STORY' || isProv) {
+    return `<span class="dispatch-edition-tag tag-provisional">⏳ Provisional • 24h Admin Check</span>`;
+  }
+  if (item.tag === 'BREAKING_VERIFIED') {
+    return `<span class="dispatch-edition-tag tag-breaking">⚡ Breaking Confirmed</span>`;
+  }
+  return `<span class="dispatch-edition-tag tag-verified">✓ Verified (${realPct}%)</span>`;
+}
+
+function buildNewspaperDispatchHtml(item) {
+  state.newsByIdMap = state.newsByIdMap || {};
+  if (item && item.news_id) state.newsByIdMap[item.news_id] = item;
+  const nid = escapeAttr(item.news_id);
+  const rawBody = (item.text_preview || item.text || '').replace(/\s+/g, ' ').trim();
+  const excerpt = rawBody.length > 235 ? `${rawBody.slice(0, 232)}...` : rawBody;
+  const imgUrl = escapeAttr(item.image_url || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=800&q=80');
+  const pubDate = new Date(item.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const isAdmin = (state.currentRole === 'ADMIN');
+  const statusMark = getArticleEditionStatusHtml(item);
+
+  return `
+    <article class="newspaper-dispatch-card broadsheet-column-story" onclick="openArticleModal('${nid}')">
+      <div class="dispatch-header-line">
+        <div class="dispatch-kicker-group">
+          <span class="dispatch-kicker">${escapeHtml((item.category || 'GENERAL WIRE').toUpperCase())}</span>
+          ${statusMark}
+        </div>
+        <button type="button" class="dispatch-audio-listen-btn" onclick="listenToDispatchCard('${nid}', event)" title="Listen to this news story">
+          <span>🎧</span> Listen
+        </button>
+      </div>
+      <h3 class="card-headline broadsheet-headline">${escapeHtml(item.title)}</h3>
+      <div class="newspaper-dateline-row">
+        <span class="newspaper-location">${escapeHtml((item.region || item.source || 'WIRE BUREAU').toUpperCase())}</span> —
+        <span class="newspaper-date">${pubDate}</span> •
+        <span class="card-author">By <strong>${escapeHtml(item.author || 'Editorial Bureau')}</strong></span>
+      </div>
+      <div class="card-thumb-wrapper broadsheet-photo-frame">
+        <img src="${imgUrl}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=800&q=80';" alt="${escapeAttr(item.title)}" class="card-thumb">
+      </div>
+      <div class="card-body">
+        <p class="card-excerpt broadsheet-dropcap">${escapeHtml(excerpt)}</p>
+        <div class="dispatch-verify-drawer ui-hidden" id="verifyDrawer_${nid}" onclick="event.stopPropagation()"></div>
+        <div class="newspaper-card-rule"></div>
+        <div class="card-footer dispatch-action-strip" onclick="event.stopPropagation()">
+          <button type="button" class="dispatch-link-btn" onclick="openArticleModal('${nid}')">Read Full →</button>
+          <button type="button" class="dispatch-link-btn dispatch-verify-btn" onclick="toggleArticleVerifyDrawer('${nid}', event)" title="On-demand 21-Track AI Proof &amp; XAI verification">
+            🔍 Verify News
+          </button>
+          ${isAdmin ? `
+            <button type="button" class="dispatch-link-btn admin-card-edit-btn" onclick="openEditModal('${nid}')" title="Edit headline, content, or status">
+              ✏️ Edit
+            </button>
+            <button type="button" class="dispatch-link-btn dispatch-unlearn-btn" onclick="sendToWorkbench('${nid}')" title="Send to Machine Unlearning Workbench">
+              ⚡ Unlearn
+            </button>
+          ` : `
+            <button type="button" class="dispatch-link-btn dispatch-unlearn-btn" onclick="requestRemovalByNewsId('${nid}')" title="Request removal / unlearning under Right to be Forgotten">
+              🚩 Request to Unlearn
+            </button>
+          `}
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+async function toggleArticleVerifyDrawer(newsId, event, isHero = false) {
+  if (event) event.stopPropagation();
+  const drawerId = isHero ? 'heroVerifyDrawer' : `verifyDrawer_${newsId}`;
+  const drawer = document.getElementById(drawerId);
+  if (!drawer) return;
+
+  if (!drawer.classList.contains('ui-hidden')) {
+    drawer.classList.add('ui-hidden');
+    return;
+  }
+
+  drawer.classList.remove('ui-hidden');
+  drawer.innerHTML = `<div class="verify-drawer-loading">Running 21-Track Proof &amp; XAI inspection...</div>`;
+
+  state.fullArticleCache = state.fullArticleCache || {};
+  let art = state.fullArticleCache[newsId]
+    || (state.newsByIdMap && state.newsByIdMap[newsId])
+    || (state.topicArticlesMap && state.topicArticlesMap[newsId])
+    || (state.allNews || []).find(a => a.news_id === newsId);
+
+  if ((!art || (!art.xai && !art.subclaim_analysis)) && !String(newsId).startsWith('TOPIC_')) {
+    try {
+      const res = await fetch(`/api/v1/news/${encodeURIComponent(newsId)}`);
+      if (res.ok) {
+        const d = await res.json();
+        if (d.article) {
+          art = d.article;
+          state.fullArticleCache[newsId] = art;
+        }
+      }
+    } catch (e) {
+      console.debug('Inline verify fetch fallback:', e);
+    }
+  }
+
+  if (!art) {
+    drawer.innerHTML = `<div class="verify-drawer-error">Could not retrieve forensic dossier for this dispatch.</div>`;
+    return;
+  }
+
+  const fakePct = Math.round(Number(art.fake_probability || 0.05) * 100);
+  const realPct = Math.max(0, 100 - fakePct);
+  const isProv = (art.status === 'PUBLISHED' && art.action_recommended === 'PROVISIONAL_ADMIN_REVIEW_24H');
+  const xai = art.xai || {};
+  const statement = xai.justified_verdict_statement
+    || ((xai.primary_verdict_factors || [])[0])
+    || xai.gemini_explanation
+    || 'Verified across 21 concurrent stylometric, RAG vector, knowledge-graph, and cross-source checks.';
+  const sub = art.subclaim_analysis || xai.subclaim_analysis || {};
+  const verifiedClauses = Array.isArray(sub.verified_clauses) ? sub.verified_clauses.slice(0, 2) : [];
+  const contestedClauses = Array.isArray(sub.contradicted_clauses) ? sub.contradicted_clauses.slice(0, 2) : [];
+  const proofClass = fakePct >= 65 ? 'proof-crimson' : (isProv || art.tag === 'HALF_TRUTH' ? 'proof-amber' : 'proof-green');
+
+  let clausesHtml = '';
+  if (verifiedClauses.length || contestedClauses.length) {
+    clausesHtml = `<div class="verify-drawer-clauses">`;
+    verifiedClauses.forEach(c => {
+      clausesHtml += `<div class="clause-line clause-ok">✓ Verified: "${escapeHtml(String(c.clause || c).slice(0, 110))}"</div>`;
+    });
+    contestedClauses.forEach(c => {
+      clausesHtml += `<div class="clause-line clause-warn">⚠️ Contested: "${escapeHtml(String(c.clause || c).slice(0, 110))}"</div>`;
+    });
+    clausesHtml += `</div>`;
+  }
+
+  const provNotice = isProv
+    ? `<div class="verify-drawer-sla">⏱️ <strong>24h Provisional SLA:</strong> Live on front page while Admin reviews; 0% ML weight enrollment until approved.</div>`
+    : '';
+
+  drawer.innerHTML = `
+    <div class="verify-drawer-head ${proofClass}">
+      <span><strong>${realPct}% Authentic</strong> • Risk ${fakePct}% • ${escapeHtml(art.tag_display || art.tag || 'VERIFIED')}</span>
+      <button type="button" class="verify-drawer-close" onclick="toggleArticleVerifyDrawer('${escapeAttr(newsId)}', event, ${isHero})" title="Hide verification strip">×</button>
+    </div>
+    ${provNotice}
+    <p class="verify-drawer-summary">${escapeHtml(String(statement).slice(0, 240))}</p>
+    ${clausesHtml}
+    <div class="verify-drawer-actions">
+      <button type="button" class="btn btn-secondary btn-xs" onclick="openArticleModal('${escapeAttr(newsId)}')">
+        📜 Full 21-Track Proof &amp; Certificate
+      </button>
+    </div>
+  `;
+}
+
+function toggleHeroVerifyDrawer(event) {
+  if (event) event.stopPropagation();
+  const hid = state.currentHeroNewsId || (state.allNews && state.allNews[0] && state.allNews[0].news_id);
+  if (hid) toggleArticleVerifyDrawer(hid, event, true);
+}
+
+function requestHeroLeadUnlearn(event) {
+  if (event) event.stopPropagation();
+  const hid = state.currentHeroNewsId || (state.allNews && state.allNews[0] && state.allNews[0].news_id);
+  if (hid) requestRemovalByNewsId(hid);
+}
+
+function workbenchHeroLeadStory(event) {
+  if (event) event.stopPropagation();
+  const hid = state.currentHeroNewsId || (state.allNews && state.allNews[0] && state.allNews[0].news_id);
+  if (hid) sendToWorkbench(hid);
+}
+
   // 1. Featured Hero Story
   let hero = null;
   if (filtered.length > 0) {
     hero = filtered[0];
+    state.currentHeroNewsId = hero.news_id;
+    state.newsByIdMap = state.newsByIdMap || {};
+    state.newsByIdMap[hero.news_id] = hero;
     const heroTitle = document.getElementById('heroTitle');
     const heroExcerpt = document.getElementById('heroExcerpt');
     const heroSource = document.getElementById('heroSource');
@@ -998,14 +1186,24 @@ function renderNewsWire() {
     const heroCategory = document.getElementById('heroCategory');
     const heroImage = document.getElementById('heroImage');
     const heroReadingTime = document.getElementById('heroReadingTime');
+    const heroVerifiedBadge = document.getElementById('heroVerifiedBadge');
+    const heroVerifyDrawer = document.getElementById('heroVerifyDrawer');
 
+    const rawHeroText = (hero.text_preview || hero.text || '').replace(/\s+/g, ' ').trim();
     if (heroTitle) heroTitle.innerText = hero.title;
-    if (heroExcerpt) heroExcerpt.innerText = (hero.text || '').slice(0, 220) + '...';
+    if (heroExcerpt) heroExcerpt.innerText = rawHeroText.length > 340 ? `${rawHeroText.slice(0, 336)}...` : rawHeroText;
     if (heroSource) heroSource.innerText = hero.source || 'Verified Wire';
     if (heroAuthor) heroAuthor.innerText = `By ${hero.author || 'Editorial Bureau'}`;
     if (heroCategory) heroCategory.innerText = hero.category || 'General';
     if (heroReadingTime) heroReadingTime.innerText = hero.reading_time || '3 min read';
     if (heroImage && hero.image_url) heroImage.src = hero.image_url;
+    if (heroVerifiedBadge) {
+      heroVerifiedBadge.outerHTML = getArticleEditionStatusHtml(hero).replace('class="dispatch-edition-tag', 'id="heroVerifiedBadge" class="dispatch-edition-tag hero-status-pill');
+    }
+    if (heroVerifyDrawer) {
+      heroVerifyDrawer.classList.add('ui-hidden');
+      heroVerifyDrawer.innerHTML = '';
+    }
 
     // Attach click to hero card
     const heroCard = document.getElementById('featuredHeroCard');
@@ -1025,66 +1223,21 @@ function renderNewsWire() {
         <div class="trending-rank">0${idx + 1}</div>
         <div class="trending-content">
           <h4 class="trending-title">${escapeHtml(item.title)}</h4>
-          <div class="trending-meta">${escapeHtml(item.source || 'News Wire')} • ${item.category || 'General'}</div>
+          <div class="trending-meta">${escapeHtml(item.source || 'News Wire')} • ${escapeHtml(item.category || 'General')}</div>
         </div>
       </div>
     `).join('');
   }
 
-  // 3. Main 3-Column Stories Grid
+  // 3. Main 3-Column Broadsheet Stories Sheet
   const gridContainer = document.getElementById('newsFeedGrid');
   if (gridContainer) {
     const gridItems = filtered.slice(1);
     if (gridItems.length === 0) {
-      gridContainer.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-dim);">No articles in this section yet. Try submitting one!</div>`;
+      gridContainer.innerHTML = `<div class="broadsheet-empty-state">No articles in this section yet. Try submitting one!</div>`;
       return;
     }
-    gridContainer.innerHTML = gridItems.map(item => {
-      let stampBadge = `<span class="card-stamp-badge badge-verified">✓ ${Math.round((item.real_probability || 0.95) * 100)}% AUTHENTIC</span>`;
-      if (item.tag === 'BREAKING_VERIFIED') {
-        stampBadge = `<span class="card-stamp-badge" style="background:#0284c7; color:#fff;">⚡ BREAKING VERIFIED</span>`;
-      } else if (item.tag === 'HALF_TRUTH') {
-        stampBadge = `<span class="card-stamp-badge" style="background:#d97706; color:#fff;">⚠️ HALF-TRUTH</span>`;
-      } else if (item.tag === 'DEVELOPING_STORY') {
-        stampBadge = `<span class="card-stamp-badge" style="background:#ca8a04; color:#fff;">⚡ DEVELOPING</span>`;
-      } else if (item.tag === 'FAKE' || (item.fake_probability && item.fake_probability >= 0.70)) {
-        stampBadge = `<span class="card-stamp-badge" style="background:#dc2626; color:#fff;">✕ BLOCKED FAKE</span>`;
-      }
-      return `
-      <article class="newspaper-dispatch-card" onclick="openArticleModal('${item.news_id}')">
-        <div class="dispatch-header-line">
-          <span class="dispatch-kicker">${escapeHtml((item.category || 'GENERAL WIRE').toUpperCase())}</span>
-          <span class="dispatch-vol">VOL. LXXIV • DISPATCH ${escapeHtml(item.sample_id || item.news_id)}</span>
-        </div>
-        <div class="card-thumb-wrapper">
-          <img src="${item.image_url || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=800&q=80'}" alt="${escapeHtml(item.title)}" class="card-thumb">
-          ${stampBadge}
-        </div>
-        <div class="card-body">
-          <div class="newspaper-dateline-row">
-            <span class="newspaper-location">${escapeHtml((item.region || item.source || 'WIRE BUREAU').toUpperCase())}</span> — 
-            <span class="newspaper-date">${new Date(item.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-          </div>
-          <h3 class="card-headline broadsheet-headline">${escapeHtml(item.title)}</h3>
-          <p class="card-excerpt">${escapeHtml((item.text || '').slice(0, 160))}...</p>
-          <div class="newspaper-card-rule"></div>
-          <div class="card-footer">
-            <span class="card-author">By <strong>${escapeHtml(item.author || 'Editorial Bureau')}</strong></span>
-            <div style="display:flex; align-items:center; gap:8px;">
-              ${state.currentRole === 'ADMIN' ? `
-                <button class="btn btn-secondary btn-xs admin-card-edit-btn" onclick="event.stopPropagation(); openEditModal('${item.news_id}')" title="Edit story headline, content, or status">
-                  ✏️ Edit
-                </button>
-              ` : ''}
-              <button class="dispatch-audio-listen-btn" onclick="listenToDispatchCard('${item.news_id}', event)" title="Listen to this dispatch">
-                <span>🎧</span> Listen
-              </button>
-              <span class="card-read-link">Read →</span>
-            </div>
-          </div>
-        </div>
-      </article>
-    `;}).join('');
+    gridContainer.innerHTML = gridItems.map(item => buildNewspaperDispatchHtml(item)).join('');
     initScrollPaperTurns();
   }
 }
@@ -1593,33 +1746,35 @@ function renderScanResult(data) {
   } else if (tag === 'HALF_TRUTH') {
     if (tagBadge) tagBadge.className = 'citizen-3tier-badge tag-likely-fake';
     if (tagIcon) tagIcon.innerText = '⚖️';
-    if (tagText) tagText.innerText = 'HALF-TRUTH (MIXED VERIFIED & UNVERIFIED)';
+    if (tagText) tagText.innerText = data.provisional_review ? 'HALF-TRUTH (PUBLISHED • 24H ADMIN REVIEW SLA)' : 'HALF-TRUTH (MIXED VERIFIED & UNVERIFIED)';
     if (confVal) {
       confVal.innerText = `${realPct}%`;
       confVal.className = 'gauge-value accent-amber';
     }
-    if (expTitle) expTitle.innerText = 'Editorial Status: Partial-Truth Breakdown & Review';
-    if (expText) expText.innerText = data.message || 'This submission blends verifiable facts with unsubstantiated claims. See the atomic clause verification below.';
+    if (expTitle) expTitle.innerText = data.provisional_review ? 'Editorial Status: Provisional Broadsheet Publish (24h Admin Verification SLA)' : 'Editorial Status: Partial-Truth Breakdown & Review';
+    if (expText) expText.innerText = data.message || 'Published provisionally with atomic clause breakdown and queued for 24-hour Admin review (ML weights isolated).';
   } else if (tag === 'FUTURE_WATCH') {
     if (tagBadge) tagBadge.className = 'citizen-3tier-badge tag-likely-fake';
     if (tagIcon) tagIcon.innerText = '⏳';
-    if (tagText) tagText.innerText = 'FUTURE FORECAST WATCH (STAGED — NOT TRAINED IN MODEL)';
+    if (tagText) tagText.innerText = data.provisional_review ? 'FUTURE FORECAST WATCH (PUBLISHED • 24H ADMIN SLA • NOT IN ML)' : 'FUTURE FORECAST WATCH (STAGED — NOT TRAINED IN MODEL)';
     if (confVal) {
       confVal.innerText = `${realPct}%`;
       confVal.className = 'gauge-value accent-amber';
     }
-    if (expTitle) expTitle.innerText = 'Editorial Status: Time-Contingent Watchlist (Zero Model Weight Contamination)';
-    if (expText) expText.innerText = data.message || 'This forward-looking prediction is held safely in the DB watchlist without altering trained model weights until the forecast date resolves.';
+    if (expTitle) expTitle.innerText = 'Editorial Status: Provisional Watchlist Publish (Zero Model Weight Contamination)';
+    if (expText) expText.innerText = data.message || 'This forward-looking prediction is published with a forecast watch advisory and queued for 24-hour Admin verification without altering ML model weights.';
   } else if (tag === 'LIKELY_FAKE' || tag === 'DEVELOPING_STORY') {
     if (tagBadge) tagBadge.className = 'citizen-3tier-badge tag-likely-fake';
     if (tagIcon) tagIcon.innerText = tag === 'DEVELOPING_STORY' ? '⚡' : '⚖️';
-    if (tagText) tagText.innerText = tag === 'DEVELOPING_STORY' ? 'DEVELOPING STORY (AWAITING WIRE CONFIRMATION)' : 'LIKELY FAKE (EDITORIAL REVIEW)';
+    if (tagText) tagText.innerText = data.provisional_review
+      ? (tag === 'DEVELOPING_STORY' ? 'DEVELOPING DISPATCH (LIVE • 24H ADMIN VERIFY)' : 'PROVISIONAL DISPATCH (LIVE • 24H ADMIN VERIFY)')
+      : (tag === 'DEVELOPING_STORY' ? 'DEVELOPING STORY (AWAITING WIRE CONFIRMATION)' : 'LIKELY FAKE (EDITORIAL REVIEW)');
     if (confVal) {
       confVal.innerText = `${realPct}%`;
       confVal.className = 'gauge-value accent-amber';
     }
-    if (expTitle) expTitle.innerText = 'Editorial Status: Held for Editorial Verification';
-    if (expText) expText.innerText = data.message || 'Our automated fact-checking detected potential ambiguities or developing assertions. Routed to the Editorial Bureau for verification.';
+    if (expTitle) expTitle.innerText = data.provisional_review ? 'Editorial Status: Provisional Live Wire (1-Day Admin Verification SLA)' : 'Editorial Status: Held for Editorial Verification';
+    if (expText) expText.innerText = data.message || 'Published provisionally to the broadsheet wire and routed to Admin Editorial Verification with a 24-hour response SLA.';
   } else {
     if (tagBadge) tagBadge.className = 'citizen-3tier-badge tag-fake';
     if (tagIcon) tagIcon.innerText = '🚨';
@@ -1875,10 +2030,12 @@ function renderScanResult(data) {
   }
 
   // Toast feedback
-  if (tag === 'REAL') {
+  if (tag === 'REAL' || tag === 'BREAKING_VERIFIED') {
     showToast('✓ Verified Authentic! Published to Front Page Wire.', 'success');
-  } else if (tag === 'LIKELY_FAKE') {
-    showToast('⚖️ Article routed to Admin Editorial Queue for review.', 'info');
+  } else if (data.provisional_review || data.action_recommended === 'PROVISIONAL_ADMIN_REVIEW_24H') {
+    showToast('🌐 Published provisionally to Broadsheet Wire & queued for 24h Admin Verification SLA.', 'info');
+  } else if (tag === 'LIKELY_FAKE' || tag === 'DEVELOPING_STORY' || tag === 'HALF_TRUTH' || tag === 'FUTURE_WATCH') {
+    showToast('⚖️ Article routed to Admin Editorial Queue for verification.', 'info');
   } else {
     showToast('🚨 Quarantined Fake News! Added to Machine Unlearning Workbench.', 'alert');
   }
@@ -1920,7 +2077,10 @@ async function loadUserSubmissions() {
         ${reqUnlearnBtn}
       `;
 
-      if (item.status === 'PENDING_ADMIN_REVIEW') {
+      if (item.status === 'PUBLISHED' && item.action_recommended === 'PROVISIONAL_ADMIN_REVIEW_24H') {
+        const slaTxt = formatTtlCountdown(item.sla_remaining_seconds, false);
+        statusBadge = `<span class="badge-pill badge-amber">🌐 PUBLISHED • ⏱️ ${escapeHtml(slaTxt)} 24h ADMIN VERIFY</span>`;
+      } else if (item.status === 'PENDING_ADMIN_REVIEW') {
         statusBadge = '<span class="badge-pill badge-amber">UNDER EDITORIAL REVIEW</span>';
         actionButtons = `
           <button class="btn btn-secondary btn-xs" onclick="event.stopPropagation(); openArticleModal('${item.news_id}')">
@@ -2204,9 +2364,14 @@ async function executeCheckedBatchUnlearning() {
         pendingContainer.innerHTML = pending.map(item => {
           const isChecked = Boolean(state.selectedQueueItems[item.news_id]);
           const sid = item.sample_id || item.news_id;
+          const isProv = Boolean(item.is_provisional_published || (item.status === 'PUBLISHED' && item.action_recommended === 'PROVISIONAL_ADMIN_REVIEW_24H'));
+          const slaRem = (item.sla_remaining_seconds !== undefined) ? item.sla_remaining_seconds : item.ttl_remaining_seconds;
+          const slaText = isProv
+            ? (item.sla_expired ? '🚨 24h SLA EXPIRED' : `🌐 LIVE • ${formatTtlCountdown(slaRem, false)}`)
+            : '';
           const tagPill = item.tag === 'FUTURE_WATCH'
             ? '<span class="badge-pill badge-purple">⏳ Future Watch (Not in ML)</span>'
-            : (item.tag === 'HALF_TRUTH' ? '<span class="badge-pill badge-amber">⚠️ Half-Truth</span>' : '<span class="badge-pill badge-amber">Ambiguous / Moderate</span>');
+            : (item.tag === 'HALF_TRUTH' ? '<span class="badge-pill badge-amber">⚠️ Half-Truth</span>' : '<span class="badge-pill badge-amber">Ambiguous / Developing</span>');
           return `
           <div class="queue-item-card ${state.selectedTarget && state.selectedTarget.newsId === item.news_id ? 'selected' : ''}" id="queueCard_${item.news_id}" onclick="selectTargetArticleById('${item.news_id}')">
             <div class="queue-item-select-bar" onclick="event.stopPropagation()">
@@ -2214,10 +2379,11 @@ async function executeCheckedBatchUnlearning() {
                 <input type="checkbox" id="qCheck_${item.news_id}" class="queue-item-check" ${isChecked ? 'checked' : ''} onchange="toggleQueueArticleSelection('${escapeAttr(item.news_id)}', '${escapeAttr(sid)}', this.checked)">
                 <span>Select</span>
               </label>
-              ${tagPill}
+              ${slaText ? `<span class="ttl-badge">${escapeHtml(slaText)}</span>` : tagPill}
             </div>
             <div class="queue-item-meta">
               <span>${escapeHtml(sid)}</span>
+              ${slaText ? tagPill : ''}
             </div>
             <h5 class="queue-item-title">${escapeHtml(item.title)}</h5>
             <div class="queue-actions-row">
@@ -4482,44 +4648,10 @@ function renderCustomNewsGrid(items) {
     }
   });
   if (items.length === 0) {
-    gridContainer.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-dim);">No articles matched your search query. Try another keyword.</div>`;
+    gridContainer.innerHTML = `<div class="broadsheet-empty-state">No articles matched your search query. Try another keyword.</div>`;
     return;
   }
-  gridContainer.innerHTML = items.map(item => `
-    <article class="newspaper-dispatch-card" onclick="openArticleModal('${escapeAttr(item.news_id)}')">
-      <div class="dispatch-header-line">
-        <span class="dispatch-kicker">${escapeHtml((item.category || 'GENERAL WIRE').toUpperCase())}</span>
-        <span class="dispatch-vol">VOL. LXXIV • DISPATCH ${escapeHtml(item.sample_id || item.news_id)}</span>
-      </div>
-      <div class="card-thumb-wrapper">
-        <img src="${escapeAttr(item.image_url || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=800&q=80')}" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=800&q=80';" alt="${escapeAttr(item.title)}" class="card-thumb">
-        <span class="card-stamp-badge badge-verified">✓ ${Math.round((item.real_probability || 0.95) * 100)}% AUTHENTIC</span>
-      </div>
-      <div class="card-body">
-        <div class="newspaper-dateline-row">
-          <span class="newspaper-location">${escapeHtml((item.region || item.source || 'WIRE BUREAU').toUpperCase())}</span> — 
-          <span class="newspaper-date">${new Date(item.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-        </div>
-        <h3 class="card-headline broadsheet-headline">${escapeHtml(item.title)}</h3>
-        <p class="card-excerpt">${escapeHtml((item.text || '').slice(0, 160))}...</p>
-        <div class="newspaper-card-rule"></div>
-        <div class="card-footer">
-          <span class="card-author">By <strong>${escapeHtml(item.author || 'Editorial Bureau')}</strong></span>
-          <div style="display:flex; align-items:center; gap:8px;">
-            ${state.currentRole === 'ADMIN' ? `
-              <button class="btn btn-secondary btn-xs admin-card-edit-btn" onclick="event.stopPropagation(); openEditModal('${item.news_id}')" title="Edit story headline, content, or status">
-                ✏️ Edit
-              </button>
-            ` : ''}
-            <button class="dispatch-audio-listen-btn" onclick="listenToDispatchCard('${item.news_id}', event)" title="Listen to this dispatch">
-              <span>🎧</span> Listen
-            </button>
-            <span class="card-read-link">Read →</span>
-          </div>
-        </div>
-      </div>
-    </article>
-  `).join('');
+  gridContainer.innerHTML = items.map(item => buildNewspaperDispatchHtml(item)).join('');
   initScrollPaperTurns();
 }
 
@@ -5254,8 +5386,10 @@ function closeAnchorBar() {
 // CITIZEN RETRACTION / REMOVAL REQUESTS (RIGHT TO BE FORGOTTEN)
 // ==========================================================================
 async function requestRemovalByNewsId(newsId) {
-  let article = (state.userSubmissions || []).find(a => a.news_id === newsId)
-    || (state.allNews || []).find(a => a.news_id === newsId);
+  let article = (state.newsByIdMap && state.newsByIdMap[newsId])
+    || (state.userSubmissions || []).find(a => a.news_id === newsId)
+    || (state.allNews || []).find(a => a.news_id === newsId)
+    || (state.topicArticlesMap && state.topicArticlesMap[newsId]);
   if (!article) {
     try {
       const res = await fetch(`/api/v1/news/${newsId}`);
@@ -5556,15 +5690,17 @@ async function refreshDbExplorerTelemetry() {
 
 function playHeroLeadAnchor(e) {
   if (e) e.stopPropagation();
-  if (state.allNews && state.allNews.length) {
-    playArticleAnchor(state.allNews[0].news_id);
+  const hid = state.currentHeroNewsId || (state.allNews && state.allNews.length && state.allNews[0].news_id);
+  if (hid) {
+    playArticleAnchor(hid);
   }
 }
 
 function editHeroLeadStory(e) {
   if (e) e.stopPropagation();
-  if (state.allNews && state.allNews.length) {
-    openEditModal(state.allNews[0].news_id);
+  const hid = state.currentHeroNewsId || (state.allNews && state.allNews.length && state.allNews[0].news_id);
+  if (hid) {
+    openEditModal(hid);
   }
 }
 

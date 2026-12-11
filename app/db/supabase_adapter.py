@@ -180,7 +180,7 @@ class SupabaseCollection:
                 p_name = f"{col}_{counter[0]}"
                 counter[0] += 1
                 params[p_name] = val["$ne"]
-                conds.append(f"{col} != :{p_name}")
+                conds.append(f"{col} IS DISTINCT FROM :{p_name}")
             return " AND ".join(conds) if conds else "TRUE"
         else:
             p_name = f"{col}_{counter[0]}"
@@ -746,8 +746,9 @@ class SupabaseDB:
                         COUNT(*),
                         COUNT(*) FILTER (WHERE status = 'PUBLISHED'),
                         COUNT(*) FILTER (WHERE status = 'BLOCKED_HIGH_RISK_FAKE'),
-                        COUNT(*) FILTER (WHERE status = 'PENDING_ADMIN_REVIEW'),
-                        COUNT(*) FILTER (WHERE status = 'REVOKED_AND_UNLEARNED')
+                        COUNT(*) FILTER (WHERE status = 'PENDING_ADMIN_REVIEW' OR (status = 'PUBLISHED' AND action_recommended = 'PROVISIONAL_ADMIN_REVIEW_24H')),
+                        COUNT(*) FILTER (WHERE status = 'REVOKED_AND_UNLEARNED'),
+                        COUNT(*) FILTER (WHERE status = 'PUBLISHED' AND action_recommended = 'PROVISIONAL_ADMIN_REVIEW_24H')
                     FROM news;"""
                 )
                 other = conn.run(
@@ -758,13 +759,14 @@ class SupabaseDB:
                         (SELECT COUNT(*) FROM unlearning_ledger),
                         (SELECT COUNT(*) FROM audit_logs);"""
                 )
-            r0 = n_row[0] if n_row else [0, 0, 0, 0, 0]
+            r0 = n_row[0] if n_row else [0, 0, 0, 0, 0, 0]
             o0 = other[0] if other else [0, 0, 0, 0, 0]
             blocked_n = int(r0[2] or 0)
             ledger_n = int(o0[3] or 0)
             return {
                 "news": int(r0[0] or 0),
                 "published_news": int(r0[1] or 0),
+                "provisional_review_news": int(r0[5] or 0) if len(r0) > 5 else 0,
                 "blocked_fake_news": blocked_n,
                 "quarantined_fake_news": blocked_n,
                 "pending_review": int(r0[3] or 0),

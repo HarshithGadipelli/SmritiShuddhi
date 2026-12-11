@@ -594,6 +594,104 @@ def test_transparency_no_duplicates_and_real_pipeline():
     assert purged_e >= 1
 
 
+def test_provisional_24h_publishing_and_admin_sla():
+    """Verify breaking/half-truth/moderate/future-watch stories publish immediately to public wire while
+    routing to Admin 24h verification queue with zero ML weight contamination until Admin approves or 24h SLA expires."""
+    from fastapi import BackgroundTasks
+    from starlette.requests import Request
+    from app.main import (
+        NewsSubmitRequest,
+        submit_news,
+        get_published_news,
+        get_admin_queue,
+        approve_news,
+        reject_news,
+        auto_unlearn_expired_fake_articles,
+        news_col,
+        multi_model_suite,
+    )
+
+    mock_req = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 12345), "method": "POST", "path": "/api/v1/news/submit"})
+
+    # 1. Future Forecast Watch / Developing provisional article -> PUBLISHED + PROVISIONAL_ADMIN_REVIEW_24H + isolated from ML
+    res = submit_news(
+        NewsSubmitRequest(
+            title="Analysts project domestic 10g gold could cross 1.6 lakh by next quarter",
+            text=(
+                "Precious metals analysts forecast that domestic gold prices will rise toward Rs 1.6 lakh per 10 grams "
+                "over upcoming market quarters if global treasury yields ease and festive bullion demand accelerates."
+            ),
+            source="Citizen Economic Desk",
+            author="Reporter Test QA",
+            category="Banking & Economy",
+            bypass_cache=True,
+        ),
+        BackgroundTasks(),
+        mock_req,
+    )
+    nid = res["news_id"]
+    sid = res["sample_id"]
+    nid2 = ""
+    try:
+        assert res["status"] == "PUBLISHED", f"Expected PUBLISHED, got {res}"
+        assert res["action_recommended"] == "PROVISIONAL_ADMIN_REVIEW_24H", f"Expected provisional 24h SLA, got {res['action_recommended']}"
+        assert res["provisional_review"] is True
+        assert res["admin_sla_hours"] == 24
+        assert res["enrolled_in_ml_weights"] is False
+        assert sid not in multi_model_suite.cholesky_engine.sample_id_to_idx
+        assert sid not in multi_model_suite.dare_engine.sample_id_to_idx
+
+        feed_ids = {a["news_id"] for a in get_published_news(nocache=True)["news"]}
+        assert nid in feed_ids
+
+        q = get_admin_queue(refresh=True)
+        pending_ids = {a["news_id"]: a for a in q["pending_review"]}
+        verified_ids = {a["news_id"] for a in q["recent_verified_news"]}
+        assert nid in pending_ids
+        assert pending_ids[nid]["is_provisional_published"] is True
+        assert nid not in verified_ids
+
+        # Approve transitions provisional -> full broadcast & enrolls cleanly in ML weights
+        approve_news(nid, BackgroundTasks())
+        assert sid in multi_model_suite.cholesky_engine.sample_id_to_idx
+        approved_doc = news_col.find_one({"news_id": nid})
+        assert approved_doc["action_recommended"] == "ALLOW_AUTOMATIC_BROADCAST"
+
+        # 2. Verify >24h unreviewed provisional half-truth / moderate item escalates into quarantine cleanly
+        res2 = submit_news(
+            NewsSubmitRequest(
+                title="Reserve Bank releases quarterly policy bulletin; unverified social posts claim bank freeze",
+                text=(
+                    "The Reserve Bank of India released its quarterly policy bulletin in Mumbai today reviewing liquidity operations. "
+                    "Separately, unverified social posts claim a secret order will freeze all bank accounts tonight."
+                ),
+                source="Citizen SLA QA",
+                author="Reporter Test QA 2",
+                category="Banking & Economy",
+                bypass_cache=True,
+            ),
+            BackgroundTasks(),
+            mock_req,
+        )
+        nid2 = res2["news_id"]
+        assert res2["provisional_review"] is True, f"Expected provisional_review=True, got {res2}"
+        assert res2["status"] == "PUBLISHED"
+        assert res2["action_recommended"] == "PROVISIONAL_ADMIN_REVIEW_24H"
+        assert res2["enrolled_in_ml_weights"] is False
+        news_col.update_one({"news_id": nid2}, {"$set": {"created_at": "2020-01-01T00:00:00Z"}})
+        sla_out = auto_unlearn_expired_fake_articles(ttl_hours=24.0, dry_run=False)
+        assert nid2 in (sla_out.get("provisional_escalated_ids") or []), f"Expected escalation in {sla_out}"
+        escalated_doc = news_col.find_one({"news_id": nid2})
+        assert escalated_doc["status"] == "BLOCKED_HIGH_RISK_FAKE"
+    finally:
+        for clean_id in (nid, nid2):
+            if clean_id:
+                try:
+                    reject_news(clean_id, BackgroundTasks())
+                except Exception:
+                    pass
+
+
 if __name__ == "__main__":
     test_unified_524d_tensor_and_indic_phonetic()
     test_single_and_batch_cholesky_woodbury_exactness()
@@ -606,4 +704,5 @@ if __name__ == "__main__":
     test_unlearned_history_archive_and_restore()
     test_submissions_dynamic_count_edit_reverify_and_multidomain()
     test_transparency_no_duplicates_and_real_pipeline()
+    test_provisional_24h_publishing_and_admin_sla()
     print("ALL_EXACTNESS_AND_ARCHITECTURE_TESTS_PASSED")

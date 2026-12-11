@@ -390,22 +390,34 @@ def _parse_iso_ts(raw_val: Any) -> Optional[float]:
         return None
 
 
+def _is_provisional_review_doc(doc: Dict[str, Any]) -> bool:
+    return (
+        str(doc.get("status") or "") == "PUBLISHED"
+        and str(doc.get("action_recommended") or "") == "PROVISIONAL_ADMIN_REVIEW_24H"
+    )
+
+
 def _compute_ttl_meta(doc: Dict[str, Any], ttl_hours: float = 24.0) -> Dict[str, Any]:
     created_ts = _parse_iso_ts(doc.get("created_at")) or time.time()
     due_ts = created_ts + ttl_hours * 3600.0
     rem_sec = max(0, int(due_ts - time.time()))
     held = str(doc.get("action_recommended") or "") == "ADMIN_HELD_MANUAL_REVIEW"
+    is_prov = _is_provisional_review_doc(doc)
     return {
         "auto_unlearn_due_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(due_ts)),
         "ttl_remaining_seconds": rem_sec,
         "ttl_expired": (rem_sec <= 0) and (not held),
         "ttl_hold_active": held,
+        "is_provisional_published": is_prov,
+        "sla_remaining_seconds": rem_sec,
+        "sla_expired": (rem_sec <= 0) and is_prov,
     }
 
 
 def auto_unlearn_expired_fake_articles(ttl_hours: float = 24.0, dry_run: bool = False) -> Dict[str, Any]:
     """Automatically unlearns BLOCKED_HIGH_RISK_FAKE articles older than `ttl_hours` (default 24h)
-    when not held by Admin, using Block-Woodbury batch exact unlearning and 6-store purge.
+    when not held by Admin, and quarantines expired 24h provisional unverified breaking/half-truth
+    publications if Admin did not verify them within 1 day so suspicious claims stop propagating.
     """
     _ensure_ml_ready()
     candidates = list(news_col.find(
@@ -417,6 +429,47 @@ def auto_unlearn_expired_fake_articles(ttl_hours: float = 24.0, dry_run: bool = 
         meta = _compute_ttl_meta(doc, ttl_hours=ttl_hours)
         if meta["ttl_expired"]:
             expired.append(doc)
+
+    # Check 24h SLA on provisionally published breaking / half-truth / moderate-review articles
+    provisional_candidates = list(news_col.find(
+        {"status": "PUBLISHED", "action_recommended": "PROVISIONAL_ADMIN_REVIEW_24H"},
+        projection={"_id": 0, "news_id": 1, "sample_id": 1, "title": 1, "text": 1, "category": 1, "tag": 1, "fake_probability": 1, "created_at": 1, "action_recommended": 1},
+    ).limit(50))
+    provisional_expired = []
+    for doc in provisional_candidates:
+        meta = _compute_ttl_meta(doc, ttl_hours=ttl_hours)
+        p_f = float(doc.get("fake_probability") or 0.0)
+        tag_u = str(doc.get("tag") or "").upper()
+        if meta["ttl_expired"] and (p_f >= 0.42 or tag_u in ("HALF_TRUTH", "LIKELY_FAKE", "DEVELOPING_STORY")):
+            provisional_expired.append(doc)
+
+    provisional_escalated_ids: List[str] = []
+    if not dry_run and provisional_expired:
+        for pdoc in provisional_expired:
+            pnid = str(pdoc.get("news_id") or "")
+            if not pnid:
+                continue
+            news_col.update_one(
+                {"news_id": pnid},
+                {
+                    "$set": {
+                        "status": "BLOCKED_HIGH_RISK_FAKE",
+                        "tag": "FAKE",
+                        "tag_display": "QUARANTINED (24H ADMIN VERIFICATION SLA EXPIRED)",
+                        "action_recommended": "PROVISIONAL_SLA_EXPIRED_QUARANTINED",
+                        "updated_at": now(),
+                    }
+                },
+            )
+            try:
+                cache_controller.evict_signature(
+                    cache_controller.generate_signature(pdoc.get("title", ""), pdoc.get("text", ""))
+                )
+            except Exception:
+                pass
+            provisional_escalated_ids.append(pnid)
+        _invalidate_api_caches()
+
     if dry_run or not expired:
         return {
             "success": True,
@@ -426,6 +479,9 @@ def auto_unlearn_expired_fake_articles(ttl_hours: float = 24.0, dry_run: bool = 
             "expired_count": len(expired),
             "purged_count": 0,
             "expired_news_ids": [d.get("news_id") for d in expired],
+            "provisional_checked_count": len(provisional_candidates),
+            "provisional_escalated_count": len(provisional_escalated_ids) if not dry_run else len(provisional_expired),
+            "provisional_escalated_ids": [d.get("news_id") for d in provisional_expired],
         }
 
     sids = [str(d.get("sample_id") or d.get("news_id")) for d in expired if (d.get("sample_id") or d.get("news_id"))]
@@ -487,6 +543,9 @@ def auto_unlearn_expired_fake_articles(ttl_hours: float = 24.0, dry_run: bool = 
         "expired_count": len(expired),
         "purged_count": len(sids),
         "expired_news_ids": nids,
+        "provisional_checked_count": len(provisional_candidates),
+        "provisional_escalated_count": len(provisional_escalated_ids),
+        "provisional_escalated_ids": provisional_escalated_ids,
         "proof_hash": proof_hash,
         "purge_summary": purge_sum,
     }
@@ -1318,28 +1377,33 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
     risk_band = verdict["risk_band"]
     p_fake = float(verdict.get("fake_probability", 0.5))
 
-    # 3-Tier Classification Tagging (REAL, DEVELOPING_REVIEW / LIKELY_FAKE, FAKE)
+    # 3-Tier + Provisional 24h Publishing Policy:
+    # - REAL / Breaking Verified -> published directly & enrolled in ML models
+    # - MODERATE_RISK / DEVELOPING / HALF_TRUTH / FUTURE_WATCH -> published immediately on broadsheet wire
+    #   with PROVISIONAL_ADMIN_REVIEW_24H (sent to Admin Verification Queue with 1-day SLA, zero ML weight enrollment)
+    # - FAKE / CRITICAL_UNVERIFIED_RUMOR -> BLOCKED_HIGH_RISK_FAKE quarantined in Unlearning Workbench
+    is_provisional_review = False
     if risk_band == "LOW_RISK_FACTUAL":
         tag = "REAL"
         tag_display = "REAL (VERIFIED FACTUAL)"
         status = "PUBLISHED"
         user_message = "Your article has passed multi-track fact verification and is published live on the news wire!"
     elif risk_band == "MODERATE_RISK":
+        is_provisional_review = True
+        status = "PUBLISHED"
         if p_fake < 0.55 and verdict.get("s_source", 0.4) < 0.70:
             tag = "DEVELOPING_STORY"
-            tag_display = "DEVELOPING / UNCORROBORATED (EDITORIAL REVIEW)"
-            status = "PENDING_ADMIN_REVIEW"
-            user_message = "This developing or regional dispatch showed no contradictions or spam markers and is awaiting quick editorial verification."
+            tag_display = "DEVELOPING DISPATCH (PROVISIONAL • 24H ADMIN VERIFY)"
+            user_message = "Published provisionally to the live broadsheet and queued for Admin editorial verification within 24 hours (ML weights remain isolated until verified)."
         else:
             tag = "LIKELY_FAKE"
-            tag_display = "LIKELY FAKE (UNDER EDITORIAL REVIEW)"
-            status = "PENDING_ADMIN_REVIEW"
-            user_message = "Our automated fact-checking detected potential ambiguities. Placed in the editorial queue for verification."
+            tag_display = "UNDER 24H EDITORIAL REVIEW (PROVISIONAL)"
+            user_message = "Published with a provisional editorial advisory and escalated to the Admin Verification Queue (1-day SLA). If marked fake by Admin within 24h, spread and model influence are immediately halted."
     else:
         tag = "FAKE"
         tag_display = "FAKE (BLOCKED & QUARANTINED)"
         status = "BLOCKED_HIGH_RISK_FAKE"
-        user_message = "Our verification engine detected false or manipulative claims. This article has been quarantined and blocked from the platform."
+        user_message = "Our verification engine detected false or manipulative claims. This article has been quarantined and sent directly to the Machine Unlearning Workbench."
 
     # Zero-Day Breaking News Protocol Dynamic Overrides
     brk_proto = verdict.get("breaking_protocol", {})
@@ -1349,32 +1413,39 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
             tag = "BREAKING_VERIFIED"
             tag_display = "⚡ BREAKING (MULTI-SOURCE CONFIRMED)"
             status = "PUBLISHED"
+            is_provisional_review = False
             user_message = f"Breaking News Confirmed! Corroborated across {brk_proto.get('distinct_publishers_count', 2)}+ independent news agencies in real time."
         elif b_verdict == "CRITICAL_BREAKING_UNSUBSTANTIATED":
             tag = "CRITICAL_UNVERIFIED_RUMOR"
             tag_display = "⚠️ CRITICAL UNVERIFIED RUMOR (ZERO WIRE CORROBORATION)"
             status = "BLOCKED_HIGH_RISK_FAKE"
-            user_message = "High-criticality assertion detected with zero accredited news wire corroboration. Quarantined to prevent viral panic."
+            is_provisional_review = False
+            user_message = "High-criticality assertion detected with zero accredited news wire corroboration. Quarantined to the Unlearning Workbench to prevent viral panic."
         elif b_verdict == "BREAKING_DEVELOPING_UNCONFIRMED" and risk_band != "HIGH_RISK_FAKE":
             tag = "DEVELOPING_STORY"
-            tag_display = "⚡ DEVELOPING STORY (AWAITING WIRE CONFIRMATION)"
-            status = "PENDING_ADMIN_REVIEW"
-            user_message = "Fast-moving developing story detected. Placed in live monitoring queue for automated wire corroboration."
+            tag_display = "⚡ DEVELOPING STORY (PROVISIONAL • 24H ADMIN VERIFY)"
+            status = "PUBLISHED"
+            is_provisional_review = True
+            user_message = "Breaking developing story published live under a 24-hour Admin verification SLA. Kept isolated from ML model weights until verified."
 
     # Time-Contingent Future Forecast Watchlist & Partial Truth Dynamic Tagging
     if risk_band == "FUTURE_FORECAST_WATCH":
         tag = "FUTURE_WATCH"
-        tag_display = "⏳ FUTURE FORECAST WATCH (STAGED — NOT TRAINED IN MODEL)"
-        status = "PENDING_ADMIN_REVIEW"
+        tag_display = "⏳ FUTURE FORECAST WATCH (PROVISIONAL • NOT IN ML)"
+        status = "PUBLISHED"
+        is_provisional_review = True
         user_message = (
-            "This claim makes a forward-looking / market outlook prediction that cannot be proved or disproved today. "
-            "It has been stored in the Database Watchlist without updating ML model weights so future realizations remain uncorrupted."
+            "Published with a Future Forecast Watch advisory and queued for 24-hour Admin verification. "
+            "Stored safely in the database without updating ML model weights until outcomes resolve."
         )
     elif (verdict.get("prediction") == "PARTIALLY_TRUE_MISLEADING" or risk_band == "MODERATE_RISK_HALF_TRUTH") and risk_band != "HIGH_RISK_FAKE":
         tag = "HALF_TRUTH"
-        tag_display = "⚠️ HALF-TRUTH (PARTIALLY ACCURATE / MISLEADING CONTEXT)"
-        status = "PENDING_ADMIN_REVIEW"
-        user_message = "Your submission contains a mix of verified facts and uncorroborated assertions. Tagged as Half-Truth with contextual breakdown."
+        tag_display = "⚠️ HALF-TRUTH (PROVISIONAL • 24H ADMIN VERIFY)"
+        status = "PUBLISHED"
+        is_provisional_review = True
+        user_message = "Published provisionally with an explicit Half-Truth advisory and routed to the Admin Verification Queue (24h response SLA) so any verified vs. contested claims can be reviewed before ML enrollment."
+
+    effective_action_recommended = "PROVISIONAL_ADMIN_REVIEW_24H" if is_provisional_review else verdict["action_recommended"]
 
     content_full = f"{payload.title} {payload.text}"
     if re.search(r'[\u0C00-\u0C7F]', content_full):
@@ -1406,7 +1477,7 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
         "fake_probability": verdict["fake_probability"],
         "real_probability": verdict["real_probability"],
         "risk_band": verdict["risk_band"],
-        "action_recommended": verdict["action_recommended"],
+        "action_recommended": effective_action_recommended,
         "s_style": verdict["s_style"],
         "s_fact": verdict["s_fact"],
         "s_quant": verdict.get("s_quant", 0.10),
@@ -1453,10 +1524,12 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
     # - PUBLISHED real news -> immediately learned as label=0 (REAL)
     # - High-confidence grounded FAKE (p_fake >= 0.78) -> learned as label=1 (FAKE) so ML adapts symmetrically,
     #   with instant Exact Label-Flip on Admin override & exact 0.0000% erasure on Unlearn / 24h TTL
-    # - Ambiguous / Future Watch / Half-Truth / Developing stories -> staged in DB without polluting weights until Admin resolves
+    # - Ambiguous / Future Watch / Half-Truth / Developing / Provisional 24h -> published safely without polluting weights until Admin resolves
     p_fake_val = float(verdict.get("fake_probability") or 0.05)
     is_grounded_fake = (status == "BLOCKED_HIGH_RISK_FAKE" and p_fake_val >= 0.78)
-    should_enroll_now = (status == "PUBLISHED" or is_grounded_fake) and not verdict.get("skip_ml_enrollment") and tag not in ("FUTURE_WATCH", "HALF_TRUTH")
+    should_enroll_now = (
+        (status == "PUBLISHED" and not is_provisional_review) or is_grounded_fake
+    ) and not verdict.get("skip_ml_enrollment") and tag not in ("FUTURE_WATCH", "HALF_TRUTH")
     if should_enroll_now:
         try:
             lbl = 1 if is_grounded_fake else 0
@@ -1472,7 +1545,7 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
         except Exception:
             pass
     doc_enrolled_in_ml = should_enroll_now
-    if status == "PUBLISHED":
+    if status == "PUBLISHED" and not is_provisional_review:
         try:
             vector_store.index_live_dispatch(
                 news_id=news_id,
@@ -1491,8 +1564,13 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
         except Exception:
             pass
 
-    # Broadcast real-time WebSocket events
-    if status == "PUBLISHED":
+    # Broadcast real-time WebSocket events (notify both broadsheet feed & Admin 24h SLA queue if provisional)
+    if is_provisional_review:
+        background_tasks.add_task(
+            ws_manager.broadcast,
+            {"event": "NEW_ARTICLE_PUBLISHED", "provisional_review": True, "article": {**doc, "_id": str(doc.get("_id", ""))}}
+        )
+    elif status == "PUBLISHED":
         background_tasks.add_task(
             ws_manager.broadcast,
             {"event": "NEW_ARTICLE_PUBLISHED", "article": {**doc, "_id": str(doc.get("_id", ""))}}
@@ -1519,6 +1597,9 @@ def submit_news(payload: NewsSubmitRequest, background_tasks: BackgroundTasks, r
         "tag": tag,
         "tag_display": tag_display,
         "status": status,
+        "provisional_review": is_provisional_review,
+        "admin_sla_hours": 24 if is_provisional_review else 0,
+        "action_recommended": effective_action_recommended,
         "category": effective_category,
         "message": user_message,
         "fake_probability": verdict["fake_probability"],
@@ -1662,20 +1743,21 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force:
             risk_band = verdict["risk_band"]
             p_fake = float(verdict.get("fake_probability", 0.5))
 
-            # Apply 3-tier tagging for synced live RSS wire (keep MODERATE_RISK RSS dispatches out of Admin review backlog)
+            # Apply 3-tier + 24h provisional review tagging for synced live RSS wire
+            sync_provisional = False
             if risk_band == "LOW_RISK_FACTUAL":
                 sync_tag = "REAL"
                 sync_tag_display = "REAL (VERIFIED FACTUAL)"
                 status = "PUBLISHED"
             elif risk_band == "MODERATE_RISK":
+                sync_provisional = True
+                status = "PUBLISHED"
                 if p_fake < 0.62 and verdict.get("s_source", 0.4) < 0.78:
                     sync_tag = "DEVELOPING_STORY"
-                    sync_tag_display = "DEVELOPING / LIVE WIRE DISPATCH"
-                    status = "PUBLISHED"
+                    sync_tag_display = "DEVELOPING DISPATCH (PROVISIONAL • 24H ADMIN VERIFY)"
                 else:
                     sync_tag = "LIKELY_FAKE"
-                    sync_tag_display = "LIKELY FAKE (UNDER EDITORIAL REVIEW)"
-                    status = "PENDING_ADMIN_REVIEW"
+                    sync_tag_display = "UNDER 24H EDITORIAL REVIEW (PROVISIONAL)"
             else:
                 sync_tag = "FAKE"
                 sync_tag_display = "FAKE (BLOCKED & QUARANTINED)"
@@ -1689,20 +1771,26 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force:
                     sync_tag = "BREAKING_VERIFIED"
                     sync_tag_display = "⚡ BREAKING (MULTI-SOURCE CONFIRMED)"
                     status = "PUBLISHED"
+                    sync_provisional = False
                 elif bv == "CRITICAL_BREAKING_UNSUBSTANTIATED":
                     sync_tag = "CRITICAL_UNVERIFIED_RUMOR"
                     sync_tag_display = "⚠️ CRITICAL UNVERIFIED RUMOR (ZERO WIRE CORROBORATION)"
                     status = "BLOCKED_HIGH_RISK_FAKE"
+                    sync_provisional = False
                 elif bv == "BREAKING_DEVELOPING_UNCONFIRMED" and risk_band != "HIGH_RISK_FAKE":
                     sync_tag = "DEVELOPING_STORY"
-                    sync_tag_display = "⚡ DEVELOPING STORY (LIVE WIRE)"
+                    sync_tag_display = "⚡ DEVELOPING STORY (PROVISIONAL • 24H ADMIN VERIFY)"
                     status = "PUBLISHED"
+                    sync_provisional = True
 
             # Half-truth override
             if (verdict.get("prediction") == "PARTIALLY_TRUE_MISLEADING" or risk_band == "MODERATE_RISK_HALF_TRUTH") and risk_band != "HIGH_RISK_FAKE":
                 sync_tag = "HALF_TRUTH"
-                sync_tag_display = "⚠️ HALF-TRUTH (PARTIALLY ACCURATE / MISLEADING CONTEXT)"
-                status = "PENDING_ADMIN_REVIEW"
+                sync_tag_display = "⚠️ HALF-TRUTH (PROVISIONAL • 24H ADMIN VERIFY)"
+                status = "PUBLISHED"
+                sync_provisional = True
+
+            sync_action_rec = "PROVISIONAL_ADMIN_REVIEW_24H" if sync_provisional else verdict["action_recommended"]
 
             news_id = f"NEWS_{uuid.uuid4().hex[:8].upper()}"
             sample_id = f"SYN_LIVE_{uuid.uuid4().hex[:6].upper()}"
@@ -1726,7 +1814,7 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force:
                 "fake_probability": verdict["fake_probability"],
                 "real_probability": verdict["real_probability"],
                 "risk_band": verdict["risk_band"],
-                "action_recommended": verdict["action_recommended"],
+                "action_recommended": sync_action_rec,
                 "s_style": verdict["s_style"],
                 "s_fact": verdict["s_fact"],
                 "s_quant": verdict.get("s_quant", 0.10),
@@ -1749,7 +1837,7 @@ def perform_news_sync(background_tasks: Optional[BackgroundTasks] = None, force:
             news_col.insert_one(doc)
             if status == "PUBLISHED":
                 synced_batch_docs.append(doc)
-            if status == "PUBLISHED" and synced_count < 5:
+            if status == "PUBLISHED" and (not sync_provisional) and synced_count < 5:
                 try:
                     vector_store.index_live_dispatch(
                         news_id=news_id,
@@ -1975,6 +2063,7 @@ def get_user_submissions(author: Optional[str] = None):
     for d in docs:
         if "_id" in d:
             d["_id"] = str(d["_id"])
+        d.update(_compute_ttl_meta(d, ttl_hours=24.0))
     resp = {"submissions": docs, "count": len(docs), "author_filter": auth_clean or "ALL"}
     with _CACHE_LOCK:
         _USER_SUBMISSIONS_CACHE["key"] = cache_key
@@ -2090,10 +2179,19 @@ def get_admin_queue(refresh: bool = False):
             if _QUEUE_CACHE["payload"] is not None and (time.time() - _QUEUE_CACHE["ts"]) < 120.0:
                 return _QUEUE_CACHE["payload"]
 
-    pending = list(news_col.find({"status": "PENDING_ADMIN_REVIEW"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
+    pending = list(news_col.find({
+        "$or": [
+            {"status": "PENDING_ADMIN_REVIEW"},
+            {"status": "PUBLISHED", "action_recommended": "PROVISIONAL_ADMIN_REVIEW_24H"},
+        ]
+    }, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
     blocked = list(news_col.find({"status": "BLOCKED_HIGH_RISK_FAKE"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
-    verified = list(news_col.find({"status": "PUBLISHED"}, projection=FEED_PROJECTION).sort("created_at", -1).limit(20))
-    for item in blocked:
+    verified = list(news_col.find({
+        "status": "PUBLISHED",
+        "action_recommended": {"$ne": "PROVISIONAL_ADMIN_REVIEW_24H"},
+    }, projection=FEED_PROJECTION).sort("created_at", -1).limit(30))
+    verified = [v for v in verified if v.get("action_recommended") != "PROVISIONAL_ADMIN_REVIEW_24H"][:20]
+    for item in pending + blocked:
         item.update(_compute_ttl_meta(item, ttl_hours=24.0))
     for item in pending + blocked + verified:
         if "_id" in item:
@@ -2101,7 +2199,12 @@ def get_admin_queue(refresh: bool = False):
     raw_counts = db.get_telemetry_counts() if hasattr(db, "get_telemetry_counts") else {}
     if not raw_counts:
         raw_counts = {
-            "pending_review": news_col.count_documents({"status": "PENDING_ADMIN_REVIEW"}),
+            "pending_review": news_col.count_documents({
+                "$or": [
+                    {"status": "PENDING_ADMIN_REVIEW"},
+                    {"status": "PUBLISHED", "action_recommended": "PROVISIONAL_ADMIN_REVIEW_24H"},
+                ]
+            }),
             "blocked_fake_news": news_col.count_documents({"status": "BLOCKED_HIGH_RISK_FAKE"}),
             "published_news": news_col.count_documents({"status": "PUBLISHED"}),
             "unlearned_revoked": news_col.count_documents({"status": "REVOKED_AND_UNLEARNED"}),
@@ -2370,10 +2473,18 @@ def approve_news(news_id: str, background_tasks: BackgroundTasks):
 @app.post("/api/v1/admin/reject/{news_id}")
 @app.delete("/api/v1/news/{news_id}")
 def reject_news(news_id: str, background_tasks: BackgroundTasks):
-    """Admin rejects and purges an article from the news platform."""
+    """Admin rejects and purges an article from the news platform and halts provisional spread."""
     doc = news_col.find_one({"news_id": news_id})
     if not doc:
         raise HTTPException(status_code=404, detail="Article not found")
+    try:
+        cache_controller.evict_signature(cache_controller.generate_signature(doc.get("title", ""), doc.get("text", "")))
+        sid = str(doc.get("sample_id") or news_id)
+        multi_model_suite.purge_residual_target_traces([sid, news_id], [str(doc.get("title") or "")])
+        vector_store.remove_evidence_by_identifier(sid, str(doc.get("title") or ""))
+        graph_engine.purge_article(sid, str(doc.get("title") or ""))
+    except Exception:
+        pass
     news_col.delete_one({"news_id": news_id})
     _invalidate_api_caches()
     background_tasks.add_task(
@@ -2556,28 +2667,32 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
         risk_band = verdict["risk_band"]
         p_fake = float(verdict.get("fake_probability", 0.5))
 
+        edit_is_provisional = False
         if is_admin_override:
             eff_status = requested_status
         elif risk_band == "FUTURE_FORECAST_WATCH":
-            eff_status = "PENDING_ADMIN_REVIEW"
+            eff_status = "PUBLISHED"
+            edit_is_provisional = True
             updates["tag"] = "FUTURE_WATCH"
-            updates["tag_display"] = "⏳ FUTURE FORECAST WATCH (STAGED — NOT TRAINED IN MODEL)"
+            updates["tag_display"] = "⏳ FUTURE FORECAST WATCH (PROVISIONAL • NOT IN ML)"
         elif verdict.get("prediction") == "PARTIALLY_TRUE_MISLEADING" or risk_band == "MODERATE_RISK_HALF_TRUTH":
-            eff_status = "PENDING_ADMIN_REVIEW"
+            eff_status = "PUBLISHED"
+            edit_is_provisional = True
             updates["tag"] = "HALF_TRUTH"
-            updates["tag_display"] = "⚠️ HALF-TRUTH (ALTERATION REVIEW)"
+            updates["tag_display"] = "⚠️ HALF-TRUTH (PROVISIONAL • 24H ADMIN VERIFY)"
         elif risk_band == "LOW_RISK_FACTUAL":
             eff_status = "PUBLISHED"
             updates["tag"] = "REAL"
             updates["tag_display"] = "REAL (VERIFIED FACTUAL)"
         elif risk_band == "MODERATE_RISK":
-            eff_status = "PENDING_ADMIN_REVIEW"
+            eff_status = "PUBLISHED"
+            edit_is_provisional = True
             if p_fake < 0.55 and verdict.get("s_source", 0.4) < 0.70:
                 updates["tag"] = "DEVELOPING_STORY"
-                updates["tag_display"] = "DEVELOPING / UNCORROBORATED (EDITORIAL REVIEW)"
+                updates["tag_display"] = "DEVELOPING DISPATCH (PROVISIONAL • 24H ADMIN VERIFY)"
             else:
                 updates["tag"] = "LIKELY_FAKE"
-                updates["tag_display"] = "LIKELY FAKE (UNDER EDITORIAL REVIEW)"
+                updates["tag_display"] = "UNDER 24H EDITORIAL REVIEW (PROVISIONAL)"
         else:
             eff_status = "BLOCKED_HIGH_RISK_FAKE"
             updates["tag"] = "FAKE"
@@ -2599,7 +2714,7 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
         updates["fake_probability"] = verdict["fake_probability"]
         updates["real_probability"] = verdict["real_probability"]
         updates["risk_band"] = verdict["risk_band"]
-        updates["action_recommended"] = verdict["action_recommended"]
+        updates["action_recommended"] = "PROVISIONAL_ADMIN_REVIEW_24H" if edit_is_provisional else verdict["action_recommended"]
         updates["s_style"] = verdict["s_style"]
         updates["s_fact"] = verdict["s_fact"]
         updates["s_quant"] = verdict.get("s_quant", 0.10)
@@ -2623,14 +2738,14 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
 
         # Atomic ML / Vector / Graph reconciliation on edit
         try:
-            if eff_status != "PUBLISHED" and old_status == "PUBLISHED":
+            if (eff_status != "PUBLISHED" or edit_is_provisional) and old_status == "PUBLISHED":
                 multi_model_suite.purge_residual_target_traces([sample_id, news_id], [old_title, new_title])
                 vector_store.remove_evidence_by_identifier(sample_id, old_title)
                 vector_store.remove_evidence_by_identifier(news_id, new_title)
                 graph_engine.purge_article(sample_id, old_title)
                 stale_model_traces_purged = True
                 audit_col.insert_one({
-                    "event_type": "ARTICLE_ALTERED_AND_QUARANTINED",
+                    "event_type": "ARTICLE_ALTERED_AND_QUARANTINED" if eff_status != "PUBLISHED" else "ARTICLE_EDITED_PROVISIONAL_ISOLATION",
                     "sample_id": sample_id,
                     "news_id": news_id,
                     "previous_status": old_status,
@@ -2639,21 +2754,21 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
                     "stale_traces_purged": True,
                     "timestamp": now(),
                 })
-            elif eff_status == "PUBLISHED" and text_changed:
-                vector_store.upsert_live_evidence(
-                    sample_id=sample_id,
+            elif eff_status == "PUBLISHED" and (not edit_is_provisional) and text_changed:
+                vector_store.index_live_dispatch(
+                    news_id=news_id,
                     title=new_title,
                     text=new_text,
                     source=new_source,
-                    truth_status="VERIFIED_REAL",
                     category=new_category,
-                )
-                graph_engine.ingest_live_article(
+                    truth_label=0,
                     sample_id=sample_id,
+                )
+                graph_engine.add_article_event_edges(
+                    sample_id=sample_id,
+                    news_id=news_id,
                     title=new_title,
                     text=new_text,
-                    source=new_source,
-                    timestamp_str=now(),
                 )
                 multi_model_suite.online_learn_article(
                     sample_id=sample_id,
@@ -2699,6 +2814,8 @@ def update_news_article(news_id: str, payload: NewsUpdateRequest, background_tas
     msg = "Article updated and verified."
     if alteration_flagged_fake:
         msg = "Alteration flagged: edited content triggered FAKE detection — article quarantined and stale wire/ML traces purged."
+    elif reverified and updates.get("action_recommended") == "PROVISIONAL_ADMIN_REVIEW_24H":
+        msg = "Edited article published provisionally under 24-hour Admin Verification SLA (ML weights remain isolated)."
     elif reverified and updates.get("status") == "PENDING_ADMIN_REVIEW":
         msg = "Edited article routed to Editorial Review due to uncorroborated or half-truth claims."
 
@@ -4077,7 +4194,12 @@ def query_admin_copilot(payload: CopilotQueryRequest, background_tasks: Backgrou
 
     counts = db.get_telemetry_counts() if hasattr(db, "get_telemetry_counts") else {}
     blocked_count = int(counts.get("blocked_fake_news", news_col.count_documents({"status": "BLOCKED_HIGH_RISK_FAKE"})))
-    pending_count = int(counts.get("pending_review", news_col.count_documents({"status": "PENDING_ADMIN_REVIEW"})))
+    pending_count = int(counts.get("pending_review", news_col.count_documents({
+        "$or": [
+            {"status": "PENDING_ADMIN_REVIEW"},
+            {"status": "PUBLISHED", "action_recommended": "PROVISIONAL_ADMIN_REVIEW_24H"},
+        ]
+    })))
     published_count = int(counts.get("published_news", news_col.count_documents({"status": "PUBLISHED"})))
     req_count = int(counts.get("removal_requests", requests_col.count_documents({"status": "PENDING_REVIEW"})))
     total_unlearned = int(counts.get("unlearning_ledger", unlearning_ledger_col.count_documents({})))
@@ -4299,7 +4421,12 @@ def get_db_explorer():
             "published_news": news_col.count_documents({"status": "PUBLISHED"}),
             "blocked_fake_news": blocked_n,
             "quarantined_fake_news": blocked_n,
-            "pending_review": news_col.count_documents({"status": "PENDING_ADMIN_REVIEW"}),
+            "pending_review": news_col.count_documents({
+                "$or": [
+                    {"status": "PENDING_ADMIN_REVIEW"},
+                    {"status": "PUBLISHED", "action_recommended": "PROVISIONAL_ADMIN_REVIEW_24H"},
+                ]
+            }),
             "unlearned_revoked": news_col.count_documents({"status": "REVOKED_AND_UNLEARNED"}),
             "training_samples": training_col.count_documents({}),
             "removal_requests": requests_col.count_documents({}),
